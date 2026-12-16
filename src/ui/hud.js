@@ -1,0 +1,144 @@
+/**
+ * Responsive Top HUD & Collapsible Chronicle (Game Log) Renderer (`src/ui/hud.js`).
+ */
+
+import { COLOR_META } from '../engine/gameState.js';
+
+const PHASE_LABELS = {
+  SETUP_CAPITAL: 'Setup: Capital',
+  SETUP_CLANS: 'Setup: Clans',
+  ASSEMBLY_DRAFT: 'Assembly Draft',
+  SEASON: 'Season',
+  CLASH: 'Clash!',
+  GAME_OVER: 'High King Crowned',
+};
+
+const SPEED_CYCLE = ['1x', '2x', 'instant'];
+const SPEED_LABELS = { '1x': '1x', '2x': '2x', instant: 'Max' };
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function renderHud(hudEl, view, uiState, callbacks) {
+  if (!view) {
+    hudEl.innerHTML = `
+      <div class="hud-row">
+        <div class="hud-status-group">
+          <span class="badge phase-badge">INIS</span>
+        </div>
+        <div class="hud-actions">
+          <button class="icon-btn compact" type="button" data-action="rules">Rules</button>
+          <button class="icon-btn compact" type="button" data-action="menu">New</button>
+        </div>
+      </div>`;
+    bindHudEvents(hudEl, callbacks);
+    return;
+  }
+
+  const phaseLabel = PHASE_LABELS[view.phase] || view.phase;
+  const dirLabel = view.direction === 1 ? '↻CW' : '↺CCW';
+  const brenn = view.players[view.brennIndex];
+  const speedLabel = SPEED_LABELS[uiState.botSpeed] || '1x';
+  const isClash = view.phase === 'CLASH';
+
+  const playerPills = view.players
+    .map((p) => {
+      const meta = COLOR_META[p.color] || { hex: '#ccc' };
+      const isPendingActor = view.pending && view.pending.playerId === p.id;
+      const pr = p.progress;
+      const classes = ['player-pill'];
+      if (isPendingActor) classes.push('is-active');
+      if (p.hasPretender) classes.push('has-pretender');
+
+      const icons = [];
+      if (p.isBrenn) icons.push('<span title="Brenn">♛</span>');
+      if (p.hasPretender) icons.push('<span title="Pretender Token">⚜</span>');
+      if (p.hasPassed && view.phase === 'SEASON') icons.push('<span title="Passed">⏸</span>');
+
+      return `<button type="button" class="${classes.join(' ')}" data-inspect-player="${esc(p.id)}" aria-label="Inspect ${esc(p.name)}">
+        <div class="player-pill-top">
+          <span class="player-pill-name">
+            <span class="color-dot" style="background:${meta.hex}"></span>
+            <span>${esc(p.name)}</span>
+          </span>
+          <span class="player-pill-icons">${icons.join('')}</span>
+        </div>
+        <div class="player-pill-stats">
+          <span class="tcs-group" title="Territories / Opposing Clans / Sanctuaries (Goal: ${pr.threshold})">
+            <span class="${pr.landMet ? 'tcs-met' : ''}">T:${pr.land}</span>
+            <span class="${pr.leadershipMet ? 'tcs-met' : ''}">C:${pr.leadership}</span>
+            <span class="${pr.religionMet ? 'tcs-met' : ''}">S:${pr.religion}</span>
+          </span>
+          ${pr.deeds > 0 ? `<span class="deed-tag" title="Deeds (goal ${pr.threshold})">★${pr.deeds}</span>` : `<span style="opacity:0.6">/${pr.threshold}</span>`}
+        </div>
+      </button>`;
+    })
+    .join('');
+
+  hudEl.innerHTML = `
+    <div class="hud-row">
+      <div class="hud-status-group">
+        <span class="badge ${isClash ? 'clash-badge' : 'phase-badge'}">R${view.round}·${esc(phaseLabel)}</span>
+        <span class="badge" title="Flock of Crows turn order (${view.direction === 1 ? 'Clockwise / Day' : 'Counterclockwise / Night'})">${dirLabel}</span>
+        ${brenn ? `<span class="badge brenn-badge" title="Current Brenn">♛ ${esc(brenn.name)}</span>` : ''}
+      </div>
+      <div class="hud-actions">
+        <button class="icon-btn compact" type="button" data-action="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>
+        <button class="icon-btn compact" type="button" data-action="table" title="Discards & Table">Tbl</button>
+        <button class="icon-btn compact ${uiState.logOpen ? 'active' : ''}" type="button" data-action="log" title="Game Log">Log</button>
+        <button class="icon-btn compact" type="button" data-action="rules" title="Rules Reference">?</button>
+        <button class="icon-btn compact" type="button" data-action="menu" title="Game Menu">☰</button>
+      </div>
+    </div>
+    <div class="player-strip">${playerPills}</div>
+  `;
+
+  bindHudEvents(hudEl, callbacks);
+}
+
+function bindHudEvents(hudEl, callbacks) {
+  hudEl.querySelectorAll('[data-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.getAttribute('data-action');
+      if (act === 'speed') {
+        const cur = callbacks.getBotSpeed();
+        const next = SPEED_CYCLE[(SPEED_CYCLE.indexOf(cur) + 1) % SPEED_CYCLE.length];
+        callbacks.onChangeSpeed(next);
+      } else if (act === 'table') {
+        callbacks.onOpenTable();
+      } else if (act === 'log') {
+        callbacks.onToggleLog();
+      } else if (act === 'rules') {
+        callbacks.onOpenRules();
+      } else if (act === 'menu') {
+        callbacks.onOpenMenu();
+      }
+    });
+  });
+
+  hudEl.querySelectorAll('[data-inspect-player]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      callbacks.onInspectPlayer(btn.getAttribute('data-inspect-player'));
+    });
+  });
+}
+
+export function renderLogDrawer(logContentEl, view) {
+  if (!view || !view.log) {
+    logContentEl.innerHTML = '<div class="log-entry">No events yet.</div>';
+    return;
+  }
+  const entries = view.log.slice(-120);
+  logContentEl.innerHTML = entries
+    .map(
+      (entry) =>
+        `<div class="log-entry type-${esc(entry.type)}"><span style="opacity:0.6">R${entry.round}</span> ${esc(entry.text)}</div>`
+    )
+    .join('');
+  logContentEl.scrollTop = logContentEl.scrollHeight;
+}

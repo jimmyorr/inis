@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#12161c" />
+  <title>INIS — Celtic Strategy Board Game</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar -->
+    <header id="hud-top" class="hud-top" aria-label="Game status"></header>
+
+    <!-- Main Workspace: Map Canvas + Desktop Log Sidebar -->
+    <main class="workspace">
+      <section class="board-stage" aria-label="Island map">
+        <div id="board-viewport" class="board-viewport">
+          <svg id="board-svg" class="board-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Inis territory map"></svg>
+        </div>
+
+        <!-- Map Pan/Zoom Controls -->
+        <div class="zoom-controls" aria-label="Map zoom controls">
+          <button id="btn-zoom-in" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+          <button id="btn-zoom-out" class="icon-btn" type="button" title="Zoom out" aria-label="Zoom out">&minus;</button>
+          <button id="btn-zoom-fit" class="icon-btn" type="button" title="Fit map" aria-label="Fit map">Fit</button>
+        </div>
+
+        <!-- Context-Aware Prompt / Reaction / Clash / Targeting Overlay -->
+        <div id="prompt-host" class="prompt-host" aria-live="polite"></div>
+
+        <!-- Toast / Error Notifications -->
+        <div id="toast-host" class="toast-host" aria-live="assertive"></div>
+      </section>
+
+      <!-- Collapsible Game Log Side Panel (slide-over on mobile, docked on wide desktop) -->
+      <aside id="log-drawer" class="log-drawer" aria-label="Game log">
+        <div class="drawer-header">
+          <h2 class="drawer-title">Chronicle</h2>
+          <button id="btn-close-log" class="icon-btn small" type="button" aria-label="Close game log">&times;</button>
+        </div>
+        <div id="log-content" class="log-content"></div>
+      </aside>
+    </main>
+
+    <!-- Bottom Hand Drawer -->
+    <footer id="hand-dock" class="hand-dock" aria-label="Your hand"></footer>
+
+    <!-- Modal / Sheet Host (Title Screen, Draft, Choices, Card Inspector, Territory Inspector, Rules, Table, Victory) -->
+    <div id="modal-host" class="modal-host" aria-modal="true"></div>
+  </div>
+
+  <script type="module" src="./src/ui/main.js"></script>
+</body>
+</html>
