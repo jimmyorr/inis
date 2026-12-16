@@ -43,6 +43,18 @@ def assert_no_overflow(page, label):
     assert dims["sw"] <= dims["iw"], f"[{label}] Horizontal overflow detected: scrollWidth={dims['sw']} > innerWidth={dims['iw']}"
 
 
+def long_press(page, locator, hold_ms=550):
+    box = locator.bounding_box()
+    assert box is not None, "Expected visible element for long-press"
+    cx = box["x"] + box["width"] / 2
+    cy = box["y"] + box["height"] / 2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    time.sleep(hold_ms / 1000.0)
+    page.mouse.up()
+    time.sleep(0.08)
+
+
 def step_human_through_gameplay(page, label, max_actions=60):
     """Drives the human player cleanly through Setup, Draft, Season plays, and Clashes."""
     saw_draft = False
@@ -50,6 +62,8 @@ def step_human_through_gameplay(page, label, max_actions=60):
     saw_inspector = False
     saw_clash = False
     played_season_card = False
+    tested_draft_longpress = False
+    tested_territory_longpress = False
 
     # Switch bot speed to Max (click ⚡ twice: 1x -> 2x -> Max)
     for _ in range(2):
@@ -66,6 +80,21 @@ def step_human_through_gameplay(page, label, max_actions=60):
         draft_modal = page.locator("[data-testid='draft-modal']")
         if draft_modal.count() > 0:
             saw_draft = True
+            # Test long-press on a Draft card: opens help overlay WITHOUT toggling draft selection!
+            if not tested_draft_longpress and page.locator("[data-draft-card]").count() > 0:
+                tested_draft_longpress = True
+                first_draft_card = page.locator("[data-draft-card]").first
+                long_press(page, first_draft_card)
+                help_ov = page.locator("[data-testid='help-overlay']")
+                assert help_ov.count() == 1, f"[{label}] Long-pressing a Draft card must open Help overlay"
+                # Draft card must NOT have been toggled selected by long-press!
+                assert "is-selected" not in (first_draft_card.get_attribute("class") or ""), \
+                    f"[{label}] Long-press on Draft card should not toggle selection"
+                help_ov.locator("[data-close-modal]").first.click()
+                time.sleep(0.05)
+                assert page.locator("[data-testid='draft-modal']").count() == 1, \
+                    f"[{label}] Closing Help overlay should return cleanly to Draft modal"
+
             # On first draft modal, also test Peek Map & Resume Draft!
             if step < 10 and page.locator("[data-peek-map]").count() > 0:
                 if SCREENSHOT_DIR and not os.path.exists(os.path.join(SCREENSHOT_DIR, f"{label}_draft.png")):
@@ -144,6 +173,15 @@ def step_human_through_gameplay(page, label, max_actions=60):
         if confirm_setup.count() > 0:
             valid_tiles = page.locator("g.hex-tile.is-valid")
             assert valid_tiles.count() > 0, f"[{label}] Expected highlighted valid territories during setup"
+            if not tested_territory_longpress:
+                tested_territory_longpress = True
+                long_press(page, valid_tiles.first)
+                help_ov = page.locator("[data-testid='help-overlay']")
+                assert help_ov.count() == 1, f"[{label}] Long-pressing territory hex during setup must open Territory Inspector"
+                # Must NOT have selected the tile for setup!
+                assert confirm_setup.is_disabled(), f"[{label}] Long-press on territory should not trigger tap selection"
+                help_ov.locator("[data-close-modal]").first.click()
+                time.sleep(0.05)
             valid_tiles.first.click()
             time.sleep(0.05)
             confirm_setup.click()
@@ -230,6 +268,8 @@ def step_human_through_gameplay(page, label, max_actions=60):
         "saw_inspector": saw_inspector,
         "played_season_card": played_season_card,
         "saw_clash": saw_clash,
+        "tested_draft_longpress": tested_draft_longpress,
+        "tested_territory_longpress": tested_territory_longpress,
     }
 
 
@@ -258,6 +298,16 @@ def run_viewport_suite(browser, url, label, width, height):
     time.sleep(0.2)
     assert_no_overflow(page, f"{label}:started")
 
+    # Test long-press on HUD Flock of Crows badge -> opens Flock of Crows help sheet!
+    flock_badge = page.locator("[data-help='flock']")
+    assert flock_badge.count() == 1
+    long_press(page, flock_badge)
+    help_ov = page.locator("[data-testid='help-overlay']")
+    assert help_ov.count() == 1, f"[{label}] Long-pressing Flock of Crows badge must open help overlay"
+    assert "Flock of Crows" in (help_ov.text_content() or "")
+    help_ov.locator("[data-close-modal]").first.click()
+    time.sleep(0.05)
+
     # Verify Pan & Zoom buttons work and have >= 44px touch targets
     for btn_id in ["#btn-zoom-in", "#btn-zoom-out", "#btn-zoom-fit"]:
         box = page.locator(btn_id).bounding_box()
@@ -279,6 +329,8 @@ def run_viewport_suite(browser, url, label, width, height):
     assert res["saw_inspector"], f"[{label}] Card Inspector tap flow did not trigger"
     assert res["played_season_card"], f"[{label}] Did not play a Season card"
     assert res["saw_clash"], f"[{label}] Did not trigger and resolve a Clash in browser E2E"
+    assert res["tested_draft_longpress"], f"[{label}] Draft card long-press help was not exercised"
+    assert res["tested_territory_longpress"], f"[{label}] Territory hex long-press help was not exercised"
 
     # Test Rules, Table, Player Pill Breakdown, and Log drawer
     page.locator("button[data-action='rules']").click()

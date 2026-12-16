@@ -14,7 +14,8 @@ import {
   isImmediateSeasonCard,
   renderPrompt,
 } from './prompts.js';
-import { renderModalHost } from './modals.js';
+import { renderHelpOverlay, renderModalHost } from './modals.js';
+import { getCardHelpTopic, getHelpTopic, installGlobalLongPress } from './help.js';
 
 const hudEl = document.getElementById('hud-top');
 const boardViewportEl = document.getElementById('board-viewport');
@@ -23,6 +24,7 @@ const promptHostEl = document.getElementById('prompt-host');
 const toastHostEl = document.getElementById('toast-host');
 const handDockEl = document.getElementById('hand-dock');
 const modalHostEl = document.getElementById('modal-host');
+const helpHostEl = document.getElementById('help-host');
 const logDrawerEl = document.getElementById('log-drawer');
 const logContentEl = document.getElementById('log-content');
 
@@ -40,11 +42,19 @@ const uiState = {
   peekMapDuringDraft: false,
   dismissedVictory: false,
   modal: { type: 'MENU' },
+  helpOverlay: null,
   menuPlayerCount: 3,
   menuHumanName: 'You',
   menuSeed: '',
   hasActiveGame: false,
 };
+
+function renderHelpOnly() {
+  renderHelpOverlay(helpHostEl, currentView, uiState.helpOverlay, () => {
+    uiState.helpOverlay = null;
+    renderHelpOnly();
+  });
+}
 
 function showToast(message, isError = false) {
   const el = document.createElement('div');
@@ -92,8 +102,32 @@ const board = new BoardController(boardViewportEl, boardSvgEl, {
   onTerritoryTap(territoryId) {
     handleTerritoryTap(territoryId);
   },
+  onTerritoryLongPress(territoryId) {
+    if (!currentView || !currentView.territories[territoryId]) return;
+    uiState.helpOverlay = { kind: 'TERRITORY', territoryId };
+    renderHelpOnly();
+  },
   onExploreHexTap(hex) {
     handleExploreHexTap(hex);
+  },
+});
+
+// Universal long-press for HUD badges, cards, draft cards, clash buttons, & player pills
+installGlobalLongPress({
+  onHelpTopic(topic) {
+    uiState.helpOverlay = { kind: 'TOPIC', content: getHelpTopic(topic, currentView) };
+    renderHelpOnly();
+  },
+  onHelpCard(cardId) {
+    const content = getCardHelpTopic(cardId);
+    if (!content) return;
+    uiState.helpOverlay = { kind: 'CARD', content };
+    renderHelpOnly();
+  },
+  onInspectPlayer(playerId) {
+    if (!currentView) return;
+    uiState.modal = { type: 'PLAYER', playerId };
+    renderModalsOnly();
   },
 });
 
@@ -560,7 +594,20 @@ function renderAll() {
   });
 
   renderModalsOnly();
+  renderHelpOnly();
 }
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (uiState.helpOverlay) {
+      uiState.helpOverlay = null;
+      renderHelpOnly();
+    } else if (uiState.modal && uiState.hasActiveGame) {
+      uiState.modal = null;
+      renderModalsOnly();
+    }
+  }
+});
 
 // Initial render (shows Title / New Game screen with Resume Saved Game if present)
 renderAll();

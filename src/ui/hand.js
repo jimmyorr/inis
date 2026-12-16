@@ -103,10 +103,10 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
   let quickBtns = '';
   if (isMySeasonTurn && !uiState.targeting) {
     if (view.legal.canClaimPretender) {
-      quickBtns += `<button type="button" class="btn btn-primary" data-quick="pretender" style="min-height:36px;padding:4px 10px">⚜ Claim Pretender</button>`;
+      quickBtns += `<button type="button" class="btn btn-primary" data-quick="pretender" data-help="pretender" style="min-height:36px;padding:4px 10px">⚜ Claim Pretender</button>`;
     }
     if (view.legal.canPass) {
-      quickBtns += `<button type="button" class="btn btn-ghost" data-quick="pass" style="min-height:36px;padding:4px 10px">Pass</button>`;
+      quickBtns += `<button type="button" class="btn btn-ghost" data-quick="pass" data-help="pass" style="min-height:36px;padding:4px 10px">Pass</button>`;
     }
   }
 
@@ -141,8 +141,8 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     <div class="hand-header">
       <div class="hand-meta">
         <strong>Your Hand (${sortedHand.length})</strong>
-        <span>Reserve: ${me.clanReserve} clans</span>
-        <span>Deeds: ${me.deeds}</span>
+        <span data-help="reserve" style="cursor:help">Reserve: ${me.clanReserve} clans</span>
+        <span data-help="deeds" style="cursor:help">Deeds: ${me.deeds}</span>
       </div>
       <div class="hand-quick-actions">${quickBtns}</div>
     </div>

@@ -83,16 +83,16 @@ export function renderHud(hudEl, view, uiState, callbacks) {
   hudEl.innerHTML = `
     <div class="hud-row">
       <div class="hud-status-group">
-        <span class="badge ${isClash ? 'clash-badge' : 'phase-badge'}">R${view.round}·${esc(phaseLabel)}</span>
-        <span class="badge" title="Flock of Crows turn order (${view.direction === 1 ? 'Clockwise / Day' : 'Counterclockwise / Night'})">${dirLabel}</span>
-        ${brenn ? `<span class="badge brenn-badge" title="Current Brenn">♛ ${esc(brenn.name)}</span>` : ''}
+        <span class="badge ${isClash ? 'clash-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
+        <span class="badge" data-help="flock" title="Flock of Crows turn order (${view.direction === 1 ? 'Clockwise / Day' : 'Counterclockwise / Night'})">${dirLabel}</span>
+        ${brenn ? `<span class="badge brenn-badge" data-help="brenn" title="Current Brenn">♛ ${esc(brenn.name)}</span>` : ''}
       </div>
       <div class="hud-actions">
-        <button class="icon-btn compact" type="button" data-action="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>
-        <button class="icon-btn compact" type="button" data-action="table" title="Discards & Table">Tbl</button>
-        <button class="icon-btn compact ${uiState.logOpen ? 'active' : ''}" type="button" data-action="log" title="Game Log">Log</button>
-        <button class="icon-btn compact" type="button" data-action="rules" title="Rules Reference">?</button>
-        <button class="icon-btn compact" type="button" data-action="menu" title="Game Menu">☰</button>
+        <button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>
+        <button class="icon-btn compact" type="button" data-action="table" data-help="table" title="Discards & Table">Tbl</button>
+        <button class="icon-btn compact ${uiState.logOpen ? 'active' : ''}" type="button" data-action="log" data-help="log" title="Game Log">Log</button>
+        <button class="icon-btn compact" type="button" data-action="rules" data-help="rules" title="Rules Reference">?</button>
+        <button class="icon-btn compact" type="button" data-action="menu" data-help="menu" title="Game Menu">☰</button>
       </div>
     </div>
     <div class="player-strip">${playerPills}</div>

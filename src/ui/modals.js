@@ -544,6 +544,9 @@ function renderRulesModal(modalEl, callbacks) {
           <button type="button" class="icon-btn compact" data-close-modal>&times;</button>
         </div>
         <div class="modal-body">
+          <div class="help-tip-bar">
+            💡 <strong>Tip:</strong> Long-press (hold) any territory, card, HUD badge, or clash button anywhere in the game for instant contextual rules help — even while drafting or targeting!
+          </div>
           <div class="rules-section">
             <h3>Winning the Crown (Ard-Rí)</h3>
             <p>During the Season, if you satisfy at least 1 Victory Condition, spend your turn to claim a <strong>Pretender Token (⚜)</strong>. Victory is checked ONLY at Step 2 of the next Assembly Phase among Pretender holders:</p>
@@ -633,3 +636,58 @@ function bindModalClose(modalEl, callbacks) {
     if (e.target === e.currentTarget) callbacks.onCloseModal();
   });
 }
+
+/**
+ * Renders the non-destructive Long-Press Contextual Help Overlay in `#help-host`.
+ * Can display a rules help topic, full Card Help sheet, or Territory Inspector right on top of
+ * Draft / Choice / Targeting without interrupting the player's current flow!
+ */
+export function renderHelpOverlay(helpEl, view, helpState, onClose) {
+  if (!helpState) {
+    helpEl.innerHTML = '';
+    return;
+  }
+
+  if (helpState.kind === 'TERRITORY') {
+    renderTerritoryModal(helpEl, view, helpState.territoryId, { onCloseModal: onClose });
+    const backdrop = helpEl.querySelector('.modal-backdrop');
+    if (backdrop) backdrop.setAttribute('data-testid', 'help-overlay');
+    return;
+  }
+
+  const content = helpState.content;
+  if (!content) {
+    helpEl.innerHTML = '';
+    return;
+  }
+
+  const paragraphsHtml = (content.paragraphs || [])
+    .map((p) => `<p class="prompt-body">${esc(p)}</p>`)
+    .join('');
+
+  const bulletsHtml =
+    content.bullets && content.bullets.length > 0
+      ? `<ul class="help-bullets">${content.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`
+      : '';
+
+  helpEl.innerHTML = `
+    <div class="modal-backdrop" data-close-backdrop data-testid="help-overlay">
+      <div class="modal-panel help-panel">
+        <div class="modal-header">
+          <h2 class="modal-title">${esc(content.title)}</h2>
+          <button type="button" class="icon-btn compact" data-close-modal aria-label="Close help">&times;</button>
+        </div>
+        <div class="modal-body">
+          ${content.subtitle ? `<div class="help-subtitle">${esc(content.subtitle)}</div>` : ''}
+          ${paragraphsHtml}
+          ${bulletsHtml}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-close-modal>Got It</button>
+        </div>
+      </div>
+    </div>`;
+
+  bindModalClose(helpEl, { onCloseModal: onClose });
+}
+

@@ -21,9 +21,9 @@
 
         <!-- Map Pan/Zoom Controls -->
         <div class="zoom-controls" aria-label="Map zoom controls">
-          <button id="btn-zoom-in" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
-          <button id="btn-zoom-out" class="icon-btn" type="button" title="Zoom out" aria-label="Zoom out">&minus;</button>
-          <button id="btn-zoom-fit" class="icon-btn" type="button" title="Fit map" aria-label="Fit map">Fit</button>
+          <button id="btn-zoom-in" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in" data-help="zoom">+</button>
+          <button id="btn-zoom-out" class="icon-btn" type="button" title="Zoom out" aria-label="Zoom out" data-help="zoom">&minus;</button>
+          <button id="btn-zoom-fit" class="icon-btn" type="button" title="Fit map" aria-label="Fit map" data-help="zoom">Fit</button>
         </div>
 
         <!-- Context-Aware Prompt / Reaction / Clash / Targeting Overlay -->
@@ -46,8 +46,11 @@
     <!-- Bottom Hand Drawer -->
     <footer id="hand-dock" class="hand-dock" aria-label="Your hand"></footer>
 
-    <!-- Modal / Sheet Host (Title Screen, Draft, Choices, Card Inspector, Territory Inspector, Rules, Table, Victory) -->
+    <!-- Modal / Sheet Host (Title Screen, Draft, Choices, Territory/Player Inspector, Rules, Table, Victory) -->
     <div id="modal-host" class="modal-host" aria-modal="true"></div>
+
+    <!-- Contextual Long-Press Help Overlay (renders cleanly over Draft/Targeting/Modals) -->
+    <div id="help-host" class="help-host" aria-modal="true"></div>
   </div>
 
   <script type="module" src="./src/ui/main.js"></script>

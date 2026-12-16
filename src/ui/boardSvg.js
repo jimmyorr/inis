@@ -121,10 +121,11 @@ function wrapTerritoryName(name) {
 }
 
 export class BoardController {
-  constructor(viewportEl, svgEl, { onTerritoryTap, onExploreHexTap }) {
+  constructor(viewportEl, svgEl, { onTerritoryTap, onTerritoryLongPress, onExploreHexTap }) {
     this.viewportEl = viewportEl;
     this.svgEl = svgEl;
     this.onTerritoryTap = onTerritoryTap;
+    this.onTerritoryLongPress = onTerritoryLongPress || (() => {});
     this.onExploreHexTap = onExploreHexTap;
 
     this.transform = { x: 0, y: 0, scale: 1 };
@@ -136,8 +137,17 @@ export class BoardController {
     this._dragStart = null;
     this._pinchStart = null;
     this._movedDuringPointer = false;
+    this._longPressTimer = null;
+    this._longPressFired = false;
 
     this._bindInteractions();
+  }
+
+  _clearLongPress() {
+    if (this._longPressTimer !== null) {
+      clearTimeout(this._longPressTimer);
+      this._longPressTimer = null;
+    }
   }
 
   _bindInteractions() {
@@ -150,13 +160,33 @@ export class BoardController {
 
       if (this._pointers.size === 1) {
         this._movedDuringPointer = false;
+        this._longPressFired = false;
         this._dragStart = {
           clientX: e.clientX,
           clientY: e.clientY,
           tx: this.transform.x,
           ty: this.transform.y,
         };
+        this._clearLongPress();
+        const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+        const tileEl = hitEl?.closest?.('[data-territory-id]');
+        if (tileEl) {
+          const tid = tileEl.getAttribute('data-territory-id');
+          this._longPressTimer = setTimeout(() => {
+            this._longPressTimer = null;
+            if (!this._movedDuringPointer && this._pointers.size === 1) {
+              this._longPressFired = true;
+              try {
+                navigator.vibrate?.(12);
+              } catch {
+                // ignore
+              }
+              this.onTerritoryLongPress(tid);
+            }
+          }, 450);
+        }
       } else if (this._pointers.size === 2) {
+        this._clearLongPress();
         const pts = [...this._pointers.values()];
         this._pinchStart = {
           dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1,
@@ -175,6 +205,7 @@ export class BoardController {
       this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (this._pointers.size === 2 && this._pinchStart) {
+        this._clearLongPress();
         const pts = [...this._pointers.values()];
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
         const midX = (pts[0].x + pts[1].x) / 2;
@@ -197,6 +228,7 @@ export class BoardController {
         const dy = e.clientY - this._dragStart.clientY;
         if (Math.hypot(dx, dy) > 8) {
           this._movedDuringPointer = true;
+          this._clearLongPress();
         }
         if (this._movedDuringPointer) {
           this.transform.x = this._dragStart.tx + dx;
@@ -207,10 +239,14 @@ export class BoardController {
     });
 
     const endPointer = (e) => {
-      const wasTap = !this._movedDuringPointer && this._pointers.size === 1;
+      this._clearLongPress();
+      const wasTap = !this._movedDuringPointer && !this._longPressFired && this._pointers.size === 1;
       this._pointers.delete(e.pointerId);
       if (this._pointers.size < 2) this._pinchStart = null;
-      if (this._pointers.size === 0) this._dragStart = null;
+      if (this._pointers.size === 0) {
+        this._dragStart = null;
+        this._longPressFired = false;
+      }
 
       if (wasTap) {
         const target = document.elementFromPoint(e.clientX, e.clientY);

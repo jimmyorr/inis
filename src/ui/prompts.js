@@ -357,18 +357,18 @@ function renderSeasonIdlePrompt(promptEl, view, me, callbacks) {
     <div class="prompt-card">
       <div class="prompt-header">
         <h3 class="prompt-title">Your Turn — Season Phase</h3>
-        <span class="badge">${me.progress.metCount > 0 ? `★ ${me.progress.metCount} Victory Cond. Met` : `Goal: ${me.progress.threshold}`}</span>
+        <span class="badge" data-help="deeds">${me.progress.metCount > 0 ? `★ ${me.progress.metCount} Victory Cond. Met` : `Goal: ${me.progress.threshold}`}</span>
       </div>
       <p class="prompt-body">${esc(hint)}</p>
       <div class="prompt-actions">
         ${
           legal.canClaimPretender
-            ? `<button type="button" class="btn btn-primary" data-pretender>⚜ Claim Pretender Token</button>`
+            ? `<button type="button" class="btn btn-primary" data-pretender data-help="pretender">⚜ Claim Pretender Token</button>`
             : ''
         }
         ${
           legal.canPass
-            ? `<button type="button" class="btn btn-ghost" data-pass>Pass Turn</button>`
+            ? `<button type="button" class="btn btn-ghost" data-pass data-help="pass">Pass Turn</button>`
             : ''
         }
       </div>
@@ -409,7 +409,7 @@ function renderReactionPrompt(promptEl, view, uiState, callbacks) {
   const cardsHtml = legalCards
     .map((cid) => {
       const def = getCardDef(cid);
-      return `<button type="button" class="btn btn-primary" data-react-card="${esc(cid)}">☸ Play ${esc(def.name)}</button>`;
+      return `<button type="button" class="btn btn-primary" data-react-card="${esc(cid)}" data-help-card="${esc(cid)}">☸ Play ${esc(def.name)}</button>`;
     })
     .join('');
 
@@ -462,7 +462,7 @@ function renderClashFightersHtml(view) {
       const peace = clash.agreedToEnd.includes(p.id) ? ' 🕊' : '';
       return `<span class="fighter-chip">
         <span class="color-dot" style="background:${meta.hex}"></span>
-        <strong>${esc(p.name)}</strong>: ${exp} exp${shelt > 0 ? ` / ${shelt} ♜` : ''}${peace}
+        <strong>${esc(p.name)}</strong>: ${exp} exp${shelt > 0 ? ` / ${shelt} Cit` : ''}${peace}
       </span>`;
     })
     .join('');
@@ -474,14 +474,14 @@ function renderClashShelterPrompt(promptEl, view, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-clash" data-testid="clash-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title">Clash in ${esc(tName(view, clash.territoryId))} — Citadel Shelter</h3>
+        <h3 class="prompt-title" data-help="clash_shelter">Clash in ${esc(tName(view, clash.territoryId))} — Citadel Shelter</h3>
       </div>
       <div class="clash-fighters">${renderClashFightersHtml(view)}</div>
       <p class="prompt-body">You may shelter up to <strong>${max}</strong> exposed clan${max > 1 ? 's' : ''} inside unoccupied Citadels.</p>
       <div class="prompt-actions">
-        ${max >= 1 ? `<button type="button" class="btn btn-teal" data-shelter="1">Shelter 1 Clan</button>` : ''}
-        ${max >= 2 ? `<button type="button" class="btn btn-primary" data-shelter="${max}">Shelter All (${max})</button>` : ''}
-        <button type="button" class="btn btn-ghost" data-shelter="0">Do Not Shelter</button>
+        ${max >= 1 ? `<button type="button" class="btn btn-teal" data-shelter="1" data-help="clash_shelter">Shelter 1 Clan</button>` : ''}
+        ${max >= 2 ? `<button type="button" class="btn btn-primary" data-shelter="${max}" data-help="clash_shelter">Shelter All (${max})</button>` : ''}
+        <button type="button" class="btn btn-ghost" data-shelter="0" data-help="clash_shelter">Do Not Shelter</button>
       </div>
     </div>`;
 
@@ -505,14 +505,14 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
     promptEl.innerHTML = `
       <div class="prompt-card is-clash" data-testid="clash-panel">
         <div class="prompt-header">
-          <h3 class="prompt-title">Withdraw from ${esc(tName(view, clash.territoryId))}</h3>
+          <h3 class="prompt-title" data-help="clash_withdraw">Withdraw from ${esc(tName(view, clash.territoryId))}</h3>
         </div>
         <p class="prompt-body">
           Tap a highlighted adjacent territory where you are <strong>Chieftain</strong>.
           ${sel ? `Destination: <strong>${esc(tName(view, sel))}</strong> (${legal.myExposed} exposed clans).` : ''}
         </p>
         <div class="prompt-actions">
-          <button type="button" class="btn btn-teal" data-confirm-withdraw ${sel ? '' : 'disabled'}>Confirm Withdraw</button>
+          <button type="button" class="btn btn-teal" data-confirm-withdraw data-help="clash_withdraw" ${sel ? '' : 'disabled'}>Confirm Withdraw</button>
           <button type="button" class="btn btn-ghost" data-cancel-withdraw>Back</button>
         </div>
       </div>`;
@@ -531,16 +531,16 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
 
   const attackBtns = (legal.attackTargets || [])
     .map((pid) => {
-      let html = `<button type="button" class="btn btn-danger" data-attack="${esc(pid)}">⚔ Attack ${esc(pName(view, pid))}</button>`;
+      let html = `<button type="button" class="btn btn-danger" data-attack="${esc(pid)}" data-help="clash_attack">⚔ Attack ${esc(pName(view, pid))}</button>`;
       if (legal.canUseIronMine) {
-        html += `<button type="button" class="btn btn-danger" data-attack-iron="${esc(pid)}">⚔+Iron Mine ${esc(pName(view, pid))}</button>`;
+        html += `<button type="button" class="btn btn-danger" data-attack-iron="${esc(pid)}" data-help="clash_iron_mine">⚔+Iron Mine ${esc(pName(view, pid))}</button>`;
       }
       return html;
     })
     .join('');
 
   const triskelBtns = (legal.triskelCards || [])
-    .map((cid) => `<button type="button" class="btn btn-primary" data-clash-triskel="${esc(cid)}">☸ ${esc(getCardDef(cid).name)}</button>`)
+    .map((cid) => `<button type="button" class="btn btn-primary" data-clash-triskel="${esc(cid)}" data-help-card="${esc(cid)}">☸ ${esc(getCardDef(cid).name)}</button>`)
     .join('');
 
   const peaceNote = clash.agreedToEnd.length > 0
@@ -551,7 +551,7 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
     <div class="prompt-card is-clash" data-testid="clash-panel">
       <div class="prompt-header">
         <h3 class="prompt-title">Clash in ${esc(tName(view, clash.territoryId))} — Your Maneuver</h3>
-        ${clash.noTriskels ? '<span class="badge clash-badge">No Triskels</span>' : ''}
+        ${clash.noTriskels ? '<span class="badge clash-badge" data-help-card="epic.lugs_spear">No Triskels</span>' : ''}
       </div>
       <div class="clash-fighters">${renderClashFightersHtml(view)}</div>
       ${peaceNote}
@@ -559,11 +559,11 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
         ${attackBtns}
         ${
           (legal.withdrawTargets || []).length > 0
-            ? `<button type="button" class="btn btn-teal" data-start-withdraw>↩ Withdraw</button>`
+            ? `<button type="button" class="btn btn-teal" data-start-withdraw data-help="clash_withdraw">↩ Withdraw</button>`
             : ''
         }
         ${triskelBtns}
-        <button type="button" class="btn btn-ghost" data-peace>🕊 Propose Peace</button>
+        <button type="button" class="btn btn-ghost" data-peace data-help="clash_peace">🕊 Propose Peace</button>
       </div>
     </div>`;
 
@@ -605,12 +605,12 @@ function renderAttackResponsePrompt(promptEl, view, me, callbacks) {
   const attackerName = pName(view, clash.pendingAttack?.attackerId);
 
   const defBtns = (legal.defenceTriskels || [])
-    .map((cid) => `<button type="button" class="btn btn-primary" data-def-triskel="${esc(cid)}">☸ ${esc(getCardDef(cid).name)}</button>`)
+    .map((cid) => `<button type="button" class="btn btn-primary" data-def-triskel="${esc(cid)}" data-help-card="${esc(cid)}">☸ ${esc(getCardDef(cid).name)}</button>`)
     .join('');
 
   const discardBtns = legal.canDiscardAction
     ? (legal.actionCards || [])
-        .map((cid) => `<button type="button" class="btn btn-teal" data-def-discard="${esc(cid)}">Discard ${esc(getCardDef(cid).name)}</button>`)
+        .map((cid) => `<button type="button" class="btn btn-teal" data-def-discard="${esc(cid)}" data-help="attack_discard">Discard ${esc(getCardDef(cid).name)}</button>`)
         .join('')
     : '';
 
@@ -627,7 +627,7 @@ function renderAttackResponsePrompt(promptEl, view, me, callbacks) {
         }
       </p>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-danger" data-def-remove>Remove 1 Exposed Clan</button>
+        <button type="button" class="btn btn-danger" data-def-remove data-help="attack_remove">Remove 1 Exposed Clan</button>
         ${discardBtns}
         ${defBtns}
       </div>
