@@ -6,7 +6,7 @@
  * 2. Check for Victory (Pretender holders only; each Deed is a wild +1 toward one condition;
  *    tiebreaker: most conditions -> Brenn -> game continues; return all Pretender tokens)
  * 3. Take Advantage Cards (each territory's Chieftain takes its Advantage card; unclaimed stay on table)
- * 4. Flip Flock of Crows (sets CW/CCW direction; if Night/CCW and Gates of Tír na nÓg is in play, trigger it!)
+ * 4. Flip Flock of Crows (sets CW/CCW direction; if it changed and Gates of Tír na nÓg is in play, trigger it!)
  * 5. Deal Action Cards (13 for 2–3p, 17 for 4p; set 1 aside facedown; deal 4 each in 3–4p or 3 each in 2p)
  * 6. Action Card Draft:
  *    - 3–4p: Hold 1 / pass 3 -> Hold 2 / pass 2 -> Hold 3 / pass 1
@@ -138,7 +138,7 @@ export function beginAssembly(state, events = null) {
   // Step 3: Take Advantage Cards
   step3TakeAdvantageCards(state, events);
 
-  // Step 4: Flip Flock of Crows (and trigger Gates of Tír na nÓg if Night)
+  // Step 4: Flip Flock of Crows (and trigger Gates of Tír na nÓg if the direction changed)
   const pausedForTirNaNog = step4FlipFlockOfCrows(state, events);
   if (pausedForTirNaNog) {
     return;
@@ -231,13 +231,14 @@ function step3TakeAdvantageCards(state, events) {
 }
 
 function step4FlipFlockOfCrows(state, events) {
+  const previousDirection = state.direction;
   state.direction = nextInt(state, 2) === 0 ? 1 : -1;
   const label = state.direction === 1 ? 'Clockwise (Day)' : 'Counterclockwise (Night)';
   addLog(state, 'ASSEMBLY', `Flock of Crows flipped: ${label}.`);
   pushEvent(events, 'FLOCK_FLIPPED', { direction: state.direction });
 
-  // Gates of Tír na nÓg territory effect triggers on Night (Counterclockwise) if present on board
-  if (state.direction === -1) {
+  // Gates of Tír na nÓg territory effect triggers whenever turn order changes direction
+  if (state.direction !== previousDirection) {
     const tir = getTerritoryByDef(state, 'territory.tir_na_nog');
     if (tir && Object.keys(tir.clans).length > 0) {
       triggerGatesOfTirNaNog(state, tir.id, events, null, { kind: 'ASSEMBLY_CONTINUE' });

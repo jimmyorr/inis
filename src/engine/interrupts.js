@@ -31,8 +31,20 @@ import {
   removeCardFromHand,
   removeClan,
 } from './gameState.js';
-import { afterManeuver, getExposedCount, promptNextManeuver, startClash } from './clash.js';
-import { resolveSeasonCardPlay, triggerGatesOfTirNaNog, continueMovementBatch } from './cardResolver.js';
+import {
+  afterManeuver,
+  beginClashResolution,
+  getExposedCount,
+  getShelteredTotal,
+  promptNextManeuver,
+  startClash,
+} from './clash.js';
+import {
+  resolveSeasonCardPlay,
+  resolveMorriganClash,
+  triggerGatesOfTirNaNog,
+  continueMovementBatch,
+} from './cardResolver.js';
 import { beginSeason, completeSeasonTurn, finishSeasonTurn } from './season.js';
 
 /**
@@ -117,6 +129,15 @@ export function getLegalReactionCards(state, player) {
     case 'AFTER_CUCHULAIN': {
       if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
         offer('action.bard', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
+      }
+      break;
+    }
+
+    case 'CITADELS_END': {
+      const c = state.clash;
+      if (c && !c.noTriskels && getShelteredTotal(c) > 0) {
+        const t = getTerritory(state, c.territoryId);
+        offer('epic.battle_frenzy', Boolean(t) && getClansIn(t, player.color) > 0);
       }
       break;
     }
@@ -257,6 +278,13 @@ export function continueReactionOrResume(state, resume, events = null) {
         resume.afterTirNaNog
       );
       return;
+    case 'MORRIGAN_CLASH': {
+      const p = getPlayer(state, resume.playerId);
+      if (!p || !resolveMorriganClash(state, p, resume.payload || {}, events)) {
+        finishSeasonTurn(state, events);
+      }
+      return;
+    }
     case 'START_SEASON_TURN': {
       const current = state.players[state.currentPlayerIndex];
       state.pending = { kind: 'SEASON_TURN', playerId: current.id };
@@ -301,6 +329,11 @@ function closeReactionWindow(state, w, events) {
     case 'AFTER_ATTACK':
     case 'AFTER_CUCHULAIN': {
       afterManeuver(state, events);
+      return;
+    }
+
+    case 'CITADELS_END': {
+      if (state.clash) beginClashResolution(state, events);
       return;
     }
 
@@ -723,6 +756,16 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
         const t = getTerritory(state, state.clash.territoryId);
         removeClan(state, t, victim.color, events);
       }
+      return false;
+    }
+
+    case 'epic.battle_frenzy': {
+      const clash = state.clash;
+      if (!clash) return false;
+      clash.sheltered = {};
+      addLog(state, 'CLASH', 'Battle Frenzy forces all sheltered clans out of Citadels!');
+      pushEvent(events, 'SHELTER_BROKEN', { territoryId: clash.territoryId });
+      w.queue = [];
       return false;
     }
 

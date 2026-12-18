@@ -450,7 +450,7 @@ export const EPIC_TALE_CARDS = [
     timing: CARD_TIMING.TRISKEL,
     canStartClash: false,
     targetMode: 'NONE',
-    text: 'Triskel (during a clash): All clans sheltering in Citadels in this territory are forced out and become exposed.',
+    text: 'Triskel (in a clash, once the Citadels step ends): Every clan sheltering in a Citadel here comes out and is exposed.',
     aiValue: 66,
   },
   {

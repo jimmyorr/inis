@@ -880,7 +880,7 @@ function renderRulesModal(modalEl, callbacks) {
               <li>1. <strong>Assign Brenn:</strong> Chieftain of the Capital becomes Brenn (tie/empty = unchanged).</li>
               <li>2. <strong>Check Victory:</strong> Check Pretender holders, then return all Pretender tokens.</li>
               <li>3. <strong>Take Advantages:</strong> Each territory's Chieftain takes its Advantage card.</li>
-              <li>4. <strong>Flock of Crows:</strong> Flip for CW (Day) or CCW (Night — triggers Gates of Tír na nÓg).</li>
+              <li>4. <strong>Flock of Crows:</strong> Flip for CW (Day) or CCW (Night). If the direction changed, Gates of Tír na nÓg triggers.</li>
               <li>5. <strong>Deal Actions:</strong> 1 set aside facedown; 4 each (3–4p) or two 3-card sets (2p).</li>
               <li>6. <strong>Draft:</strong> 3–4p: Hold 1/2/3. 2p: Two 3-card drafts (Hold 1 → 2 each).</li>
             </ul>

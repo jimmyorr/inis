@@ -387,6 +387,7 @@ function renderReactionPrompt(promptEl, view, uiState, callbacks) {
     TURN_END: 'Triskel Window — End of Turn',
     AFTER_ATTACK: 'Triskel Window — After Attack',
     AFTER_CUCHULAIN: 'Triskel Window — After Maneuver',
+    CITADELS_END: 'Citadels Step Over — Break the Shelter?',
     RESOLUTION_START: 'Highlands Advantage — Clash Order',
     DRAFT_END: "Draft Complete — Cathbad's Word",
     MOUNTAINS_ENTRY: 'Mountains Entry — Ignore Penalty?',

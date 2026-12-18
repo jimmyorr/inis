@@ -134,7 +134,7 @@ export const TERRITORIES = [
     canBuildCitadel: true,
     startsWithSanctuary: true,
     territoryEffect: 'TIR_NA_NOG',
-    summary: 'Begins with 1 Sanctuary. When placed/triggered (Flock of Crows Night), each player present removes 1 clan and draws 1 Epic Tale.',
+    summary: 'Begins with 1 Sanctuary. Whenever turn order changes direction, each player present here removes 1 clan and draws 1 Epic Tale.',
   },
   {
     id: 'territory.hills',
