@@ -14,7 +14,7 @@ export const MAX_MESSAGE_BYTES = 16 * 1024;
  * Bump whenever the rules engine or wire format changes in a way old clients would misread.
  * The server reports it in `welcome`; a client with a different value asks the player to reload.
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const CLOSE_NOT_FOUND = 4004;
 

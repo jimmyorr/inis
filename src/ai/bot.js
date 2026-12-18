@@ -788,9 +788,6 @@ function chooseClashManeuver(view, me) {
   if (triskels.includes('epic.ogmas_eloquence') && myExposed < strongestOpp) {
     return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.ogmas_eloquence' } };
   }
-  if (triskels.includes('epic.battle_frenzy') && myExposed > strongestOpp && clash.shelteredTotal > 0) {
-    return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.battle_frenzy' } };
-  }
   if (triskels.includes('action.warlord') && myExposed <= strongestOpp) {
     return {
       type: 'CLASH_TRISKEL',
@@ -905,6 +902,17 @@ function chooseReaction(view, me) {
       if (sc && clansOf(sc, me.color) >= 2) {
         return { type: 'REACT', payload: { cardId: cid } };
       }
+      continue;
+    }
+
+    if (cid === 'epic.battle_frenzy') {
+      // Worth it only when opponents have more clans hiding in Citadels than we do.
+      const sheltered = view.clash?.sheltered || {};
+      const mine = sheltered[me.color] || 0;
+      const theirs = Object.entries(sheltered)
+        .filter(([color]) => color !== me.color)
+        .reduce((sum, [, n]) => sum + n, 0);
+      if (theirs > mine) return { type: 'REACT', payload: { cardId: cid } };
       continue;
     }
 

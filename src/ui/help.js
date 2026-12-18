@@ -71,7 +71,7 @@ const CARD_EXTRA_NOTES = {
     'Ignoring the Mountains toll lets all your moving clans enter safely without removing a clan or discarding an Action card.',
   ],
   'advantage.tir_na_nog': [
-    'Triggers when Gates of Tír na nÓg makes you draw an Epic Tale (e.g., when Flock of Crows flips to Night/CCW).',
+    'Triggers when Gates of Tír na nÓg makes you draw an Epic Tale (whenever turn order changes direction, e.g. the Flock of Crows lands on its other side).',
   ],
   'advantage.moor': [
     'Free Triskel action on your own Season turn — does NOT consume your turn or count as playing a Season card.',
@@ -112,7 +112,8 @@ export function getHelpTopic(topic, view) {
         ],
         bullets: [
           '↻ CW (Day): Turn order moves forward through the player strip.',
-          '↺ CCW (Night): Turn order reverses — and if Gates of Tír na nÓg is on the board, every player present there removes 1 clan and draws 1 Epic Tale!',
+          '↺ CCW (Night): Turn order reverses.',
+          'Whenever the direction changes from the last round (or The Morrigan reverses it), every player present in Gates of Tír na nÓg removes 1 clan there and draws 1 Epic Tale.',
         ],
       };
 

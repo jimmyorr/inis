@@ -596,6 +596,49 @@ test('Gates of Tír na nÓg trigger removes 1 clan and draws 1 Epic Tale (plus A
   assert.equal(next.players[1].hand.length, 1);
 });
 
+test('Battle Frenzy is only playable at the end of the Citadels step, and can stop a clash from ending', () => {
+  const s = makeSeasonFixture(3, 912);
+  const c0 = s.players[0].color;
+  const c1 = s.players[1].color;
+  setTerritoryDef(s, 'T0', 'territory.meadows');
+  s.territories.T0.citadels = 1;
+  s.territories.T0.hasCapital = false;
+  setClans(s, 'T0', { [c0]: 2, [c1]: 1 });
+  s.players[0].hand = ['action.warlord', 'epic.battle_frenzy'];
+  s.players[1].hand = [];
+
+  let n = applyAction(s, 'p0', {
+    type: 'PLAY_CARD',
+    payload: { cardId: 'action.warlord', territoryId: 'T0' },
+  }).state;
+  // p1 hides its only clan; without Battle Frenzy the clash would end here.
+  n = applyAction(n, 'p1', { type: 'CLASH_SHELTER', payload: { shelter: true, count: 1 } }).state;
+  assert.equal(n.pending.kind, 'REACTION');
+  assert.equal(n.reaction.trigger, 'CITADELS_END');
+  n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.battle_frenzy' } }).state;
+  assert.ok(n.clash, 'clash continues with the clan forced out');
+  assert.equal(n.clash.sheltered[c1] || 0, 0);
+  assert.equal(n.pending.kind, 'CLASH_MANEUVER');
+  assert.equal(n.pending.playerId, 'p0');
+});
+
+test('Gates of Tír na nÓg triggers when the Flock of Crows changes direction, not on Night alone', () => {
+  const s = makeSeasonFixture(3, 913);
+  const c0 = s.players[0].color;
+  setTerritoryDef(s, 'T0', 'territory.tir_na_nog');
+  setClans(s, 'T0', { [c0]: 2 });
+  s.players[0].hand = ['epic.the_morrigan'];
+  s.direction = -1;
+  // The Morrigan reverses turn order -> Gates fires for p0 (2 -> 1 clan, +1 Epic Tale).
+  const n = applyAction(s, 'p0', {
+    type: 'PLAY_CARD',
+    payload: { cardId: 'epic.the_morrigan', reverseOrder: true, skipClash: true },
+  }).state;
+  assert.equal(n.direction, 1);
+  assert.equal(n.territories.T0.clans[c0], 1);
+  assert.ok(n.players[0].hand.some((cid) => cid.startsWith('epic.')), 'drew an Epic Tale');
+});
+
 test('End-of-Season cleanup: discard Actions, keep Epics, return non-Chieftain Advantages, clear Festival, reshuffle empty Epic deck', () => {
   const s = makeSeasonFixture(3, 809);
   const c0 = s.players[0].color;
@@ -861,16 +904,18 @@ test('Every single Action, Advantage, and Epic Tale card executes cleanly with l
     }).state;
     // p1 shelters 1 clan
     n = applyAction(n, 'p1', { type: 'CLASH_SHELTER', payload: { shelter: true, count: 1 } }).state;
-    // Highlands RESOLUTION_START reaction -> p1 chooses p0 to go first (so we test Battle Frenzy & Attack)
+    // End of Citadels step: p0 plays Battle Frenzy -> forces p1's sheltered clan out!
+    assert.equal(n.pending.kind, 'REACTION');
+    assert.equal(n.reaction.trigger, 'CITADELS_END');
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.battle_frenzy' } }).state;
+    assert.equal(n.clash.sheltered[c1] || 0, 0);
+    // Highlands RESOLUTION_START reaction -> p1 chooses p0 to go first (so we test Attack)
     assert.equal(n.pending.kind, 'REACTION');
     assert.equal(n.reaction.trigger, 'RESOLUTION_START');
     n = applyAction(n, 'p1', {
       type: 'REACT',
       payload: { cardId: 'advantage.highlands', targetPlayerId: 'p0' },
     }).state;
-    // p0 plays Battle Frenzy -> forces p1's sheltered clan out!
-    n = applyAction(n, 'p0', { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.battle_frenzy' } }).state;
-    assert.equal(n.clash.sheltered[c1] || 0, 0);
     // p0 attacks p1 with Iron Mine -> p1 answers with Dagda's Cauldron!
     n = applyAction(n, 'p0', {
       type: 'CLASH_ATTACK',

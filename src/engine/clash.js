@@ -155,6 +155,36 @@ function promptNextShelter(state, events) {
     clash.cursor += 1;
   }
 
+  endCitadelsStep(state, events);
+}
+
+/**
+ * End of the Citadels step: anyone in the clash may now break sheltered clans out
+ * (Battle Frenzy) before the clash checks whether it continues.
+ */
+function endCitadelsStep(state, events) {
+  const clash = state.clash;
+  const territory = getTerritory(state, clash.territoryId);
+  const canFrenzy =
+    !clash.noTriskels &&
+    getShelteredTotal(clash) > 0 &&
+    state.players.some(
+      (p) => p.hand.includes('epic.battle_frenzy') && getClansIn(territory, p.color) > 0
+    );
+  if (canFrenzy) {
+    clash.stage = 'CITADELS_END';
+    openReactionWindow(
+      state,
+      {
+        trigger: 'CITADELS_END',
+        queue: [...clash.order],
+        subjectPlayerId: clash.instigatorId,
+        subjectCardId: null,
+      },
+      events
+    );
+    return;
+  }
   beginClashResolution(state, events);
 }
 
@@ -205,7 +235,7 @@ export function applyClashShelter(state, playerId, payload = {}, events = null) 
   }
 }
 
-function beginClashResolution(state, events) {
+export function beginClashResolution(state, events) {
   const clash = state.clash;
   // Critical Inis Rule: Clash immediately ends as soon as <= 1 player has exposed clans remaining!
   if (getExposedPlayers(state, clash).length <= 1) {
@@ -312,7 +342,6 @@ export function getManeuverTriskels(state, player, clash) {
   );
   offer('epic.the_fianna', getClansIn(territory, player.color) > 0 && territory.adjacent.length > 0);
   offer('action.warlord', player.clanReserve > 0);
-  offer('epic.battle_frenzy', getShelteredTotal(clash) > 0);
   offer('epic.lugs_spear', true);
   return list;
 }
@@ -637,15 +666,6 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
       } else {
         clash.nextManeuverPlayerId = player.id;
       }
-      promptNextManeuver(state, events);
-      return;
-    }
-
-    case 'epic.battle_frenzy': {
-      clash.sheltered = {};
-      addLog(state, 'CLASH', 'Battle Frenzy forces all sheltered clans out of Citadels!');
-      pushEvent(events, 'SHELTER_BROKEN', { territoryId: territory.id });
-      clash.nextManeuverPlayerId = player.id;
       promptNextManeuver(state, events);
       return;
     }

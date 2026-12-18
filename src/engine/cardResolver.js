@@ -511,6 +511,37 @@ export function continueMovementBatch(state, batch, events = null) {
 }
 
 /**
+ * The Morrigan's optional clash: start a clash in a contested territory with a chosen instigator.
+ * Returns true if a clash started (flow paused), false otherwise.
+ */
+export function resolveMorriganClash(state, player, payload, events = null) {
+  const color = player.color;
+  if (payload.skipClash) return false;
+  const contested = Object.values(state.territories).filter(
+    (t) => Object.keys(t.clans).length >= 2
+  );
+  const t =
+    (payload.territoryId && contested.find((x) => x.id === payload.territoryId)) ||
+    contested.sort(
+      (a, b) =>
+        (getClansIn(b, color) > 0 ? 1 : 0) - (getClansIn(a, color) > 0 ? 1 : 0) ||
+        getClansIn(b, color) - getClansIn(a, color)
+    )[0];
+  if (!t) return false;
+  const instigator =
+    (payload.instigatorId &&
+      getPlayer(state, payload.instigatorId) &&
+      getClansIn(t, getPlayer(state, payload.instigatorId).color) > 0 &&
+      getPlayer(state, payload.instigatorId)) ||
+    (getClansIn(t, color) > 0 ? player : state.players.find((p) => getClansIn(t, p.color) > 0));
+  if (instigator) {
+    startClash(state, t.id, instigator.id, events);
+    return true;
+  }
+  return false;
+}
+
+/**
  * Triggers the Gates of Tír na nÓg territory effect:
  * Each player present in Gates of Tír na nÓg removes 1 clan from it and draws 1 Epic Tale card (if able),
  * respecting the Gates of Tír na nÓg Advantage & Meadows Advantage Triskels.
@@ -745,10 +776,6 @@ function executeCardEffect(state, player, cardId, payload, events) {
       const tile = exploreNewTile(state, payload, events);
       if (!tile) return false;
       placeClans(state, player, tile, 1, events);
-      if (tile.defId === 'territory.tir_na_nog') {
-        triggerGatesOfTirNaNog(state, tile.id, events, null, { kind: 'FINISH_SEASON_TURN' });
-        return true;
-      }
       return false;
     }
 
@@ -1189,30 +1216,18 @@ function executeCardEffect(state, player, cardId, payload, events) {
           }).`
         );
         pushEvent(events, 'DIRECTION_REVERSED', { direction: state.direction });
+        // Turn order changed direction: Gates of Tír na nÓg's territory effect fires first.
+        const tir = getTerritoryByDef(state, 'territory.tir_na_nog');
+        if (tir && Object.keys(tir.clans).length > 0) {
+          triggerGatesOfTirNaNog(state, tir.id, events, null, {
+            kind: 'MORRIGAN_CLASH',
+            playerId: player.id,
+            payload,
+          });
+          return true;
+        }
       }
-      if (payload.skipClash) return false;
-      const contested = Object.values(state.territories).filter(
-        (t) => Object.keys(t.clans).length >= 2
-      );
-      const t =
-        (payload.territoryId && contested.find((x) => x.id === payload.territoryId)) ||
-        contested.sort(
-          (a, b) =>
-            (getClansIn(b, color) > 0 ? 1 : 0) - (getClansIn(a, color) > 0 ? 1 : 0) ||
-            getClansIn(b, color) - getClansIn(a, color)
-        )[0];
-      if (!t) return false;
-      const instigator =
-        (payload.instigatorId &&
-          getPlayer(state, payload.instigatorId) &&
-          getClansIn(t, getPlayer(state, payload.instigatorId).color) > 0 &&
-          getPlayer(state, payload.instigatorId)) ||
-        (getClansIn(t, color) > 0 ? player : state.players.find((p) => getClansIn(t, p.color) > 0));
-      if (instigator) {
-        startClash(state, t.id, instigator.id, events);
-        return true;
-      }
-      return false;
+      return resolveMorriganClash(state, player, payload, events);
     }
 
     case 'epic.champions_share': {
@@ -1247,20 +1262,9 @@ function executeCardEffect(state, player, cardId, payload, events) {
           player,
           [{ fromTerritoryId: feeder.id, toTerritoryId: tile.id, amount: 1 }],
           false,
-          tile.defId === 'territory.tir_na_nog'
-            ? {
-                kind: 'CONTINUE_TIR_NA_NOG',
-                territoryId: tile.id,
-                remainingPlayerIds: null,
-                afterTirNaNog: { kind: 'FINISH_SEASON_TURN' },
-              }
-            : { kind: 'FINISH_SEASON_TURN' },
+          { kind: 'FINISH_SEASON_TURN' },
           events
         );
-        return true;
-      }
-      if (tile.defId === 'territory.tir_na_nog') {
-        triggerGatesOfTirNaNog(state, tile.id, events, null, { kind: 'FINISH_SEASON_TURN' });
         return true;
       }
       return false;
