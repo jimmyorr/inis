@@ -322,6 +322,17 @@ function planSeasonCard(view, me, cardId, threats) {
       let score = wantReligion ? 60 + Math.max(0, 5 - myShort) * 8 : 50;
       if (focus !== 'religion' && myShort >= 3) score -= 12;
       score += placeValue(best);
+      // Don't hand a Sanctuary to an opponent who is already close to Religion: hold the card instead.
+      const feedsRival = opponents.some(
+        (opp) => clansOf(best, opp.color) > 0 && opp.progress.threshold - opp.progress.religion - (opp.progress.deeds || 0) <= 3
+      );
+      if (feedsRival && myShort > 1) score = 0;
+      // Only race for Religion when we're in the race. Building while behind just stacks Sanctuaries the
+      // leader can't be pushed off of, and Religion ends up winning almost every game. In a 2-player game
+      // we must be level or ahead; with more players, within 1 of the leader. Close to winning, always build.
+      const rivalBest = Math.max(0, ...opponents.map((p) => p.progress.religion));
+      const slack = view.players.length === 2 ? 0 : 1;
+      if (myShort > 2 && me.progress.religion + slack < rivalBest) score = 0;
       return { cardId, score, payload: { territoryId: best.id } };
     }
 
