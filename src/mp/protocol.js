@@ -18,6 +18,12 @@ export const PROTOCOL_VERSION = 3;
 
 export const CLOSE_NOT_FOUND = 4004;
 
+/** Fixed set of quick reactions players can send each other (no free text, so nothing to moderate). */
+export const EMOTES = Object.freeze(['👍', '👏', '😮', '😂', '😬', '⚔️', '🙏', '👋']);
+
+/** Minimum gap between two reactions from the same connection. */
+export const EMOTE_COOLDOWN_MS = 1500;
+
 export const DEFAULT_BOT_NAMES = Object.freeze(['Bres', 'Fionn', 'Maeve', 'Lugh']);
 
 export const MP_BOT_SPEED_DELAYS = Object.freeze({

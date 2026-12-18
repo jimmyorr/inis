@@ -22,7 +22,12 @@ export class OnlineSession {
     onRoomUpdate = () => {},
     onError = () => {},
     onNotFound = () => {},
+    onNotice = () => {},
+    onEmote = () => {},
   } = {}) {
+    this._onNotice = onNotice;
+    this._onEmote = onEmote;
+    this._statusInfo = {};
     this._onStateUpdate = onStateUpdate;
     this._onRoomUpdate = onRoomUpdate;
     this._onError = onError;
@@ -55,6 +60,11 @@ export class OnlineSession {
 
   getStatus() {
     return this._status;
+  }
+
+  /** Reconnect details while the connection is down: `{ attempt, nextRetryAt }`. */
+  getStatusInfo() {
+    return this._statusInfo;
   }
 
   getCode() {
@@ -102,7 +112,7 @@ export class OnlineSession {
     return code;
   }
 
-  async joinRoom({ code, humanName = 'Player', serverUrl = null, skipCheck = false } = {}) {
+  async joinRoom({ code, humanName = 'Player', serverUrl = null, skipCheck = false, spectate = false } = {}) {
     const baseUrl = serverUrl || resolveServerUrl();
     const normalized = normalizeRoomCode(code);
     if (!normalized) {
@@ -112,11 +122,11 @@ export class OnlineSession {
     if (!skipCheck) {
       await checkOnlineRoom(baseUrl, normalized);
     }
-    this._openConnection({ serverUrl: baseUrl, code: normalized, humanName });
+    this._openConnection({ serverUrl: baseUrl, code: normalized, humanName, spectate });
     return normalized;
   }
 
-  _openConnection({ serverUrl, code, humanName }) {
+  _openConnection({ serverUrl, code, humanName, spectate = false }) {
     this._closeConnection();
     this._serverUrl = serverUrl;
     this._code = code;
@@ -127,9 +137,10 @@ export class OnlineSession {
     saveLastOnlineRoom({ code, name: humanName, serverUrl });
 
     this._conn = new RoomConnection(serverUrl, code, humanName, {
-      onStatus: (status) => {
+      onStatus: (status, info) => {
         if (this._destroyed) return;
         this._status = status;
+        this._statusInfo = info || {};
         this._onRoomUpdate(this._room, status);
       },
       onPayload: ({ room, view, events, playerId }) => {
@@ -144,12 +155,20 @@ export class OnlineSession {
         if (this._destroyed) return;
         this._onError(message);
       },
+      onNotice: (notice) => {
+        if (this._destroyed) return;
+        this._onNotice(notice);
+      },
+      onEmote: (emote) => {
+        if (this._destroyed) return;
+        this._onEmote(emote);
+      },
       onNotFound: (missingCode) => {
         if (this._destroyed) return;
         saveLastOnlineRoom(null);
         this._onNotFound(missingCode);
       },
-    });
+    }, { spectate });
   }
 
   updateConfig(patch) {
@@ -183,9 +202,37 @@ export class OnlineSession {
     return this._conn.send({ type: 'start' });
   }
 
-  rematch() {
+  /** Ask for (or withdraw from) a rematch; it starts once every connected player is ready. */
+  rematch(ready = true) {
     if (!this._conn) return false;
-    return this._conn.send({ type: 'rematch' });
+    return this._conn.send({ type: 'rematch', ready });
+  }
+
+  /** Host only: start the rematch now without waiting for everyone. */
+  forceRematch() {
+    if (!this._conn) return false;
+    return this._conn.send({ type: 'rematch', force: true });
+  }
+
+  /** Spectator in the lobby: sit in an open seat. */
+  takeSeat(seat) {
+    if (!this._conn) return false;
+    return this._conn.takeSeat(seat);
+  }
+
+  /** Seated non-host in the lobby: give up the seat but keep watching. */
+  standUp() {
+    if (!this._conn) return false;
+    return this._conn.send({ type: 'leave' });
+  }
+
+  sendEmote(emote) {
+    if (!this._conn || this._status !== 'connected') return false;
+    return this._conn.send({ type: 'emote', emote });
+  }
+
+  retryNow() {
+    this._conn?.retryNow();
   }
 
   returnToLobby() {
@@ -206,10 +253,14 @@ export class OnlineSession {
   }
 
   leaveRoom() {
-    if (this._conn && this._room && !this._room.started && this._room.mySeat && this._room.mySeat > 0) {
+    const room = this._room;
+    const seated = Boolean(room && room.mySeat !== null && room.mySeat !== undefined);
+    if (this._conn && seated && (room.started || room.mySeat > 0)) {
+      // In the lobby this frees the seat; mid-game the AI takes over at once so nobody waits on us
       this._conn.send({ type: 'leave' });
     }
-    saveLastOnlineRoom(null);
+    // Leaving a game in progress keeps the "Recent room" shortcut so the seat can be taken back
+    if (!(seated && room.started && room.phase !== 'GAME_OVER')) saveLastOnlineRoom(null);
     this._closeConnection();
     this._room = null;
     this._view = null;

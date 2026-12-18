@@ -10,6 +10,8 @@
 
 import {
   CLOSE_NOT_FOUND,
+  EMOTES,
+  EMOTE_COOLDOWN_MS,
   MAX_MESSAGE_BYTES,
   PROTOCOL_VERSION,
   normalizeRoomCode,
@@ -18,12 +20,14 @@ import {
 } from '../../src/mp/protocol.js';
 import {
   applyRoomAction,
+  cleanSpectatorName,
   createRoom,
   freeSeat,
   getBotDelayMs,
   handSeatToBot,
   joinSeat,
   leaveSeat,
+  maybeStartRematch,
   needsBotMove,
   rematchRoomGame,
   renameSeat,
@@ -96,6 +100,8 @@ export class InisRoom {
     this.ctx = ctx;
     this.env = env;
     this.room = null;
+    // In-memory only: losing it on hibernation just resets the emote cooldown
+    this.lastEmoteAt = new WeakMap();
     /* global WebSocketRequestResponsePair */
     if (
       typeof WebSocketRequestResponsePair !== 'undefined' &&
@@ -131,33 +137,68 @@ export class InisRoom {
     try {
       const att = ws.deserializeAttachment();
       if (att && typeof att === 'object') {
-        return { seat: typeof att.seat === 'number' ? att.seat : null };
+        return {
+          seat: typeof att.seat === 'number' ? att.seat : null,
+          joined: Boolean(att.joined),
+          name: typeof att.name === 'string' ? att.name : '',
+          spectate: Boolean(att.spectate),
+        };
       }
     } catch {
       // Ignore attachment errors
     }
-    return { seat: null };
+    return { seat: null, joined: false, name: '', spectate: false };
+  }
+
+  setAttachment(ws, patch) {
+    try {
+      ws.serializeAttachment({ ...this.getAttachment(ws), ...patch });
+    } catch {
+      // Socket already closed
+    }
+  }
+
+  /** Open sockets, minus one that is closing right now (the runtime may still list it). */
+  liveSockets(exclude = null) {
+    return this.ctx.getWebSockets().filter((ws) => ws !== exclude);
+  }
+
+  /** Names of everyone watching without a seat. */
+  spectatorNames(exclude = null) {
+    const names = [];
+    for (const ws of this.liveSockets(exclude)) {
+      const att = this.getAttachment(ws);
+      if (att.joined && att.seat === null) names.push(att.name || 'Spectator');
+    }
+    return names;
   }
 
   /**
-   * Reconciles attached seats after lobby config changes (e.g. player count reduced or seat toggled to bot).
+   * Reconciles attached seats after lobby config changes (e.g. player count reduced or seat toggled
+   * to bot, or the host removed a player). A socket that loses its seat is told why.
    */
-  reconcileSockets(room) {
-    for (const ws of this.ctx.getWebSockets()) {
+  reconcileSockets(room, message = 'The host changed the seats, so you are now watching. You can take an open seat from the lobby.') {
+    for (const ws of this.liveSockets()) {
       const att = this.getAttachment(ws);
       if (att.seat !== null) {
         const seatObj = room.seats[att.seat];
         if (!seatObj || seatObj.kind !== 'human' || !seatObj.token) {
-          ws.serializeAttachment({ seat: null });
+          this.setAttachment(ws, { seat: null, spectate: true });
+          this.send(ws, {
+            type: 'notice',
+            code: 'seat-removed',
+            message,
+          });
         }
       }
     }
   }
 
-  broadcast(room, events = []) {
-    for (const ws of this.ctx.getWebSockets()) {
+  broadcast(room, events = [], exclude = null) {
+    const spectators = this.spectatorNames(exclude);
+    for (const ws of this.liveSockets(exclude)) {
       const att = this.getAttachment(ws);
-      const payload = toPlayerPayload(room, att.seat, events);
+      const payload = toPlayerPayload(room, att.seat, events, { spectators });
       this.send(ws, {
         type: 'state',
         room: payload.room,
@@ -167,12 +208,13 @@ export class InisRoom {
     }
   }
 
-  async scheduleAlarmIfNeeded(room) {
-    if (needsBotMove(room)) {
+  async scheduleAlarmIfNeeded(room, exclude = null) {
+    const sockets = this.liveSockets(exclude);
+    // Bots only play while someone is watching; the next visitor's join restarts them
+    if (needsBotMove(room) && sockets.length > 0) {
       await this.ctx.storage.setAlarm(Date.now() + getBotDelayMs(room));
       return;
     }
-    const sockets = this.ctx.getWebSockets();
     if (sockets.length === 0) {
       const ttl = room.state ? GAME_IDLE_MS : LOBBY_IDLE_MS;
       await this.ctx.storage.setAlarm(Date.now() + ttl);
@@ -217,7 +259,7 @@ export class InisRoom {
       }
 
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ seat: null });
+      server.serializeAttachment({ seat: null, joined: false, name: '', spectate: false });
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -283,26 +325,49 @@ export class InisRoom {
         this.send(ws, { type: 'error', message: 'This connection already holds a seat.' });
         return;
       }
+      const name = typeof msg.name === 'string' ? msg.name : '';
+      const spectate = Boolean(msg.spectate);
       const joined = joinSeat(room, {
-        name: typeof msg.name === 'string' ? msg.name : '',
+        name,
         token: typeof msg.token === 'string' ? msg.token : undefined,
         seat: Number.isInteger(msg.seat) ? msg.seat : undefined,
+        spectate,
       });
-      ws.serializeAttachment({ seat: joined.seat });
+      const seatName = joined.seat !== null ? room.seats[joined.seat].name : cleanSpectatorName(name);
+      this.setAttachment(ws, { seat: joined.seat, joined: true, name: seatName, spectate });
       await this.saveRoom(room);
 
-      const payload = toPlayerPayload(room, joined.seat, []);
+      const payload = toPlayerPayload(room, joined.seat, [], { spectators: this.spectatorNames() });
       this.send(ws, {
         type: 'welcome',
         protocolVersion: PROTOCOL_VERSION,
         seat: joined.seat,
         playerId: playerIdForSeat(joined.seat),
         token: joined.token,
+        seatLost: joined.seatLost,
         room: payload.room,
         view: payload.view,
       });
       this.broadcast(room, []);
       await this.scheduleAlarmIfNeeded(room);
+      return;
+    }
+
+    if (msg.type === 'emote') {
+      if (att.seat === null) {
+        this.send(ws, { type: 'error', message: 'Only players can send reactions.' });
+        return;
+      }
+      if (!EMOTES.includes(msg.emote)) {
+        this.send(ws, { type: 'error', message: 'Unknown reaction.' });
+        return;
+      }
+      const now = Date.now();
+      if (now - (this.lastEmoteAt.get(ws) || 0) < EMOTE_COOLDOWN_MS) return;
+      this.lastEmoteAt.set(ws, now);
+      for (const other of this.liveSockets()) {
+        this.send(other, { type: 'emote', seat: att.seat, emote: msg.emote });
+      }
       return;
     }
 
@@ -322,7 +387,7 @@ export class InisRoom {
 
       case 'kick':
         err = freeSeat(room, att.seat, msg.seat);
-        if (!err) this.reconcileSockets(room);
+        if (!err) this.reconcileSockets(room, 'The host removed you from your seat. You are now watching.');
         break;
 
       case 'botify':
@@ -345,7 +410,7 @@ export class InisRoom {
       }
 
       case 'rematch':
-        err = rematchRoomGame(room, att.seat);
+        err = rematchRoomGame(room, att.seat, { ready: msg.ready !== false, force: Boolean(msg.force) });
         break;
 
       case 'lobby':
@@ -354,7 +419,10 @@ export class InisRoom {
 
       case 'leave':
         err = leaveSeat(room, att.seat);
-        if (!err) ws.serializeAttachment({ seat: null });
+        if (!err) {
+          this.setAttachment(ws, { seat: null, spectate: true });
+          maybeStartRematch(room);
+        }
         break;
 
       default:
@@ -377,18 +445,24 @@ export class InisRoom {
     const room = await this.loadRoom();
     if (!room) return;
 
+    let changed = false;
     if (att.seat !== null) {
-      const stillHere = this.ctx.getWebSockets().some((other) => {
-        if (other === ws) return false;
-        return this.getAttachment(other).seat === att.seat;
-      });
+      const stillHere = this.liveSockets(ws).some((other) => this.getAttachment(other).seat === att.seat);
       if (!stillHere && setSeatConnected(room, att.seat, false)) {
-        await this.saveRoom(room);
-        this.broadcast(room, []);
+        // Whoever was holding up a rematch is gone: the others may be ready now
+        maybeStartRematch(room);
+        changed = true;
       }
     }
+    if (changed) {
+      await this.saveRoom(room);
+      this.broadcast(room, [], ws);
+    } else if (att.joined && att.seat === null) {
+      // A spectator left: refresh the watcher list
+      this.broadcast(room, [], ws);
+    }
 
-    await this.scheduleAlarmIfNeeded(room);
+    await this.scheduleAlarmIfNeeded(room, ws);
   }
 
   async webSocketError(ws) {
@@ -399,7 +473,7 @@ export class InisRoom {
     const room = await this.loadRoom();
     if (!room) return;
 
-    if (needsBotMove(room)) {
+    if (needsBotMove(room) && this.liveSockets().length > 0) {
       try {
         const res = stepRoomBot(room);
         if (res.ok) {
@@ -420,7 +494,7 @@ export class InisRoom {
     }
 
     // Idle room garbage collection
-    const sockets = this.ctx.getWebSockets();
+    const sockets = this.liveSockets();
     if (sockets.length === 0) {
       const ttl = room.state ? GAME_IDLE_MS : LOBBY_IDLE_MS;
       const idleElapsed = Date.now() - (room.updatedAt || room.createdAt || 0);

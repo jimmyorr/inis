@@ -3,6 +3,7 @@
  */
 
 import { COLOR_META } from '../engine/gameState.js';
+import { EMOTES } from '../mp/protocol.js';
 
 const PHASE_LABELS = {
   SETUP_CAPITAL: 'Setup: Capital',
@@ -28,8 +29,10 @@ export function renderHud(hudEl, view, uiState, callbacks) {
   const isOnline = uiState.mode === 'ONLINE' && Boolean(uiState.onlineRoom || uiState.onlineCode);
   const roomCode = uiState.onlineRoom?.code || uiState.onlineCode || '';
   const connStatus = uiState.onlineStatus || 'closed';
+  const watchers = isOnline ? uiState.onlineRoom?.spectators || [] : [];
+  const watchersTitle = watchers.length ? ` · watching: ${watchers.join(', ')}` : '';
   const roomBadgeHtml = isOnline
-    ? `<button type="button" class="badge room-badge is-${esc(connStatus)}" data-action="copy-room" title="Online room ${esc(roomCode)} (${esc(connStatus)}) — tap to copy invite link"><span class="conn-dot"></span>${esc(roomCode)}</button>`
+    ? `<button type="button" class="badge room-badge is-${esc(connStatus)}" data-action="copy-room" title="Online room ${esc(roomCode)} (${esc(connStatus)})${esc(watchersTitle)} — tap to copy invite link"><span class="conn-dot"></span>${esc(roomCode)}${watchers.length ? ` <span class="watch-count" data-testid="watch-count">👁${watchers.length}</span>` : ''}</button>`
     : '';
 
   if (!view) {
@@ -76,8 +79,13 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       if (p.hasPassed && view.phase === 'SEASON') icons.push('<span title="Passed">⏸</span>');
       if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected (host can tap to let the AI play)">○</span>');
       if (isOnline && seat?.coveredByBot) icons.push('<span class="offline-flag" title="AI is playing until they reconnect">🤖</span>');
+      const bubble = isOnline ? uiState.emoteBubbles?.[p.id] : null;
+      const bubbleHtml = bubble
+        ? `<span class="emote-bubble" data-testid="emote-bubble" aria-label="${esc(p.name)} reacted ${esc(bubble.emote)}">${esc(bubble.emote)}</span>`
+        : '';
 
       return `<button type="button" class="${classes.join(' ')}" data-inspect-player="${esc(p.id)}" aria-label="Inspect ${esc(p.name)}">
+        ${bubbleHtml}
         <div class="player-pill-top">
           <span class="player-pill-name">
             <span class="color-dot" style="background:${meta.hex}"></span>
@@ -183,4 +191,31 @@ export function renderLogDrawer(logContentEl, view) {
     )
     .join('');
   logContentEl.scrollTop = logContentEl.scrollHeight;
+}
+
+/**
+ * Online only: the quick-reaction button that sits under the map zoom controls, and its picker.
+ */
+export function renderEmoteHost(hostEl, view, uiState, callbacks) {
+  if (!hostEl) return;
+  const room = uiState.mode === 'ONLINE' ? uiState.onlineRoom : null;
+  const canEmote = Boolean(view && room && room.mySeat !== null && room.mySeat !== undefined);
+  if (!canEmote) {
+    hostEl.innerHTML = '';
+    return;
+  }
+  const open = Boolean(uiState.emoteMenuOpen);
+  hostEl.innerHTML = `
+    <button class="icon-btn ${open ? 'active' : ''}" type="button" data-emote-toggle title="Send a quick reaction" aria-label="Send a quick reaction" aria-expanded="${open}">🙂</button>
+    ${
+      open
+        ? `<div class="emote-picker" role="menu" data-testid="emote-picker">${EMOTES.map(
+            (e) => `<button type="button" role="menuitem" class="emote-choice" data-emote="${esc(e)}">${esc(e)}</button>`
+          ).join('')}</div>`
+        : ''
+    }`;
+  hostEl.querySelector('[data-emote-toggle]')?.addEventListener('click', () => callbacks.onToggleEmoteMenu?.());
+  hostEl.querySelectorAll('[data-emote]').forEach((btn) => {
+    btn.addEventListener('click', () => callbacks.onSendEmote?.(btn.getAttribute('data-emote')));
+  });
 }

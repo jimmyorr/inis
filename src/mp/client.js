@@ -202,7 +202,12 @@ export class RoomConnection {
       onPayload: handlers.onPayload || (() => {}),
       onError: handlers.onError || (() => {}),
       onNotFound: handlers.onNotFound || (() => {}),
+      onNotice: handlers.onNotice || (() => {}),
+      onEmote: handlers.onEmote || (() => {}),
     };
+    this.spectate = Boolean(opts.spectate);
+    this.attempt = 0;
+    this.nextRetryAt = 0;
     this.connectTimeoutMs = opts.connectTimeoutMs ?? 8000;
     this.pingIntervalMs = opts.pingIntervalMs ?? 20000;
     this.pongTimeoutMs = opts.pongTimeoutMs ?? 7000;
@@ -303,10 +308,12 @@ export class RoomConnection {
       this.handlers.onStatus('offline');
       return;
     }
-    this.handlers.onStatus('reconnecting');
     const jitter = 0.8 + Math.random() * 0.4;
     const delay = Math.round(this.retryMs * jitter);
     this.retryMs = Math.min(this.maxRetryMs, this.retryMs * 2);
+    this.attempt += 1;
+    this.nextRetryAt = Date.now() + delay;
+    this.handlers.onStatus('reconnecting', { attempt: this.attempt, nextRetryAt: this.nextRetryAt });
     clearTimeout(this.retryTimer);
     this.retryTimer = globalThis.setTimeout(() => {
       this.retryTimer = 0;
@@ -333,7 +340,8 @@ export class RoomConnection {
     }
     this._clearTimers();
     this._dropSocket();
-    this.handlers.onStatus(isRetry ? 'reconnecting' : 'connecting');
+    this.nextRetryAt = 0;
+    this.handlers.onStatus(isRetry ? 'reconnecting' : 'connecting', { attempt: this.attempt, nextRetryAt: 0 });
 
     let ws;
     try {
@@ -357,8 +365,10 @@ export class RoomConnection {
       this.connectTimer = 0;
       this.hasOpenedOnce = true;
       this.retryMs = this.initialRetryMs;
+      this.attempt = 0;
+      this.nextRetryAt = 0;
       this.handlers.onStatus('connected');
-      this.send({ type: 'join', name: this.name, token: this.token });
+      this.send({ type: 'join', name: this.name, token: this.token, spectate: this.spectate || undefined });
       this._armPongWatchdog(this.pongTimeoutMs);
       this.pingTimer = globalThis.setInterval(() => {
         if (this.send({ type: 'ping' })) {
@@ -384,11 +394,23 @@ export class RoomConnection {
         if (msg.protocolVersion !== PROTOCOL_VERSION && !this._warnedVersion) {
           // Server and this page run different game versions (e.g. right after a deploy)
           this._warnedVersion = true;
-          this.handlers.onError?.('A new version of Inis is available. Please reload the page.');
+          this.handlers.onError?.(
+            'This page and the game server are on different versions. Reload the page; if this keeps showing, the server is mid-update.'
+          );
         }
         if (msg.token) {
           this.token = msg.token;
+          this.spectate = false;
           saveRoomToken(this.code, msg.token);
+        } else if (msg.seatLost) {
+          // Our saved seat is gone (the host removed it): stop offering the stale token
+          this.token = undefined;
+          this.spectate = true;
+          saveRoomToken(this.code, null);
+          this.handlers.onNotice({
+            code: 'seat-lost',
+            message: 'Your seat in this room is no longer yours, so you are watching. Take an open seat from the lobby if one is free.',
+          });
         }
         this.handlers.onPayload({
           room: msg.room,
@@ -407,6 +429,15 @@ export class RoomConnection {
         });
       } else if (msg.type === 'error') {
         this.handlers.onError(msg.message || 'Server error.');
+      } else if (msg.type === 'notice') {
+        if (msg.code === 'seat-removed') {
+          this.token = undefined;
+          this.spectate = true;
+          saveRoomToken(this.code, null);
+        }
+        this.handlers.onNotice({ code: msg.code || '', message: msg.message || '' });
+      } else if (msg.type === 'emote') {
+        this.handlers.onEmote({ seat: msg.seat, emote: msg.emote });
       }
     };
 
@@ -446,6 +477,25 @@ export class RoomConnection {
       this.retryMs = this.initialRetryMs;
       this._connect(true);
     }
+  }
+
+  /** Skip the backoff wait and try to reconnect right away (the "Retry now" button). */
+  retryNow() {
+    if (this.closed) return;
+    this.retryMs = this.initialRetryMs;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.checkAlive(4000);
+      return;
+    }
+    this._connect(true);
+  }
+
+  /** Spectator in the lobby: claim an open seat. */
+  takeSeat(seat) {
+    this.spectate = false;
+    return this.send({ type: 'join', name: this.name, token: this.token, seat });
   }
 
   send(msg) {

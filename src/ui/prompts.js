@@ -193,6 +193,20 @@ export function isImmediateSeasonCard(cardId) {
 /**
  * Renders the prompt host overlay.
  */
+/**
+ * Online only: disconnected human seats the game is waiting on right now (the current actor, or
+ * anyone still to draft), so the prompt can say why nothing is happening.
+ */
+function awaySeatsHoldingUp(view, uiState) {
+  const room = uiState?.mode === 'ONLINE' ? uiState.onlineRoom : null;
+  if (!room || !view?.pending) return [];
+  const waitingIds =
+    view.pending.kind === 'DRAFT' ? view.draft?.waitingIds || [view.pending.playerId] : [view.pending.playerId];
+  return (room.seats || []).filter(
+    (s) => waitingIds.includes(s.playerId) && s.kind === 'human' && !s.connected && s.index !== room.mySeat
+  );
+}
+
 export function renderPrompt(promptEl, view, uiState, callbacks) {
   if (!view || view.phase === 'GAME_OVER') {
     promptEl.innerHTML = '';
@@ -236,10 +250,32 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
       REACTION: `${actor} is considering a Triskel reaction…`,
       CHOICE: `${actor} is making a choice…`,
     };
+    const away = awaySeatsHoldingUp(view, uiState);
+    const room = uiState.onlineRoom;
+    const awayHtml = away.length
+      ? `<div class="away-note" data-testid="away-note">
+          <span>${esc(away.map((s) => s.name).join(', '))} ${away.length === 1 ? 'is' : 'are'} disconnected.
+          ${room?.isHost ? '' : 'The host can let the AI play for them.'}</span>
+          ${
+            room?.isHost
+              ? away
+                  .map(
+                    (s) =>
+                      `<button type="button" class="btn btn-teal btn-compact" data-botify-away="${s.index}">Let AI play for ${esc(s.name)}</button>`
+                  )
+                  .join('')
+              : ''
+          }
+        </div>`
+      : '';
     promptEl.innerHTML = `
       <div class="prompt-card is-waiting">
         <p class="prompt-body">${esc(labelMap[pending.kind] || `${actor} is acting…`)}</p>
+        ${awayHtml}
       </div>`;
+    promptEl.querySelectorAll('[data-botify-away]').forEach((btn) => {
+      btn.addEventListener('click', () => callbacks.onHandSeatToBot?.(Number(btn.getAttribute('data-botify-away'))));
+    });
     return;
   }
 

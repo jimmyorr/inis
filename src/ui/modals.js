@@ -47,6 +47,9 @@ export function renderModalHost(modalEl, view, uiState, callbacks) {
       case 'PLAYER':
         renderPlayerModal(modalEl, view, uiState.modal.playerId, callbacks, uiState);
         return;
+      case 'CONFIRM_LEAVE':
+        renderConfirmLeaveModal(modalEl, uiState, callbacks);
+        return;
     }
   }
 
@@ -164,6 +167,7 @@ function renderMenuModal(modalEl, uiState, callbacks) {
           ${busy && uiState.onlineBusy === 'join' ? 'Joining…' : 'Join Room'}
         </button>
       </div>
+      <button type="button" class="btn btn-ghost watch-btn" data-watch-room ${busy ? 'disabled' : ''}>Just watch (don't take a seat)</button>
     </div>`;
 
   const footerHtml =
@@ -255,15 +259,17 @@ function renderMenuModal(modalEl, uiState, callbacks) {
     });
   });
 
-  const submitJoin = () => {
+  const submitJoin = (spectate = false) => {
     const nameInput = modalEl.querySelector('#input-online-name')?.value?.trim() || '';
     const codeInput = modalEl.querySelector('#input-room-code')?.value?.trim() || '';
     callbacks.onJoinOnlineRoom?.({
       code: codeInput,
       humanName: nameInput || 'Player',
+      spectate,
     });
   };
-  modalEl.querySelector('[data-join-room]')?.addEventListener('click', submitJoin);
+  modalEl.querySelector('[data-join-room]')?.addEventListener('click', () => submitJoin(false));
+  modalEl.querySelector('[data-watch-room]')?.addEventListener('click', () => submitJoin(true));
   modalEl.querySelector('#input-room-code')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') submitJoin();
   });
@@ -311,6 +317,8 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
   const mySeat = room.mySeat;
   const mySeatObj = mySeat !== null && mySeat !== undefined ? room.seats[mySeat] : null;
   const openHumanCount = room.seats.filter((s) => s.kind === 'human' && !s.claimed).length;
+  const hostSeat = Number.isInteger(room.hostSeat) ? room.hostSeat : 0;
+  const spectators = Array.isArray(room.spectators) ? room.spectators : [];
 
   const seatsHtml = room.seats
     .map((s) => {
@@ -318,6 +326,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
       const isMe = mySeat === s.index;
       const tags = [];
       if (s.index === 0) tags.push('<span class="seat-tag is-host">Host</span>');
+      else if (s.index === hostSeat) tags.push('<span class="seat-tag is-host" title="Standing in while the host is away">Acting host</span>');
       if (isMe) tags.push('<span class="seat-tag is-you">You</span>');
       if (s.kind === 'bot') {
         tags.push('<span class="seat-tag is-bot">AI Bot</span>');
@@ -336,8 +345,12 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
             </button>`
           : '';
       const kickBtn =
-        isHost && s.index > 0 && s.kind === 'human' && s.claimed
+        isHost && s.index > 0 && s.index !== mySeat && s.kind === 'human' && s.claimed
           ? `<button type="button" class="btn btn-ghost seat-toggle-btn" data-kick-seat="${s.index}">Remove</button>`
+          : '';
+      const sitBtn =
+        !mySeatObj && s.kind === 'human' && !s.claimed
+          ? `<button type="button" class="btn btn-teal seat-toggle-btn" data-take-seat="${s.index}">Take seat</button>`
           : '';
 
       const displayName =
@@ -349,7 +362,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
           <span class="seat-name">${esc(displayName)}</span>
           <span class="seat-tags">${tags.join('')}</span>
         </div>
-        ${kickBtn}${toggleBtn}
+        ${sitBtn}${kickBtn}${toggleBtn}
       </div>`;
     })
     .join('');
@@ -395,6 +408,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
           }
 
           <div class="seat-list" data-testid="lobby-seats">${seatsHtml}</div>
+          ${spectatorLine(spectators)}
 
           ${
             mySeatObj
@@ -404,8 +418,13 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
                     <input id="input-lobby-name" type="text" maxlength="16" value="${esc(mySeatObj.name)}" />
                     <button type="button" class="btn btn-ghost" data-lobby-rename>Update</button>
                   </div>
+                  ${mySeat > 0 ? `<button type="button" class="btn btn-ghost watch-btn" data-stand-up>Give up my seat and just watch</button>` : ''}
                 </div>`
-              : `<div class="help-tip-bar">All seats are filled — you joined as a <strong>Spectator</strong>. You will watch the game live with player hands hidden.</div>`
+              : `<div class="help-tip-bar" data-testid="spectator-tip">You are <strong>watching</strong> this room. ${
+                  openHumanCount > 0
+                    ? 'Tap <strong>Take seat</strong> on an open seat to play instead.'
+                    : 'You will see the game live with player hands hidden.'
+                }</div>`
           }
         </div>
 
@@ -430,6 +449,11 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
     });
   });
 
+  modalEl.querySelectorAll('[data-take-seat]').forEach((btn) => {
+    btn.addEventListener('click', () => callbacks.onTakeSeat?.(Number(btn.getAttribute('data-take-seat'))));
+  });
+  modalEl.querySelector('[data-stand-up]')?.addEventListener('click', () => callbacks.onStandUp?.());
+
   modalEl.querySelectorAll('[data-kick-seat]').forEach((btn) => {
     btn.addEventListener('click', () => callbacks.onKickSeat?.(Number(btn.getAttribute('data-kick-seat'))));
   });
@@ -453,6 +477,34 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
   modalEl.querySelector('#input-lobby-name')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') submitRename();
   });
+}
+
+function spectatorLine(names) {
+  if (!names || names.length === 0) return '';
+  const shown = names.slice(0, 6).map((n) => esc(n)).join(', ');
+  const more = names.length > 6 ? ` and ${names.length - 6} more` : '';
+  return `<div class="spectator-line" data-testid="spectator-line">👁 Watching: ${shown}${more}</div>`;
+}
+
+function renderConfirmLeaveModal(modalEl, uiState, callbacks) {
+  modalEl.innerHTML = `
+    <div class="modal-backdrop" data-close-backdrop data-testid="confirm-leave-modal">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 class="modal-title">Leave this game?</h2>
+        </div>
+        <div class="modal-body">
+          <p class="prompt-body">The AI will take over your seat right away so the others can keep playing.</p>
+          <p class="prompt-body">To take your seat back, open the same invite link or tap <strong>Rejoin</strong> under Online Multiplayer.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal>Stay</button>
+          <button type="button" class="btn btn-danger" data-confirm-leave>Leave Game</button>
+        </div>
+      </div>
+    </div>`;
+  bindModalClose(modalEl, callbacks);
+  modalEl.querySelector('[data-confirm-leave]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.(true));
 }
 
 function hashString(str) {
@@ -910,8 +962,23 @@ function renderRulesModal(modalEl, callbacks) {
 function renderGameOverModal(modalEl, view, uiState, callbacks) {
   const winner = view.players.find((p) => p.id === view.winnerId);
   const isOnline = uiState?.mode === 'ONLINE' && Boolean(uiState.onlineRoom);
-  const isSeated = isOnline && uiState.onlineRoom.mySeat !== null;
-  const isHost = isOnline && Boolean(uiState.onlineRoom.isHost);
+  const room = isOnline ? uiState.onlineRoom : null;
+  const isSeated = isOnline && room.mySeat !== null && room.seats?.[room.mySeat]?.kind === 'human';
+  const isHost = isOnline && Boolean(room.isHost);
+  const votes = room?.rematchVotes || [];
+  const voters = room?.rematchVoters || [];
+  const iVoted = isSeated && votes.includes(room.mySeat);
+  const nameOfSeat = (i) => room?.seats?.[i]?.name || `Player ${i + 1}`;
+  const waitingOn = voters.filter((i) => !votes.includes(i));
+  let rematchStatus = '';
+  if (isOnline && votes.length > 0) {
+    rematchStatus = `<div class="rematch-status" data-testid="rematch-status">
+      <strong>Rematch: ${votes.length} of ${voters.length} ready.</strong>
+      ${waitingOn.length > 0 ? `Waiting for ${waitingOn.map((i) => esc(nameOfSeat(i))).join(', ')}.` : 'Starting…'}
+    </div>`;
+  } else if (isOnline && !isSeated) {
+    rematchStatus = `<div class="rematch-status">The players can start a rematch from here. You'll keep watching.</div>`;
+  }
 
   const standings = view.players
     .map((p) => {
@@ -931,7 +998,14 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
         <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
         <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
         ${isHost ? `<button type="button" class="btn btn-teal" data-return-lobby>Lobby</button>` : ''}
-        ${isSeated ? `<button type="button" class="btn btn-primary" data-rematch>Rematch</button>` : ''}
+        ${isHost && votes.length > 0 && waitingOn.length > 0 ? `<button type="button" class="btn btn-ghost" data-force-rematch>Start now</button>` : ''}
+        ${
+          isSeated
+            ? iVoted
+              ? `<button type="button" class="btn btn-ghost" data-rematch-cancel>Not ready</button>`
+              : `<button type="button" class="btn btn-primary" data-rematch>${votes.length > 0 ? 'Rematch: I\'m in' : 'Rematch'}</button>`
+            : ''
+        }
       `
     : `
         <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
@@ -948,6 +1022,7 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
           <p class="prompt-body" style="font-size:15px;color:var(--gold-bright)">${esc(view.winReason || 'Victory achieved!')}</p>
           <p class="prompt-body">Completed in Round ${view.round}.</p>
           <div style="display:flex;flex-direction:column;gap:6px">${standings}</div>
+          ${rematchStatus}
         </div>
         <div class="modal-footer">${footerBtns}</div>
       </div>
@@ -955,7 +1030,9 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
 
   modalEl.querySelector('[data-inspect-final]')?.addEventListener('click', callbacks.onDismissVictory);
   modalEl.querySelector('[data-play-again]')?.addEventListener('click', callbacks.onOpenMenu);
-  modalEl.querySelector('[data-rematch]')?.addEventListener('click', () => callbacks.onRematchOnline?.());
+  modalEl.querySelector('[data-rematch]')?.addEventListener('click', () => callbacks.onRematchOnline?.(true));
+  modalEl.querySelector('[data-rematch-cancel]')?.addEventListener('click', () => callbacks.onRematchOnline?.(false));
+  modalEl.querySelector('[data-force-rematch]')?.addEventListener('click', () => callbacks.onForceRematch?.());
   modalEl.querySelector('[data-return-lobby]')?.addEventListener('click', () => callbacks.onReturnToLobby?.());
   modalEl.querySelector('[data-leave-online]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.());
 }

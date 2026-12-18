@@ -14,7 +14,7 @@ import {
 } from '../mp/client.js';
 import { normalizeRoomCode } from '../mp/protocol.js';
 import { BoardController } from './boardSvg.js';
-import { renderHud, renderLogDrawer } from './hud.js';
+import { renderEmoteHost, renderHud, renderLogDrawer } from './hud.js';
 import { renderHandDock } from './hand.js';
 import {
   computeBoardHighlights,
@@ -36,6 +36,9 @@ const modalHostEl = document.getElementById('modal-host');
 const helpHostEl = document.getElementById('help-host');
 const logDrawerEl = document.getElementById('log-drawer');
 const logContentEl = document.getElementById('log-content');
+const netBannerEl = document.getElementById('net-banner');
+const emoteHostEl = document.getElementById('emote-host');
+const boardStageEl = boardViewportEl?.closest('.board-stage') || null;
 
 let currentView = null;
 
@@ -66,7 +69,11 @@ const uiState = {
   onlineCode: null,
   onlineStatus: 'closed',
   onlineBusy: null,
+  emoteMenuOpen: false,
+  emoteBubbles: {},
 };
+
+const EMOTE_SHOW_MS = 2600;
 
 function renderHelpOnly() {
   renderHelpOverlay(helpHostEl, currentView, uiState.helpOverlay, () => {
@@ -75,14 +82,114 @@ function renderHelpOnly() {
   });
 }
 
-function showToast(message, isError = false) {
+function showToast(message, isError = false, durationMs = null) {
   const el = document.createElement('div');
   el.className = `toast${isError ? ' is-error' : ''}`;
   el.textContent = message;
   toastHostEl.appendChild(el);
   setTimeout(() => {
     el.remove();
-  }, isError ? 3400 : 2200);
+  }, durationMs ?? (isError ? 3400 : 2200));
+}
+
+// ---------------------------------------------------------------------------
+// Online: connection banner, presence changes, reactions
+// ---------------------------------------------------------------------------
+
+let netBannerTimer = 0;
+
+/** Shows a banner over the map while an online game's connection is down, with a countdown. */
+function renderNetBanner() {
+  if (!netBannerEl) return;
+  const status = uiState.onlineStatus;
+  const show =
+    uiState.mode === 'ONLINE' && Boolean(currentView) && (status === 'reconnecting' || status === 'offline' || status === 'connecting');
+  clearTimeout(netBannerTimer);
+  netBannerTimer = 0;
+  if (!show) {
+    netBannerEl.hidden = true;
+    netBannerEl.innerHTML = '';
+    boardStageEl?.classList.remove('has-net-banner');
+    return;
+  }
+  let text;
+  let retryBtn = true;
+  if (status === 'offline') {
+    text = "You're offline. The game will catch up as soon as you're back online.";
+    retryBtn = false;
+  } else {
+    const info = onlineSession.getStatusInfo() || {};
+    const secs = info.nextRetryAt ? Math.max(0, Math.ceil((info.nextRetryAt - Date.now()) / 1000)) : 0;
+    text = secs > 0 ? `Connection lost. Trying again in ${secs}s…` : 'Connection lost. Reconnecting…';
+    if (secs > 0) netBannerTimer = setTimeout(renderNetBanner, 500);
+  }
+  netBannerEl.className = `net-banner${status === 'offline' ? ' is-offline' : ''}`;
+  netBannerEl.innerHTML = `
+    <span class="net-banner-text">${status === 'offline' ? '' : '<span class="spinner" aria-hidden="true"></span>'}<span></span></span>
+    ${retryBtn ? '<button type="button" class="btn btn-ghost btn-compact" data-net-retry>Retry now</button>' : ''}`;
+  netBannerEl.querySelector('.net-banner-text > span:last-child').textContent = text;
+  netBannerEl.querySelector('[data-net-retry]')?.addEventListener('click', () => onlineSession.retryNow());
+  netBannerEl.hidden = false;
+  boardStageEl?.classList.add('has-net-banner');
+}
+
+/** Toasts when other players drop out or come back, and when spectators arrive. */
+function announcePresenceChanges(prev, next) {
+  if (!prev || !next || prev.code !== next.code) return;
+  if (!next.started) return;
+  for (const seat of next.seats || []) {
+    if (seat.index === next.mySeat) continue;
+    const before = prev.seats?.[seat.index];
+    if (!before || before.name !== seat.name) continue;
+    const wasHuman = before.kind === 'human';
+    const isHuman = seat.kind === 'human';
+    if (wasHuman && isHuman && before.connected && !seat.connected) {
+      showToast(`${seat.name} lost connection.`, false, 3200);
+    } else if (wasHuman && isHuman && !before.connected && seat.connected) {
+      showToast(`${seat.name} is back.`);
+    } else if (wasHuman && !isHuman && seat.coveredByBot) {
+      showToast(`The AI is now playing for ${seat.name}.`, false, 3200);
+    } else if (!wasHuman && before.coveredByBot && isHuman) {
+      showToast(`${seat.name} took their seat back from the AI.`, false, 3200);
+    }
+  }
+  const prevWatchers = new Set(prev.spectators || []);
+  const newcomers = (next.spectators || []).filter((n) => !prevWatchers.has(n));
+  if (newcomers.length > 0 && newcomers.length <= 2) {
+    showToast(`${newcomers.join(' and ')} ${newcomers.length === 1 ? 'is' : 'are'} watching.`);
+  }
+  if (prev.hostSeat !== next.hostSeat && next.isHost && next.mySeat !== 0) {
+    showToast('The host is away, so you can use the host controls until they return.', false, 4200);
+  }
+}
+
+function renderEmoteOnly() {
+  renderEmoteHost(emoteHostEl, currentView, uiState, {
+    onToggleEmoteMenu() {
+      uiState.emoteMenuOpen = !uiState.emoteMenuOpen;
+      renderEmoteOnly();
+    },
+    onSendEmote(emote) {
+      uiState.emoteMenuOpen = false;
+      renderEmoteOnly();
+      if (!onlineSession.sendEmote(emote)) showToast('Not connected right now.', true);
+    },
+  });
+}
+
+function showEmoteBubble(seat, emote) {
+  const playerId = `p${seat}`;
+  const at = Date.now();
+  uiState.emoteBubbles = { ...uiState.emoteBubbles, [playerId]: { emote, at } };
+  renderHudOnly();
+  setTimeout(() => {
+    if (uiState.emoteBubbles[playerId]?.at === at) {
+      const next = { ...uiState.emoteBubbles };
+      delete next[playerId];
+      uiState.emoteBubbles = next;
+      renderHudOnly();
+    }
+  }, EMOTE_SHOW_MS);
 }
 
 function syncRoomUrlParam(code) {
@@ -178,8 +285,18 @@ const onlineSession = new OnlineSession({
   },
   onRoomUpdate(room, status) {
     if (uiState.mode !== 'ONLINE') return;
+    const prevRoom = uiState.onlineRoom;
+    const prevStatus = uiState.onlineStatus;
+    announcePresenceChanges(prevRoom, room);
+    if (prevStatus === 'reconnecting' || prevStatus === 'offline') {
+      if (status === 'connected' && room && room !== prevRoom) showToast('Reconnected.');
+    }
+    // Only count the connection as back once the room has answered, not on socket open
     uiState.onlineRoom = room;
-    uiState.onlineStatus = status;
+    uiState.onlineStatus =
+      status === 'connected' && (prevStatus === 'reconnecting' || prevStatus === 'offline') && room === prevRoom
+        ? prevStatus
+        : status;
     if (room?.botSpeed) {
       uiState.botSpeed = room.botSpeed;
     }
@@ -192,6 +309,14 @@ const onlineSession = new OnlineSession({
   onError(msg) {
     if (uiState.mode !== 'ONLINE') return;
     showToast(msg, true);
+  },
+  onNotice({ message }) {
+    if (uiState.mode !== 'ONLINE' || !message) return;
+    showToast(message, false, 5200);
+  },
+  onEmote({ seat, emote }) {
+    if (uiState.mode !== 'ONLINE' || !Number.isInteger(seat)) return;
+    showEmoteBubble(seat, emote);
   },
   onNotFound(code) {
     if (uiState.mode !== 'ONLINE') return;
@@ -210,6 +335,8 @@ function leaveOnlineRoom(showNotice = true) {
   uiState.onlineCode = null;
   uiState.onlineStatus = 'closed';
   uiState.onlineBusy = null;
+  uiState.emoteMenuOpen = false;
+  uiState.emoteBubbles = {};
   currentView = localSession.getView();
   uiState.hasActiveGame = Boolean(currentView);
   uiState.modal = { type: 'MENU' };
@@ -249,7 +376,7 @@ async function createAndEnterOnlineRoom({ playerCount, humanName }) {
   }
 }
 
-async function joinAndEnterOnlineRoom({ code, humanName, serverUrl = null, skipCheck = false }) {
+async function joinAndEnterOnlineRoom({ code, humanName, serverUrl = null, skipCheck = false, spectate = false }) {
   if (uiState.onlineBusy) return;
   const cleanCode = normalizeRoomCode(code || '');
   if (!cleanCode) {
@@ -273,6 +400,7 @@ async function joinAndEnterOnlineRoom({ code, humanName, serverUrl = null, skipC
       humanName: humanName || 'Player',
       serverUrl,
       skipCheck,
+      spectate,
     });
     uiState.modal = null;
     uiState.onlineBusy = null;
@@ -713,8 +841,24 @@ function renderModalsOnly() {
         serverUrl: lastRoom.serverUrl || null,
       });
     },
-    onLeaveOnlineRoom() {
+    onLeaveOnlineRoom(confirmed = false) {
+      const room = uiState.onlineRoom;
+      const inGame =
+        Boolean(room?.started) && room.mySeat !== null && room.seats?.[room.mySeat]?.kind === 'human' &&
+        currentView && currentView.phase !== 'GAME_OVER';
+      if (inGame && !confirmed) {
+        uiState.modal = { type: 'CONFIRM_LEAVE' };
+        renderModalsOnly();
+        return;
+      }
       leaveOnlineRoom(true);
+    },
+    onTakeSeat(seat) {
+      onlineSession.takeSeat(seat);
+    },
+    onStandUp() {
+      onlineSession.standUp();
+      showToast('You gave up your seat and are now watching.');
     },
     onCopyInvite() {
       copyInviteLink();
@@ -738,8 +882,11 @@ function renderModalsOnly() {
     onStartOnlineGame() {
       onlineSession.startGame();
     },
-    onRematchOnline() {
-      onlineSession.rematch();
+    onRematchOnline(ready = true) {
+      onlineSession.rematch(ready);
+    },
+    onForceRematch() {
+      onlineSession.forceRematch();
     },
     onReturnToLobby() {
       onlineSession.returnToLobby();
@@ -785,6 +932,8 @@ function renderModalsOnly() {
 
 function renderAll() {
   renderHudOnly();
+  renderNetBanner();
+  renderEmoteOnly();
   renderLogDrawer(logContentEl, currentView);
 
   const highlights = computeBoardHighlights(currentView, uiState);
@@ -793,6 +942,9 @@ function renderAll() {
   renderPrompt(promptHostEl, currentView, uiState, {
     onSubmitAction(action) {
       session.sendAction(action);
+    },
+    onHandSeatToBot(seat) {
+      onlineSession.handSeatToBot(seat);
     },
     onResumeDraft() {
       uiState.peekMapDuringDraft = false;

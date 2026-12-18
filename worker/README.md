@@ -8,7 +8,11 @@ Authoritative Cloudflare Worker + SQLite-backed Durable Object (`InisRoom`) for 
 - **Authoritative rules & anti-cheat:** the full `GameState` lives exclusively inside the Durable Object. Every connected WebSocket receives its own strictly redacted `PlayerView` (`getPlayerView`) and redacted event list (`redactEvents`). Opponents' Action cards, Epic Tales, draft packs, set-aside cards, and deck order are never sent over the wire.
 - **Hibernation:** rooms use the WebSocket Hibernation API and edge auto-response for keep-alive pings (`{"type":"ping"}` -> `{"type":"pong"}`), so idle rooms sleep at zero CPU cost.
 - **Server-side AI bots:** mixed human + bot rooms schedule bot turns using Durable Object Alarms.
-- **Reconnect & spectator support:** each claimed human seat receives a secret token stored in `localStorage` so page reloads or dropped mobile connections reclaim the exact seat mid-game. Extra visitors join as spectators with all hands hidden.
+- **Reconnect & spectator support:** each claimed human seat receives a secret token stored in `localStorage` so page reloads or dropped mobile connections reclaim the exact seat mid-game. Extra visitors join as spectators with all hands hidden; anyone can also choose to just watch (`join` with `spectate: true`) and take an open lobby seat later. Spectator names are listed to everyone.
+- **Leaving and absent hosts:** leaving mid-game hands the seat to the AI at once (the token still reclaims it). If the host drops out, the lowest connected human seat gets host controls until they return.
+- **Rematch votes:** `rematch` marks a player ready; the new game starts when every connected player is ready. The host can send `force: true` to start without waiting.
+- **Quick reactions:** players can send one of a fixed set of emoji (`emote`), rate-limited per connection. There is no free-text chat.
+- **Bots pause when the room is empty** and resume when someone reconnects.
 
 ## Local development
 

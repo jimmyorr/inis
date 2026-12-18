@@ -10,6 +10,7 @@
  * - Seat-token reconnection mid-game and persistence across simulated Durable Object hibernation/eviction
  * - Server-side AI bot turns via Durable Object Alarms
  * - Rematch & Return to Lobby after GAME_OVER
+ * - Rematch votes, spectators, leaving mid-game, acting host, quick reactions, bots pausing when empty
  */
 
 import test from 'node:test';
@@ -504,8 +505,11 @@ test('Full 2-player online game completion, Rematch, and Return to Lobby', () =>
   assert.ok(room.state.winnerId);
 
   const firstGameId = room.state.gameId;
-  // Rematch starts a brand-new game cleanly
+  // Rematch waits until every connected player is ready, then starts a brand-new game
   assert.equal(rematchRoomGame(room, 1), null);
+  assert.equal(room.state.phase, 'GAME_OVER', 'One vote of two does not start the rematch');
+  assert.deepEqual(toPlayerPayload(room, 0).room.rematchVotes, [1]);
+  assert.equal(rematchRoomGame(room, 0), null);
   assert.equal(room.state.phase, 'SETUP_CAPITAL');
   assert.notEqual(room.state.gameId, firstGameId);
 
@@ -631,4 +635,212 @@ test('Host can let the AI play a disconnected seat, and the player can take it b
   room = await entry.instance.loadRoom();
   assert.equal(room.seats[1].kind, 'human');
   assert.equal(room.state.players[1].isBot, false);
+});
+
+// ---------------------------------------------------------------------------
+// Online polish (Dec 2026): rematch votes, spectators, leaving, acting host, reactions
+// ---------------------------------------------------------------------------
+
+async function makeRoom(env, playerCount, seats) {
+  const res = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(seats ? { seats } : { playerCount }),
+    }),
+    env
+  );
+  return (await res.json()).code;
+}
+
+async function joinAs(h, code, msg) {
+  const { ws, entry } = await h.connectSocket(code);
+  await entry.instance.webSocketMessage(ws, JSON.stringify({ type: 'join', ...msg }));
+  return { ws, entry, welcome: ws.sent.find((m) => m.type === 'welcome') };
+}
+
+async function dropSocket(entry, ws) {
+  ws.close();
+  await entry.instance.webSocketClose(ws);
+}
+
+function finishGame(room) {
+  room.state.phase = 'GAME_OVER';
+  room.state.winnerId = 'p0';
+}
+
+test('Rematch waits for every connected player, and a player who drops out does not block it', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 3);
+  const a = await joinAs(h, code, { name: 'A' });
+  const b = await joinAs(h, code, { name: 'B' });
+  const c = await joinAs(h, code, { name: 'C' });
+  const { entry } = a;
+  await entry.instance.webSocketMessage(a.ws, JSON.stringify({ type: 'start' }));
+  let room = await entry.instance.loadRoom();
+  finishGame(room);
+  await entry.instance.saveRoom(room);
+  const firstGame = room.state.gameId;
+
+  await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch' }));
+  assert.deepEqual(a.ws.lastMsg().room.rematchVotes, [1]);
+  assert.deepEqual(a.ws.lastMsg().room.rematchVoters, [0, 1, 2]);
+  // Changing your mind withdraws the vote
+  await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch', ready: false }));
+  assert.deepEqual(a.ws.lastMsg().room.rematchVotes, []);
+  await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch' }));
+  await entry.instance.webSocketMessage(a.ws, JSON.stringify({ type: 'rematch' }));
+  room = await entry.instance.loadRoom();
+  assert.equal(room.state.phase, 'GAME_OVER', 'Still waiting for C');
+
+  // Non-host cannot force; C leaving lets the rematch start
+  await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch', force: true }));
+  assert.equal(b.ws.lastMsg().type, 'error');
+  await dropSocket(entry, c.ws);
+  room = await entry.instance.loadRoom();
+  assert.notEqual(room.state.gameId, firstGame);
+  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.deepEqual(a.ws.lastMsg().room.rematchVotes, []);
+
+  // Host can force a rematch without waiting
+  finishGame(room);
+  await entry.instance.saveRoom(room);
+  await entry.instance.webSocketMessage(a.ws, JSON.stringify({ type: 'rematch', force: true }));
+  room = await entry.instance.loadRoom();
+  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+});
+
+test('Spectators can watch on purpose, are listed by name, and can take an open seat', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 2);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const watcher = await joinAs(h, code, { name: 'Wanda', spectate: true });
+  assert.equal(watcher.welcome.seat, null, 'Spectate skips the open seat');
+  assert.deepEqual(host.ws.lastMsg().room.spectators, ['Wanda']);
+  let room = await host.entry.instance.loadRoom();
+  assert.equal(room.seats[1].token, null);
+
+  // Taking the open seat from the lobby
+  await host.entry.instance.webSocketMessage(watcher.ws, JSON.stringify({ type: 'join', name: 'Wanda', seat: 1 }));
+  const sat = watcher.ws.sent.filter((m) => m.type === 'welcome').pop();
+  assert.equal(sat.seat, 1);
+  assert.ok(sat.token);
+  assert.deepEqual(host.ws.lastMsg().room.spectators, []);
+
+  // A spectator leaving refreshes the list for everyone
+  const other = await joinAs(h, code, { name: 'Otto' });
+  assert.equal(other.welcome.seat, null, 'Full lobby: overflow watches');
+  assert.deepEqual(host.ws.lastMsg().room.spectators, ['Otto']);
+  await dropSocket(host.entry, other.ws);
+  assert.deepEqual(host.ws.lastMsg().room.spectators, []);
+});
+
+test('A removed player is told why and their old token reports the seat as lost', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 3);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const guest = await joinAs(h, code, { name: 'Guest' });
+  await host.entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'kick', seat: 1 }));
+  const notice = guest.ws.sent.find((m) => m.type === 'notice');
+  assert.equal(notice?.code, 'seat-removed');
+  assert.match(notice.message, /removed you/);
+
+  const back = await joinAs(h, code, { name: 'Guest', token: guest.welcome.token, spectate: true });
+  assert.equal(back.welcome.seat, null);
+  assert.equal(back.welcome.seatLost, true);
+});
+
+test('Leaving mid-game hands the seat to the AI at once, and the player can come back', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 2);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const guest = await joinAs(h, code, { name: 'Guest' });
+  const { entry } = host;
+  await entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'start' }));
+  await entry.instance.webSocketMessage(guest.ws, JSON.stringify({ type: 'leave' }));
+  let room = await entry.instance.loadRoom();
+  assert.equal(room.seats[1].kind, 'bot');
+  assert.equal(room.seats[1].coveredForHuman, true);
+  assert.equal(room.state.players[1].isBot, true);
+  assert.equal(host.ws.lastMsg().room.seats[1].coveredByBot, true);
+
+  const back = await joinAs(h, code, { name: 'Guest', token: guest.welcome.token });
+  assert.equal(back.welcome.seat, 1);
+  room = await entry.instance.loadRoom();
+  assert.equal(room.seats[1].kind, 'human');
+});
+
+test('If the host drops out, the next connected player can act as host', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 3);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const b = await joinAs(h, code, { name: 'B' });
+  const c = await joinAs(h, code, { name: 'C' });
+  const { entry } = host;
+  await entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'start' }));
+  assert.equal(b.ws.lastMsg().room.isHost, false);
+
+  await dropSocket(entry, host.ws);
+  assert.equal(b.ws.lastMsg().room.hostSeat, 1);
+  assert.equal(b.ws.lastMsg().room.isHost, true);
+  assert.equal(c.ws.lastMsg().room.isHost, false);
+  // B can hand the absent host's seat to the AI; C cannot
+  await entry.instance.webSocketMessage(c.ws, JSON.stringify({ type: 'botify', seat: 0 }));
+  assert.equal(c.ws.lastMsg().type, 'error');
+  await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'botify', seat: 0 }));
+  let room = await entry.instance.loadRoom();
+  assert.equal(room.seats[0].kind, 'bot');
+
+  // The real host comes back and gets their seat and host role back
+  const back = await joinAs(h, code, { name: 'Host', token: host.welcome.token });
+  assert.equal(back.welcome.seat, 0);
+  assert.equal(back.ws.lastMsg().room.isHost, true);
+  assert.equal(b.ws.lastMsg().room.isHost, false);
+});
+
+test('Players can send quick reactions; spectators and spam are refused', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 2);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const guest = await joinAs(h, code, { name: 'Guest' });
+  const watcher = await joinAs(h, code, { name: 'W' });
+  const { entry } = host;
+  await entry.instance.webSocketMessage(guest.ws, JSON.stringify({ type: 'emote', emote: '👍' }));
+  for (const s of [host.ws, guest.ws, watcher.ws]) {
+    assert.deepEqual(s.lastMsg(), { type: 'emote', seat: 1, emote: '👍' });
+  }
+  const before = host.ws.sent.length;
+  await entry.instance.webSocketMessage(guest.ws, JSON.stringify({ type: 'emote', emote: '👏' }));
+  assert.equal(host.ws.sent.length, before, 'Second reaction inside the cooldown is dropped');
+  await entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'emote', emote: '<script>' }));
+  assert.equal(host.ws.lastMsg().type, 'error');
+  await entry.instance.webSocketMessage(watcher.ws, JSON.stringify({ type: 'emote', emote: '👍' }));
+  assert.equal(watcher.ws.lastMsg().type, 'error');
+});
+
+test('Bots pause while nobody is connected and resume when someone returns', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, null, [{ kind: 'human' }, { kind: 'bot' }]);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const { entry } = host;
+  await entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'start' }));
+  let room = await entry.instance.loadRoom();
+  // Drive until the bot must act
+  for (let i = 0; i < 20 && !needsBotMove(room); i++) {
+    const act = chooseBotAction(host.ws.lastMsg().view);
+    await entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'action', action: act }));
+    room = await entry.instance.loadRoom();
+  }
+  assert.equal(needsBotMove(room), true);
+  await dropSocket(entry, host.ws);
+  const seqBefore = (await entry.instance.loadRoom()).seq;
+  await entry.instance.alarm();
+  assert.equal((await entry.instance.loadRoom()).seq, seqBefore, 'No bot moves with an empty room');
+  assert.ok(entry.storage.alarmAt > Date.now() + 60 * 60 * 1000, 'Idle cleanup alarm is set instead');
+
+  const back = await joinAs(h, code, { name: 'Host', token: host.welcome.token });
+  assert.equal(back.welcome.seat, 0);
+  assert.ok(entry.storage.alarmAt <= Date.now() + 1000, 'Bot alarm rescheduled on return');
+  await entry.instance.alarm();
+  assert.ok((await entry.instance.loadRoom()).seq > seqBefore);
 });

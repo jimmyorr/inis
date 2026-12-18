@@ -24,10 +24,15 @@
           <button id="btn-zoom-in" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in" data-help="zoom">+</button>
           <button id="btn-zoom-out" class="icon-btn" type="button" title="Zoom out" aria-label="Zoom out" data-help="zoom">&minus;</button>
           <button id="btn-zoom-fit" class="icon-btn" type="button" title="Fit map" aria-label="Fit map" data-help="zoom">Fit</button>
+          <!-- Online only: quick reactions -->
+          <div id="emote-host" class="emote-host"></div>
         </div>
 
         <!-- Context-Aware Prompt / Reaction / Clash / Targeting Overlay -->
         <div id="prompt-host" class="prompt-host" aria-live="polite"></div>
+
+        <!-- Online connection status (shown only while the connection is down) -->
+        <div id="net-banner" class="net-banner" role="status" aria-live="polite" hidden></div>
 
         <!-- Toast / Error Notifications -->
         <div id="toast-host" class="toast-host" aria-live="assertive"></div>
