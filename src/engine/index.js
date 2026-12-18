@@ -67,6 +67,8 @@ export function applyAction(state, playerId, action) {
     );
   }
 
+  assertWholeNumberCounts(action.payload);
+
   // Deep clone so failed validation NEVER leaves partial mutations
   const next = cloneState(state);
   const events = [];
@@ -137,6 +139,30 @@ export function applyAction(state, playerId, action) {
   return { state: next, events };
 }
 
+const COUNT_KEYS = new Set(['amount', 'count']);
+
+/**
+ * Rejects any `amount` / `count` field (at any depth, e.g. `moves[].amount`) that is not a
+ * non-negative whole number. Clans are indivisible: fractional amounts would let a client
+ * "move" 0.001 of a clan to gain presence for free.
+ */
+function assertWholeNumberCounts(value, depth = 0) {
+  if (depth > 4 || value === null || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (const item of value) assertWholeNumberCounts(item, depth + 1);
+    return;
+  }
+  for (const [key, v] of Object.entries(value)) {
+    if (COUNT_KEYS.has(key) && v !== undefined && v !== null) {
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+        throw new Error(`Invalid ${key}: must be a whole number of 0 or more (got ${JSON.stringify(v)}).`);
+      }
+    } else if (typeof v === 'object') {
+      assertWholeNumberCounts(v, depth + 1);
+    }
+  }
+}
+
 /**
  * Non-throwing validation wrapper for checking whether an action is legal.
  */
@@ -171,7 +197,7 @@ export function checkStateInvariants(state) {
     boardCitadels += (t.citadels || 0) + (t.hasCapital ? 1 : 0);
     boardSanctuaries += t.sanctuaries || 0;
     for (const [color, cnt] of Object.entries(t.clans || {})) {
-      if (cnt < 0 || Number.isNaN(cnt)) errors.push(`Invalid clan count ${cnt} in ${t.id}`);
+      if (!Number.isInteger(cnt) || cnt < 0) errors.push(`Invalid clan count ${cnt} in ${t.id}`);
       clansByColor[color] = (clansByColor[color] || 0) + cnt;
     }
   }

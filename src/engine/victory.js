@@ -7,7 +7,8 @@
  *   1. Land: Present (1+ clans) in >= threshold territories.
  *   2. Leadership: Chieftain over >= threshold total opposing clans.
  *   3. Religion: Present in territories with >= threshold total Sanctuaries.
- * - Each Deed reduces the required threshold by 1 for ALL three conditions simultaneously.
+ * - Each Deed is a one-time wild: it adds 1 toward a SINGLE victory condition. Deeds are assigned to
+ *   the conditions closest to completion so a player meets as many conditions as possible.
  * - Only players holding a Pretender token can win during Assembly Step 2.
  * - Tiebreaker: most satisfied conditions -> Brenn wins if tied -> tie continues (game goes on).
  */
@@ -54,6 +55,7 @@ export function getPlayerVictoryProgress(state, playerId) {
       religion: 0,
       deeds: 0,
       threshold: BASE_VICTORY_THRESHOLD,
+      deedsAssigned: { land: 0, leadership: 0, religion: 0 },
       landMet: false,
       leadershipMet: false,
       religionMet: false,
@@ -83,10 +85,29 @@ export function getPlayerVictoryProgress(state, playerId) {
   }
 
   const deeds = player.deeds || 0;
-  const threshold = Math.max(0, BASE_VICTORY_THRESHOLD - deeds);
-  const landMet = land >= threshold;
-  const leadershipMet = leadership >= threshold;
-  const religionMet = religion >= threshold;
+  const threshold = BASE_VICTORY_THRESHOLD;
+
+  // Each Deed counts once toward one condition: cover the smallest shortfalls first to maximize met count.
+  const conditions = [
+    { key: 'land', value: land },
+    { key: 'leadership', value: leadership },
+    { key: 'religion', value: religion },
+  ].map((c) => ({ ...c, shortfall: Math.max(0, threshold - c.value) }));
+  const met = { land: false, leadership: false, religion: false };
+  const deedsAssigned = { land: 0, leadership: 0, religion: 0 };
+  let deedsLeft = deeds;
+  for (const c of [...conditions].sort((a, b) => a.shortfall - b.shortfall)) {
+    if (c.shortfall === 0) {
+      met[c.key] = true;
+    } else if (c.shortfall <= deedsLeft) {
+      met[c.key] = true;
+      deedsAssigned[c.key] = c.shortfall;
+      deedsLeft -= c.shortfall;
+    }
+  }
+  const landMet = met.land;
+  const leadershipMet = met.leadership;
+  const religionMet = met.religion;
   const metCount = (landMet ? 1 : 0) + (leadershipMet ? 1 : 0) + (religionMet ? 1 : 0);
 
   return {
@@ -95,6 +116,7 @@ export function getPlayerVictoryProgress(state, playerId) {
     religion,
     deeds,
     threshold,
+    deedsAssigned,
     landMet,
     leadershipMet,
     religionMet,
@@ -160,9 +182,13 @@ export function evaluateAssemblyVictory(state) {
 
 function formatWinReason(progress, viaBrennTiebreaker) {
   const parts = [];
-  if (progress.landMet) parts.push(`Land (${progress.land}/${progress.threshold})`);
-  if (progress.leadershipMet) parts.push(`Leadership (${progress.leadership}/${progress.threshold})`);
-  if (progress.religionMet) parts.push(`Religion (${progress.religion}/${progress.threshold})`);
+  const fmt = (label, key) => {
+    const d = progress.deedsAssigned?.[key] || 0;
+    return `${label} (${progress[key]}${d ? ` + ${d} Deed${d > 1 ? 's' : ''}` : ''}/${progress.threshold})`;
+  };
+  if (progress.landMet) parts.push(fmt('Land', 'land'));
+  if (progress.leadershipMet) parts.push(fmt('Leadership', 'leadership'));
+  if (progress.religionMet) parts.push(fmt('Religion', 'religion'));
   const suffix = viaBrennTiebreaker ? ' via Brenn tiebreaker' : '';
   return `Achieved ${parts.join(', ')}${suffix}`;
 }

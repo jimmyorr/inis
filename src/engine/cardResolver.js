@@ -301,9 +301,8 @@ export function continueMovementBatch(state, batch, events = null) {
       return t && getClansIn(t, player.color) > 0 && hasOpponentsIn(t, player.color);
     });
     if (clashTargets.length > 0) {
-      for (const tid of clashTargets) {
-        startClash(state, tid, player.id, events);
-      }
+      // Start the first clash only; the others are queued on it and run one after another.
+      startClash(state, clashTargets[0], player.id, events, clashTargets.slice(1));
       return;
     }
   }

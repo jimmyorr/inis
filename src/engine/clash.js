@@ -60,8 +60,11 @@ export function getExposedPlayers(state, clash) {
 
 /**
  * Starts a clash in `territoryId` instigated by `instigatorId`, or queues it if a clash is already active.
+ * `queuedTerritories` lists further territories (same instigator) to clash in after this one ends, e.g.
+ * when one Migration enters several contested territories. They must be queued on the clash itself so a
+ * clash that ends instantly (Festival penalty) hands off to the next one instead of ending the turn.
  */
-export function startClash(state, territoryId, instigatorId, events = null) {
+export function startClash(state, territoryId, instigatorId, events = null, queuedTerritories = []) {
   if (state.clash) {
     if (
       state.clash.territoryId !== territoryId &&
@@ -95,7 +98,7 @@ export function startClash(state, territoryId, instigatorId, events = null) {
     cauldronCount: 0,
     nextManeuverPlayerId: null,
     pendingAttack: null,
-    queuedTerritories: [],
+    queuedTerritories: queuedTerritories.filter((tid) => tid !== territoryId),
     maneuversMade: 0,
   };
 
@@ -820,21 +823,16 @@ export function endClash(state, events = null) {
   pushEvent(events, 'CLASH_ENDED', { territoryId: territory.id });
   state.clash = null;
 
-  // Resolve any queued clashes (e.g. from Migration spreading into multiple enemy territories)
+  // Resolve any queued clashes (e.g. from Migration spreading into multiple enemy territories).
+  // The rest of the queue travels with the new clash, so if it ends instantly its own endClash
+  // carries on with the remaining territories before the turn finishes.
   while (queued.length > 0) {
     const nextTid = queued.shift();
     const nextT = getTerritory(state, nextTid);
     if (!nextT) continue;
     const presentCount = state.players.filter((p) => getClansIn(nextT, p.color) > 0).length;
     if (presentCount >= 2) {
-      startClash(state, nextTid, instigatorId, events);
-      if (state.clash) {
-        for (const rem of queued) {
-          if (rem !== state.clash.territoryId && !state.clash.queuedTerritories.includes(rem)) {
-            state.clash.queuedTerritories.push(rem);
-          }
-        }
-      }
+      startClash(state, nextTid, instigatorId, events, queued);
       return;
     }
   }

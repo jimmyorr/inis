@@ -3,7 +3,7 @@
  *
  * Exact 6-step Assembly order:
  * 1. Assign Brenn (Capital Chieftain; unchanged if tied or empty)
- * 2. Check for Victory (Pretender holders only; Deeds lower threshold by 1 for all 3 conditions;
+ * 2. Check for Victory (Pretender holders only; each Deed is a wild +1 toward one condition;
  *    tiebreaker: most conditions -> Brenn -> game continues; return all Pretender tokens)
  * 3. Take Advantage Cards (each territory's Chieftain takes its Advantage card; unclaimed stay on table)
  * 4. Flip Flock of Crows (sets CW/CCW direction; if Night/CCW and Gates of Tír na nÓg is in play, trigger it!)

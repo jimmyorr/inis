@@ -216,14 +216,14 @@ export function getHelpTopic(topic, view) {
     case 'deeds':
       return {
         title: 'Deed Tokens (★)',
-        subtitle: 'Wild Victory Reduction',
+        subtitle: 'Wild +1 Toward One Condition',
         paragraphs: [
-          'Each Deed you hold lowers the victory threshold by 1 for ALL THREE victory conditions simultaneously!',
+          'Each Deed is a wild that adds 1 toward a single victory condition. A Deed can only be counted once, so it never helps two conditions at the same time.',
         ],
         bullets: [
           '0 Deeds → need 6 Land, 6 Leadership, or 6 Religion.',
-          '1 Deed → need 5 of any (or multiple!) conditions.',
-          '2 Deeds → need 4 of any condition.',
+          '1 Deed → 5 Land + 1 Deed meets Land, but 5 Land and 5 Religion still meet only one condition.',
+          '2 Deeds → split them (5 Land + 5 Religion) or stack them (4 Land) as needed.',
           'Earned via Bard (Triskel), Streng’s Resolve, or Master Craftsman (Triskel).',
         ],
       };

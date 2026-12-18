@@ -146,7 +146,7 @@ test('Setup & Action Card Draft work cleanly for 2p, 3p, and 4p', () => {
 // 3. Victory Conditions, Deeds, Pretender, Brenn Tiebreaker
 // ---------------------------------------------------------------------------
 
-test('All 3 victory conditions, Deed threshold reduction across ALL 3, Pretender & Brenn tiebreaker', () => {
+test('All 3 victory conditions, Deeds as one-condition wilds, Pretender & Brenn tiebreaker', () => {
   const s = makeSeasonFixture(3, 555);
   // Add 3 extra territories so we have 6 territories total (T0..T5)
   for (let i = 3; i < 6; i++) {
@@ -169,7 +169,7 @@ test('All 3 victory conditions, Deed threshold reduction across ALL 3, Pretender
     t.sanctuaries = 0;
   }
 
-  // Condition 1: Land (5 territories + 1 Deed => threshold 5 -> met!)
+  // Condition 1: Land (5 territories + 1 Deed => met, threshold stays 6)
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
   const c2 = s.players[2].color;
@@ -177,14 +177,29 @@ test('All 3 victory conditions, Deed threshold reduction across ALL 3, Pretender
   s.players[0].deeds = 1;
   s.deedsRemaining = 7;
 
-  // Also test Religion with the SAME 1 Deed: 5 Sanctuaries in territories where p0 is present -> ALSO met!
+  // 5 Sanctuaries where p0 is present: the SAME single Deed cannot also complete Religion
   s.territories.T0.sanctuaries = 3;
   s.territories.T1.sanctuaries = 2;
+  const prog0one = getPlayerVictoryProgress(s, 'p0');
+  assert.equal(prog0one.threshold, 6);
+  assert.equal(prog0one.metCount, 1, 'A single Deed completes only one condition');
+  assert.equal(prog0one.landMet !== prog0one.religionMet, true);
+
+  // With 2 Deeds, one goes to Land and one to Religion -> both met
+  s.players[0].deeds = 2;
+  s.deedsRemaining = 6;
   const prog0 = getPlayerVictoryProgress(s, 'p0');
-  assert.equal(prog0.threshold, 5);
   assert.equal(prog0.landMet, true);
   assert.equal(prog0.religionMet, true);
-  assert.equal(prog0.metCount, 2, '1 Deed lowers threshold for ALL 3 conditions simultaneously');
+  assert.equal(prog0.metCount, 2);
+  assert.deepEqual(prog0.deedsAssigned, { land: 1, leadership: 0, religion: 1 });
+
+  // Deeds never count twice: 4 Land + 4 Religion with 2 Deeds -> only 1 condition
+  s.territories.T4.clans = {};
+  s.territories.T1.sanctuaries = 1;
+  assert.equal(getPlayerVictoryProgress(s, 'p0').metCount, 1);
+  s.territories.T4.clans[c0] = 1;
+  s.territories.T1.sanctuaries = 2;
 
   // Condition 2: Leadership for p1 (Chieftain over 6 opposing clans)
   s.territories.T5.clans = { [c1]: 4, [c0]: 3, [c2]: 3 };
@@ -996,4 +1011,105 @@ test('Multiplayer readiness: JSON round-trip, deterministic seeded replay, stric
   assert.equal(viewSeasonP0.players[1].actionCount, 1);
   assert.equal(viewSeasonP0.players[1].epicCount, 1);
   assert.deepEqual(viewSeasonP0.players[1].hand, []);
+});
+
+// ---------------------------------------------------------------------------
+// Audit regressions (Dec 2026)
+// ---------------------------------------------------------------------------
+
+test('Fractional, negative, or non-numeric clan amounts are rejected', () => {
+  const s = makeSeasonFixture(3, 9001);
+  const c0 = s.players[0].color;
+  for (const t of Object.values(s.territories)) t.clans = {};
+  setClans(s, 'T0', { [c0]: 3 });
+  s.players[0].hand = ['epic.manannans_horses', 'action.conquest', 'action.migration'];
+  s.epicDeck = s.epicDeck.filter((c) => c !== 'epic.manannans_horses');
+  s.epicDiscard = s.epicDiscard.filter((c) => c !== 'epic.manannans_horses');
+  for (const bad of [0.001, 1.5, -1, '2', NaN, Infinity]) {
+    for (const payload of [
+      { cardId: 'epic.manannans_horses', fromTerritoryId: 'T0', toTerritoryId: 'T1', amount: bad },
+      { cardId: 'action.migration', fromTerritoryId: 'T0', moves: [{ toTerritoryId: 'T1', amount: bad }] },
+      { cardId: 'action.conquest', toTerritoryId: 'T1', moves: [{ fromTerritoryId: 'T0', amount: bad }] },
+    ]) {
+      assert.throws(() => applyAction(s, 'p0', { type: 'PLAY_CARD', payload }), /whole number/);
+    }
+  }
+  // Whole numbers still work
+  const ok = applyAction(s, 'p0', {
+    type: 'PLAY_CARD',
+    payload: { cardId: 'epic.manannans_horses', fromTerritoryId: 'T0', toTerritoryId: 'T1', amount: 2 },
+  }).state;
+  assert.equal(ok.territories.T1.clans[c0], 2);
+  assert.deepEqual(checkStateInvariants(ok), []);
+});
+
+test('A move into several contested territories never skips the next player when a clash ends instantly', () => {
+  const s = makeSeasonFixture(3, 9002);
+  const [p0, p1] = s.players;
+  for (const t of Object.values(s.territories)) t.clans = {};
+  assert.ok(s.territories.T0.adjacent.includes('T1') && s.territories.T0.adjacent.includes('T2'));
+  setClans(s, 'T0', { [p0.color]: 3 });
+  setClans(s, 'T1', { [p1.color]: 1 });
+  setClans(s, 'T2', { [p1.color]: 1 });
+  s.territories.T1.hasFestival = true; // p0's lone clan entering T1 is lost instantly -> that clash ends at once
+  s.territories.T1.citadels = 0;
+  s.territories.T2.citadels = 0;
+  s.territories.T1.hasCapital = false;
+  s.territories.T2.hasCapital = false;
+  s.players[0].hand = ['action.migration'];
+
+  let next = applyAction(s, 'p0', {
+    type: 'PLAY_CARD',
+    payload: {
+      cardId: 'action.migration',
+      fromTerritoryId: 'T0',
+      moves: [
+        { toTerritoryId: 'T1', amount: 1 },
+        { toTerritoryId: 'T2', amount: 1 },
+      ],
+    },
+  }).state;
+
+  // The second clash runs while it is still p0's turn
+  assert.equal(next.clash?.territoryId, 'T2');
+  assert.equal(next.currentPlayerIndex, 0, 'Turn must not advance while p0 still has a clash running');
+
+  // Resolve the clash with peace, then the next Season turn must belong to p1 (not skipped)
+  let guard = 0;
+  while (next.pending.kind !== 'SEASON_TURN' && guard++ < 20) {
+    const pid = next.pending.playerId;
+    const type = next.pending.kind === 'CLASH_MANEUVER' ? 'CLASH_PEACE' : null;
+    next = type
+      ? applyAction(next, pid, { type, payload: {} }).state
+      : applyAction(next, pid, chooseBotAction(getPlayerView(next, pid))).state;
+  }
+  assert.equal(next.pending.playerId, 'p1');
+  assert.deepEqual(checkStateInvariants(next), []);
+});
+
+test('Queued clashes after an instantly-ended clash still run', () => {
+  const s = makeSeasonFixture(3, 9003);
+  const [p0, p1] = s.players;
+  for (const t of Object.values(s.territories)) {
+    t.clans = {};
+    t.citadels = 0;
+    t.hasCapital = false;
+  }
+  setClans(s, 'T0', { [p0.color]: 3 });
+  setClans(s, 'T1', { [p1.color]: 1 });
+  setClans(s, 'T2', { [p1.color]: 1 });
+  s.territories.T1.hasFestival = true;
+  s.players[0].hand = ['action.migration'];
+  const next = applyAction(s, 'p0', {
+    type: 'PLAY_CARD',
+    payload: {
+      cardId: 'action.migration',
+      fromTerritoryId: 'T0',
+      moves: [
+        { toTerritoryId: 'T1', amount: 1 },
+        { toTerritoryId: 'T2', amount: 2 },
+      ],
+    },
+  }).state;
+  assert.equal(next.clash?.territoryId, 'T2', 'The clash queued behind the Festival clash must still start');
 });

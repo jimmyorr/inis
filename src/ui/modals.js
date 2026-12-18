@@ -749,7 +749,7 @@ function renderPlayerModal(modalEl, view, playerId, callbacks) {
             </div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><div class="stat-val">${p.deeds}</div><div class="stat-lbl">Deeds (-${p.deeds} goal)</div></div>
+            <div class="stat-box"><div class="stat-val">${p.deeds}</div><div class="stat-lbl">Deeds (wild +1 each)</div></div>
             <div class="stat-box"><div class="stat-val">${p.clanReserve} / 12</div><div class="stat-lbl">Clans in Reserve</div></div>
             <div class="stat-box"><div class="stat-val">${p.actionCount}A · ${p.epicCount}E</div><div class="stat-lbl">Hidden Cards</div></div>
           </div>
@@ -845,7 +845,7 @@ function renderRulesModal(modalEl, callbacks) {
               <li><strong>Land (T):</strong> Present (1+ clans) in <strong>6</strong> different territories.</li>
               <li><strong>Leadership (C):</strong> Chieftain (strictly most clans) over <strong>6</strong> total opposing clans.</li>
               <li><strong>Religion (S):</strong> Present in territories with <strong>6</strong> total Sanctuaries.</li>
-              <li><strong>Deeds (★):</strong> Each Deed lowers the required threshold by 1 for <em>all three</em> conditions!</li>
+              <li><strong>Deeds (★):</strong> Each Deed is a wild +1 toward <em>one</em> condition, counted only once.</li>
               <li><strong>Tiebreaker:</strong> Most satisfied conditions → Brenn wins → otherwise game continues.</li>
             </ul>
           </div>
