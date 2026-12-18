@@ -98,9 +98,19 @@ test('Component data counts match Inis base game specification', () => {
 // ---------------------------------------------------------------------------
 
 test('Setup & Action Card Draft work cleanly for 2p, 3p, and 4p', () => {
-  // 2p: 2 starting territories, 13 Action cards -> 1 set aside + two 3-card sub-drafts (hold 2/pass 1) -> 6 cards each
+  // 2p: 2 starting territories, 13 Action cards -> 1 set aside + two 3-card sub-drafts (hold 1/pass 2 -> hold 2/pass 1) -> 6 cards each
   let s2 = createGame({ playerCount: 2, seed: 202 });
   assert.equal(Object.keys(s2.territories).length, 2);
+  {
+    // Walk to the draft and check the 2-player keep counts: hold 1 of 3, then hold 2 of 3
+    let d = s2;
+    while (d.phase !== 'ASSEMBLY_DRAFT' || d.pending.kind !== 'DRAFT') {
+      d = applyAction(d, d.pending.playerId, chooseBotAction(getPlayerView(d, d.pending.playerId))).state;
+    }
+    assert.deepEqual(d.draft.keepCounts, [1, 2]);
+    assert.equal(d.draft.hands[d.pending.playerId].length, 3);
+    assert.equal(getPlayerView(d, d.pending.playerId).legal.keepCount, 1);
+  }
   s2 = finishSetupAndDraft(s2);
   assert.equal(s2.players[0].hand.filter((c) => c.startsWith('action.')).length, 6);
   assert.equal(s2.players[1].hand.filter((c) => c.startsWith('action.')).length, 6);
@@ -1112,4 +1122,53 @@ test('Queued clashes after an instantly-ended clash still run', () => {
     },
   }).state;
   assert.equal(next.clash?.territoryId, 'T2', 'The clash queued behind the Festival clash must still start');
+});
+
+test('Illegal explicit targets are rejected instead of silently replaced', () => {
+  const s = makeSeasonFixture(3, 9004);
+  const [p0, p1] = s.players;
+  for (const t of Object.values(s.territories)) t.clans = {};
+  setClans(s, 'T0', { [p0.color]: 2 });
+  setClans(s, 'T1', { [p1.color]: 1 });
+  s.players[0].hand = ['action.migration', 'epic.balors_eye', 'action.scouts_spies'];
+  s.epicDeck = s.epicDeck.filter((c) => c !== 'epic.balors_eye');
+  s.epicDiscard = s.epicDiscard.filter((c) => c !== 'epic.balors_eye');
+  // Migration to a territory that is not adjacent / does not exist
+  assert.throws(() =>
+    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.migration', fromTerritoryId: 'T0', toTerritoryId: 'T99' } })
+  );
+  // Balor's Eye on an empty territory
+  assert.throws(() =>
+    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.balors_eye', territoryId: 'T2' } })
+  );
+  // Scouts & Spies aimed at yourself
+  assert.throws(() =>
+    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.scouts_spies', targetPlayerId: 'p0' } })
+  );
+  // Legal targets still work
+  const ok = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.balors_eye', territoryId: 'T1' } }).state;
+  assert.equal(ok.territories.T1.clans[p1.color] || 0, 0);
+});
+
+test('Action Card Draft is simultaneous: any player who has not picked may pick', () => {
+  let s = createGame({ seats: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], seed: 9005 });
+  while (s.pending.kind !== 'DRAFT') {
+    const pid = s.pending.playerId;
+    s = applyAction(s, pid, chooseBotAction(getPlayerView(s, pid))).state;
+  }
+  const order = s.draft.order;
+  const last = order[order.length - 1];
+  assert.notEqual(s.pending.playerId, last);
+  assert.equal(getPlayerView(s, last).legal.isMyTurn, true, 'Every unpicked player can draft now');
+  const pick = (st, pid) =>
+    applyAction(st, pid, { type: 'DRAFT_PICK', payload: { cardIds: st.draft.hands[pid].slice(0, 1) } }).state;
+  s = pick(s, last);
+  assert.throws(() => pick(s, last), /already picked|Out-of-turn/);
+  assert.equal(getPlayerView(s, last).legal.isMyTurn, false);
+  assert.deepEqual(getPlayerView(s, order[0]).draft.waitingIds, order.slice(0, -1));
+  s = pick(s, order[0]);
+  s = pick(s, order[1]);
+  assert.equal(s.draft.step, 1, 'Step advances once everyone has picked');
+  assert.deepEqual(s.draft.picked, []);
+  assert.deepEqual(checkStateInvariants(s), []);
 });

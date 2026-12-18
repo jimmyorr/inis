@@ -121,8 +121,12 @@ function wrapTerritoryName(name) {
 }
 
 export class BoardController {
-  constructor(viewportEl, svgEl, { onTerritoryTap, onTerritoryLongPress, onExploreHexTap }) {
+  constructor(viewportEl, svgEl, { onTerritoryTap, onTerritoryLongPress, onExploreHexTap, getBottomInset }) {
     this.viewportEl = viewportEl;
+    // Height (px) of overlays covering the bottom of the map, e.g. the prompt card
+    this.getBottomInset = getBottomInset || (() => 0);
+    this._userMoved = false;
+    this._lastFitInset = 0;
     this.svgEl = svgEl;
     this.onTerritoryTap = onTerritoryTap;
     this.onTerritoryLongPress = onTerritoryLongPress || (() => {});
@@ -217,6 +221,7 @@ export class BoardController {
         const py = this._pinchStart.midY - rect.top;
         const ratio = newScale / this._pinchStart.scale;
         this.transform.scale = newScale;
+        this._userMoved = true;
         this.transform.x = px - (px - this._pinchStart.tx) * ratio + (midX - this._pinchStart.midX);
         this.transform.y = py - (py - this._pinchStart.ty) * ratio + (midY - this._pinchStart.midY);
         this._applyTransform();
@@ -231,6 +236,7 @@ export class BoardController {
           this._clearLongPress();
         }
         if (this._movedDuringPointer) {
+          this._userMoved = true;
           this.transform.x = this._dragStart.tx + dx;
           this.transform.y = this._dragStart.ty + dy;
           this._applyTransform();
@@ -282,6 +288,7 @@ export class BoardController {
   }
 
   _zoomAt(px, py, factor) {
+    this._userMoved = true;
     const oldScale = this.transform.scale;
     const newScale = clamp(oldScale * factor, 0.4, 2.4);
     const ratio = newScale / oldScale;
@@ -304,19 +311,43 @@ export class BoardController {
   fitToBoard() {
     const rect = this.viewportEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const padX = 28;
-    const padY = 44;
+    // Fit into the part of the map NOT covered by the prompt card at the bottom
+    const inset = clamp(Number(this.getBottomInset()) || 0, 0, rect.height * 0.6);
+    this._lastFitInset = inset;
+    this._lastFitSize = { w: rect.width, h: rect.height };
+    this._userMoved = false;
+    const padX = 20;
+    const padY = 24;
+    const visibleH = rect.height - inset;
     const contentW = Math.max(160, this._bounds.maxX - this._bounds.minX);
     const contentH = Math.max(160, this._bounds.maxY - this._bounds.minY);
     const availW = Math.max(100, rect.width - padX * 2);
-    const availH = Math.max(100, rect.height - padY * 2);
-    const scale = clamp(Math.min(availW / contentW, availH / contentH), 0.48, 1.35);
+    const availH = Math.max(100, visibleH - padY * 2);
+    const scale = clamp(Math.min(availW / contentW, availH / contentH), 0.4, 1.35);
     const cx = (this._bounds.minX + this._bounds.maxX) / 2;
     const cy = (this._bounds.minY + this._bounds.maxY) / 2;
     this.transform.scale = scale;
     this.transform.x = rect.width / 2 - cx * scale;
-    this.transform.y = rect.height / 2 - cy * scale - 10;
+    this.transform.y = visibleH / 2 - cy * scale;
     this._applyTransform();
+  }
+
+  /**
+   * Re-fits when the bottom overlay or the map area changed size, unless the player has panned or
+   * zoomed by hand.
+   */
+  refitIfOverlayChanged() {
+    if (this._userMoved || !this._hasFittedOnce) return;
+    const inset = Number(this.getBottomInset()) || 0;
+    const rect = this.viewportEl.getBoundingClientRect();
+    const last = this._lastFitSize || { w: 0, h: 0 };
+    if (
+      Math.abs(inset - this._lastFitInset) > 24 ||
+      Math.abs(rect.width - last.w) > 24 ||
+      Math.abs(rect.height - last.h) > 24
+    ) {
+      this.fitToBoard();
+    }
   }
 
   _applyTransform() {

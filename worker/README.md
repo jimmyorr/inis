@@ -29,3 +29,9 @@ npm run deploy
 ```
 
 Wrangler prints your live worker URL (default expected by the client: `https://inis-mp.jimmyorr.workers.dev`, configured in `../src/mp/client.js`).
+
+## Security notes
+
+- `ALLOWED_ORIGINS` (in `wrangler.toml`) limits which sites may call the worker; localhost is always allowed.
+- Game seeds are never sent to clients, and client-supplied seeds are ignored unless the worker runs with `ALLOW_FIXED_SEEDS = "true"` (local testing only). The engine is deterministic, so a known seed reveals every deal.
+- Bump `PROTOCOL_VERSION` in `src/mp/protocol.js` whenever the engine or wire format changes; clients on a different version are asked to reload.

@@ -16,3 +16,7 @@ bindings = [{ name = "ROOMS", class_name = "InisRoom" }]
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["InisRoom"]
+
+[vars]
+# Only the official site (plus localhost, always allowed for development) may use this worker
+ALLOWED_ORIGINS = "https://inis.cowneck.com,https://jimmyorr.github.io"

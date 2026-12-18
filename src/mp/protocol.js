@@ -10,6 +10,12 @@ export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
+/**
+ * Bump whenever the rules engine or wire format changes in a way old clients would misread.
+ * The server reports it in `welcome`; a client with a different value asks the player to reload.
+ */
+export const PROTOCOL_VERSION = 2;
+
 export const CLOSE_NOT_FOUND = 4004;
 
 export const DEFAULT_BOT_NAMES = Object.freeze(['Bres', 'Fionn', 'Maeve', 'Lugh']);

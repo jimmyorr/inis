@@ -11,7 +11,7 @@
  */
 
 import { applyAction, createGame, getPlayerView, redactEvents } from '../engine/index.js';
-import { chooseBotAction } from '../ai/bot.js';
+import { runBotTurn } from '../ai/runBot.js';
 
 const DEFAULT_STORAGE_KEY = 'inis_local_save_v1';
 
@@ -185,9 +185,7 @@ export class LocalSession {
 
     try {
       // Bot receives ONLY its own strictly redacted PlayerView
-      const botView = getPlayerView(this._state, actor.id);
-      const botAction = chooseBotAction(botView);
-      const { state: nextState, events } = applyAction(this._state, actor.id, botAction);
+      const { state: nextState, events } = runBotTurn(this._state, actor.id);
       this._state = nextState;
       this._persist();
       this._emitUpdate(events);

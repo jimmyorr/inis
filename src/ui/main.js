@@ -129,13 +129,16 @@ function updateDocumentTitle() {
   }
 }
 
+function pendingKey(v) {
+  if (!v) return '';
+  // Draft picks are simultaneous: others picking (which moves pending.playerId) must not wipe my selection
+  const actor = v.pending?.kind === 'DRAFT' ? `draft-${Boolean(v.legal?.isMyTurn)}` : v.pending?.playerId;
+  return `${v.gameId}:${v.phase}:${v.pending?.kind}:${actor}:${v.draft?.subDraft}:${v.draft?.step}`;
+}
+
 function handleStateUpdate(view) {
-  const prevPendingKey = currentView
-    ? `${currentView.gameId}:${currentView.phase}:${currentView.pending?.kind}:${currentView.pending?.playerId}:${currentView.draft?.subDraft}:${currentView.draft?.step}`
-    : '';
-  const nextPendingKey = view
-    ? `${view.gameId}:${view.phase}:${view.pending?.kind}:${view.pending?.playerId}:${view.draft?.subDraft}:${view.draft?.step}`
-    : '';
+  const prevPendingKey = pendingKey(currentView);
+  const nextPendingKey = pendingKey(view);
 
   currentView = view;
   uiState.hasActiveGame = Boolean(view);
@@ -287,6 +290,13 @@ async function joinAndEnterOnlineRoom({ code, humanName, serverUrl = null, skipC
 }
 
 const board = new BoardController(boardViewportEl, boardSvgEl, {
+  getBottomInset() {
+    const card = promptHostEl?.firstElementChild;
+    if (!card) return 0;
+    const vp = boardViewportEl.getBoundingClientRect();
+    const r = card.getBoundingClientRect();
+    return r.height > 0 ? Math.max(0, vp.bottom - r.top) : 0;
+  },
   onTerritoryTap(territoryId) {
     handleTerritoryTap(territoryId);
   },
@@ -323,6 +333,13 @@ installGlobalLongPress({
 document.getElementById('btn-zoom-in')?.addEventListener('click', () => board.zoomIn());
 document.getElementById('btn-zoom-out')?.addEventListener('click', () => board.zoomOut());
 document.getElementById('btn-zoom-fit')?.addEventListener('click', () => board.fitToBoard());
+
+// Whenever the prompt card grows or shrinks, keep the island inside the uncovered part of the map
+if (typeof ResizeObserver !== 'undefined' && promptHostEl) {
+  const ro = new ResizeObserver(() => board.refitIfOverlayChanged());
+  ro.observe(promptHostEl);
+  ro.observe(boardViewportEl);
+}
 document.getElementById('btn-close-log')?.addEventListener('click', () => {
   uiState.logOpen = false;
   syncLogDrawerClass();
@@ -710,6 +727,14 @@ function renderModalsOnly() {
       onlineSession.rename(name);
       showToast(`Name updated to ${name}.`);
     },
+    onKickSeat(seat) {
+      onlineSession.kickSeat(seat);
+    },
+    onHandSeatToBot(seat) {
+      onlineSession.handSeatToBot(seat);
+      uiState.modal = null;
+      renderModalsOnly();
+    },
     onStartOnlineGame() {
       onlineSession.startGame();
     },
@@ -824,6 +849,8 @@ function renderAll() {
       renderAll();
     },
   });
+  // The prompt card covers the bottom of the map: keep the island in the visible part
+  board.refitIfOverlayChanged();
 
   renderHandDock(handDockEl, currentView, uiState, {
     onSelectCard(cid) {

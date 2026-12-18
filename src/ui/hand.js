@@ -105,16 +105,8 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
       </div>`;
   }
 
-  // Quick Season Turn buttons right in the hand header (Claim Pretender / Pass)
-  let quickBtns = '';
-  if (isMySeasonTurn && !uiState.targeting) {
-    if (view.legal.canClaimPretender) {
-      quickBtns += `<button type="button" class="btn btn-primary" data-quick="pretender" data-help="pretender" style="min-height:36px;padding:4px 10px">⚜ Claim Pretender</button>`;
-    }
-    if (view.legal.canPass) {
-      quickBtns += `<button type="button" class="btn btn-ghost" data-quick="pass" data-help="pass" style="min-height:36px;padding:4px 10px">Pass</button>`;
-    }
-  }
+  // Pass / Claim Pretender live only in the turn prompt above the hand (no duplicate buttons here)
+  const quickBtns = '';
 
   const cardsHtml =
     sortedHand.length === 0
@@ -171,11 +163,4 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     callbacks.onStartPlayCard(cid);
   });
 
-  dockEl.querySelector('[data-quick="pretender"]')?.addEventListener('click', () => {
-    callbacks.onClaimPretender();
-  });
-
-  dockEl.querySelector('[data-quick="pass"]')?.addEventListener('click', () => {
-    callbacks.onPassTurn();
-  });
 }

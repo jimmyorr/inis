@@ -109,7 +109,9 @@ export function getPlayerView(state, viewerId) {
       step: d.step,
       totalSteps: d.keepCounts.length,
       keepCount: d.keepCounts[d.step],
-      pickerId: d.order[d.pickerCursor] || null,
+      pickerId: state.pending?.playerId || null,
+      pickedIds: [...(d.picked || [])],
+      waitingIds: d.order.filter((pid) => !(d.picked || []).includes(pid)),
       myPack: viewer ? [...(d.hands[viewerId] || [])] : [],
       myHeld: viewer ? [...(d.held[viewerId] || [])] : [],
       myAccumulatedCount: viewer ? (d.accumulated[viewerId] || []).length : 0,
@@ -246,6 +248,20 @@ function computeViewerLegalSummary(state, viewer) {
     isMyTurn: false,
     pendingKind: state.pending?.kind || null,
   };
+  // Simultaneous draft: every player who has not picked this step may pick now
+  if (
+    viewer &&
+    state.pending?.kind === 'DRAFT' &&
+    state.draft &&
+    !(state.draft.picked || []).includes(viewer.id)
+  ) {
+    return {
+      isMyTurn: true,
+      pendingKind: 'DRAFT',
+      keepCount: state.draft.keepCounts[state.draft.step],
+      pack: [...state.draft.hands[viewer.id]],
+    };
+  }
   if (!viewer || !state.pending || state.pending.playerId !== viewer.id) {
     return empty;
   }
@@ -378,6 +394,11 @@ export function redactEvents(events, viewerId) {
         ev.type === 'MOUNTAINS_TOLL') &&
       ev.playerId !== viewerId
     ) {
+      const copy = { ...ev };
+      delete copy.cardId;
+      return copy;
+    }
+    if (ev.type === 'CARD_RECLAIMED' && ev.hidden && ev.playerId !== viewerId) {
       const copy = { ...ev };
       delete copy.cardId;
       return copy;

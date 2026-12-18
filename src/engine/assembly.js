@@ -10,7 +10,7 @@
  * 5. Deal Action Cards (13 for 2–3p, 17 for 4p; set 1 aside facedown; deal 4 each in 3–4p or 3 each in 2p)
  * 6. Action Card Draft:
  *    - 3–4p: Hold 1 / pass 3 -> Hold 2 / pass 2 -> Hold 3 / pass 1
- *    - 2p: Two separate 3-card drafts (each: hold 2 / pass 1, repeat with second set of 3 -> 6 cards total)
+ *    - 2p: Two separate 3-card drafts (each: hold 1 / pass 2 -> hold 2 / pass 1; repeat with a second set of 3 -> 6 cards total)
  */
 
 import { CARD_TYPE, getActionDeckIds, getCardDef } from '../data/cards.js';
@@ -258,8 +258,8 @@ function step5And6DealAndStartDraft(state, events) {
   const perHand = isTwoPlayer ? 3 : 4;
   // Prompt spec:
   // - 3–4p: Hold 1 / pass 3 -> Hold 2 / pass 2 -> Hold 3 / pass 1
-  // - 2p: Two separate 3-card drafts (each: hold 2 / pass 1, repeat with second set of 3)
-  const keepCounts = isTwoPlayer ? [2] : [1, 2, 3];
+  // - 2p: Two separate 3-card drafts (each: hold 1 / pass 2 -> hold 2 / pass 1, then a second set of 3)
+  const keepCounts = isTwoPlayer ? [1, 2] : [1, 2, 3];
   const subDraftCount = isTwoPlayer ? 2 : 1;
 
   const hands = {};
@@ -289,6 +289,7 @@ function step5And6DealAndStartDraft(state, events) {
     leftoverDeck: deck,
     order,
     pickerCursor: 0,
+    picked: [],
   };
 
   addLog(
@@ -300,10 +301,7 @@ function step5And6DealAndStartDraft(state, events) {
   );
   pushEvent(events, 'DRAFT_STARTED', { round: state.round, subDraft: 0 });
 
-  state.pending = {
-    kind: 'DRAFT',
-    playerId: order[0],
-  };
+  state.pending = { kind: 'DRAFT', playerId: nextDraftPicker(state) };
 }
 
 // ---------------------------------------------------------------------------
@@ -319,8 +317,9 @@ export function applyDraftPick(state, playerId, payload = {}, events = null) {
   if (!draft || state.pending?.kind !== 'DRAFT') {
     throw new Error('Not currently in the Action Card Draft.');
   }
-  if (state.pending.playerId !== playerId) {
-    throw new Error(`It is not ${playerId}'s turn to draft.`);
+  draft.picked = draft.picked || [];
+  if (draft.picked.includes(playerId)) {
+    throw new Error(`${playerId} has already picked in this draft step.`);
   }
 
   const keepNeeded = draft.keepCounts[draft.step];
@@ -350,17 +349,26 @@ export function applyDraftPick(state, playerId, payload = {}, events = null) {
 
   pushEvent(events, 'DRAFT_PICKED', { playerId, count: picked.length });
 
-  draft.pickerCursor += 1;
-  if (draft.pickerCursor < draft.order.length) {
-    state.pending = {
-      kind: 'DRAFT',
-      playerId: draft.order[draft.pickerCursor],
-    };
+  draft.picked.push(playerId);
+  draft.pickerCursor = draft.picked.length;
+  if (draft.picked.length < draft.order.length) {
+    state.pending = { kind: 'DRAFT', playerId: nextDraftPicker(state) };
     return;
   }
 
   // All players picked for this step -> pass remaining cards in Flock of Crows direction & combine!
   rotateDraftHands(state, events);
+}
+
+/**
+ * Picks are simultaneous; `pending.playerId` just points at someone still to pick.
+ * Bots are pointed at first so they never hold up the humans.
+ */
+function nextDraftPicker(state) {
+  const draft = state.draft;
+  const waiting = draft.order.filter((pid) => !draft.picked.includes(pid));
+  const bot = waiting.find((pid) => state.players.find((p) => p.id === pid)?.isBot);
+  return bot || waiting[0];
 }
 
 function rotateDraftHands(state, events) {
@@ -393,10 +401,8 @@ function rotateDraftHands(state, events) {
   draft.step += 1;
   if (draft.step < draft.keepCounts.length) {
     draft.pickerCursor = 0;
-    state.pending = {
-      kind: 'DRAFT',
-      playerId: draft.order[0],
-    };
+    draft.picked = [];
+    state.pending = { kind: 'DRAFT', playerId: nextDraftPicker(state) };
     return;
   }
 
@@ -419,12 +425,10 @@ function rotateDraftHands(state, events) {
     }
     draft.step = 0;
     draft.pickerCursor = 0;
+    draft.picked = [];
     addLog(state, 'ASSEMBLY', 'Beginning 2-player Draft (Set 2 of 2).');
     pushEvent(events, 'DRAFT_STARTED', { round: state.round, subDraft: draft.subDraft });
-    state.pending = {
-      kind: 'DRAFT',
-      playerId: draft.order[0],
-    };
+    state.pending = { kind: 'DRAFT', playerId: nextDraftPicker(state) };
     return;
   }
 

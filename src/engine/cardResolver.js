@@ -65,12 +65,214 @@ export function canPlayCardAsSeason(state, player, cardId) {
 }
 
 /**
+ * Rejects explicit targets that the card could not legally use. Without this, the resolver would
+ * quietly substitute its own choice, so opponents would see one target declared and a different
+ * one resolve. Omitted fields still fall back to sensible defaults.
+ */
+function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
+  const color = player.color;
+  const terr = (id, label) => {
+    const t = getTerritory(state, id);
+    if (!t) throw new Error(`Unknown ${label} territory: ${id}`);
+    return t;
+  };
+  const mine = (t) => getClansIn(t, color) > 0;
+  const fail = (msg) => {
+    throw new Error(msg);
+  };
+  const has = (k) => payload[k] !== undefined && payload[k] !== null && payload[k] !== '';
+  const opponentIds = state.players.filter((o) => o.id !== player.id).map((o) => o.id);
+  const checkTargetPlayer = () => {
+    if (has('targetPlayerId') && !opponentIds.includes(payload.targetPlayerId)) {
+      fail('Target player must be an opponent.');
+    }
+  };
+  const checkMovesOutOf = (from) => {
+    if (Array.isArray(payload.moves)) {
+      for (const mv of payload.moves) {
+        if (!mv || !from.adjacent.includes(mv.toTerritoryId)) {
+          fail('Each move must go to a territory adjacent to the starting territory.');
+        }
+      }
+    }
+    if (has('toTerritoryId') && !from.adjacent.includes(payload.toTerritoryId)) {
+      fail('Destination must be adjacent to the starting territory.');
+    }
+  };
+  const checkExploreHex = () => {
+    if (payload.exploreHex) {
+      const valid = getValidExploreHexes(state, payload.anchorTerritoryId || null);
+      if (!valid.some((h) => h.q === payload.exploreHex.q && h.r === payload.exploreHex.r)) {
+        fail('That spot is not a legal place for a new territory.');
+      }
+    }
+  };
+
+  switch (cardId) {
+    case 'action.conquest': {
+      const toId = payload.toTerritoryId || payload.territoryId;
+      if (!toId) break;
+      const to = terr(toId, 'Conquest destination');
+      const sources = to.adjacent.map((id) => state.territories[id]).filter((a) => a && mine(a));
+      if (sources.length === 0) fail('Conquest destination must be adjacent to a territory where you have clans.');
+      const srcIds = sources.map((a) => a.id);
+      if (has('fromTerritoryId') && !srcIds.includes(payload.fromTerritoryId)) {
+        fail('Conquest must move clans from a territory adjacent to the destination.');
+      }
+      if (Array.isArray(payload.moves)) {
+        for (const mv of payload.moves) {
+          if (!mv || !srcIds.includes(mv.fromTerritoryId)) {
+            fail('Conquest must move clans from territories adjacent to the destination.');
+          }
+        }
+      }
+      break;
+    }
+    case 'action.migration': {
+      const fromId = payload.fromTerritoryId || payload.territoryId;
+      if (fromId) checkMovesOutOf(terr(fromId, 'Migration source'));
+      break;
+    }
+    case 'advantage.plains': {
+      const plains = getTerritoryByDef(state, 'territory.plains');
+      if (plains) checkMovesOutOf(plains);
+      break;
+    }
+    case 'action.new_alliance': {
+      if (has('targetColor') && payload.mode !== 'PLACE' && has('territoryId')) {
+        const t = terr(payload.territoryId, 'New Alliance');
+        if (payload.targetColor === color || getClansIn(t, payload.targetColor) < 2) {
+          fail('New Alliance can only replace a clan of an opponent with 2+ clans there.');
+        }
+      }
+      break;
+    }
+    case 'action.emissaries': {
+      if (has('fromTerritoryId')) {
+        const f = terr(payload.fromTerritoryId, 'Emissaries source');
+        if (!mine(f)) fail('Emissaries must move one of your clans.');
+        if (has('toTerritoryId') && !f.adjacent.includes(payload.toTerritoryId)) {
+          fail('Emissaries must move to an adjacent territory.');
+        }
+      } else if (has('toTerritoryId')) {
+        terr(payload.toTerritoryId, 'Emissaries destination');
+      }
+      break;
+    }
+    case 'action.scouts_spies': {
+      checkTargetPlayer();
+      if (has('fromTerritoryId')) {
+        const f = terr(payload.fromTerritoryId, 'Scouts & Spies source');
+        if (!mine(f)) fail('You can only move your own clans.');
+        if (!has('toTerritoryId') || !f.adjacent.includes(payload.toTerritoryId)) {
+          fail('Scouts & Spies must move to an adjacent territory.');
+        }
+      }
+      break;
+    }
+    case 'action.exploration':
+      checkExploreHex();
+      break;
+    case 'action.master_craftsman':
+      if (has('discardCardId') && (!player.hand.includes(payload.discardCardId) || payload.discardCardId === cardId)) {
+        fail('Master Craftsman must discard a card from your hand.');
+      }
+      break;
+    case 'advantage.misty_lands':
+      if (Array.isArray(payload.cardIds)) {
+        const acts = getActionCardsInHand(player);
+        if (payload.cardIds.some((cid) => !acts.includes(cid))) fail('Misty Lands can only discard your Action cards.');
+      }
+      break;
+    case 'advantage.moor':
+      checkTargetPlayer();
+      break;
+    case 'epic.manannans_horses': {
+      if (has('fromTerritoryId') && !mine(terr(payload.fromTerritoryId, "Manannan's Horses source"))) {
+        fail("Manannan's Horses must move your own clans.");
+      }
+      const toId = payload.toTerritoryId || payload.territoryId;
+      if (toId) {
+        terr(toId, "Manannan's Horses destination");
+        if (toId === payload.fromTerritoryId) fail('Destination must differ from the starting territory.');
+      }
+      break;
+    }
+    case 'epic.balors_eye': {
+      if (has('territoryId')) {
+        const t = terr(payload.territoryId, "Balor's Eye");
+        if (Object.keys(t.clans).length === 0) fail("Balor's Eye needs a territory with clans.");
+        if (has('targetColor') && getClansIn(t, payload.targetColor) <= 0) fail('That color has no clans there.');
+      }
+      break;
+    }
+    case 'epic.children_of_dana':
+      if (has('territoryId')) terr(payload.territoryId, 'Children of Dana');
+      break;
+    case 'epic.kernunos_sanctuary':
+      if (has('territoryId')) {
+        const t = terr(payload.territoryId, "Kernunnos's Sanctuary");
+        if (!mine(t) || t.sanctuaries > 0) fail('Choose a territory where you are present that has no Sanctuary.');
+      }
+      break;
+    case 'epic.the_otherworld':
+      if (has('territoryId')) {
+        const t = terr(payload.territoryId, 'The Otherworld');
+        if (!mine(t) || t.sanctuaries <= 0) fail('Choose a territory where you are present that has a Sanctuary.');
+        if (has('targetColor') && (payload.targetColor === color || getClansIn(t, payload.targetColor) <= 0)) {
+          fail('That opponent has no clans there.');
+        }
+      }
+      break;
+    case 'epic.dagdas_harp':
+    case 'epic.deirdres_beauty':
+      if (has('territoryId') && !mine(terr(payload.territoryId, 'target'))) {
+        fail('Choose a territory where you are present.');
+      }
+      break;
+    case 'epic.the_morrigan':
+      if (has('territoryId') && !payload.skipClash) {
+        const t = terr(payload.territoryId, 'The Morrigan');
+        if (Object.keys(t.clans).length < 2) fail('The Morrigan needs a territory with 2+ players present.');
+        if (has('instigatorId')) {
+          const inst = getPlayer(state, payload.instigatorId);
+          if (!inst || getClansIn(t, inst.color) <= 0) fail('The instigator must be present there.');
+        }
+      }
+      break;
+    case 'epic.stone_of_fal':
+      if (has('amount') && (payload.amount < 1 || payload.amount > 2)) fail('Stone of Fál places 1 or 2 clans.');
+      break;
+    case 'epic.tailtus_land':
+      checkExploreHex();
+      break;
+    case 'epic.breas_tyranny': {
+      const fromId = payload.fromTerritoryId || payload.territoryId;
+      if (fromId) {
+        const f = terr(fromId, "Breas' Tyranny source");
+        if (!mine(f) || !hasOpponentsIn(f, color)) fail('Choose a territory where you and an opponent are present.');
+        if (has('targetColor') && (payload.targetColor === color || getClansIn(f, payload.targetColor) <= 0)) {
+          fail('That opponent has no clans there.');
+        }
+        if (has('toTerritoryId') && !f.adjacent.includes(payload.toTerritoryId)) {
+          fail("Breas' Tyranny must move the clan to an adjacent territory.");
+        }
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+/**
  * Validates explicit target fields in `payload` before opening a CounterPlay (Geis / The Dagda) window,
  * and returns a clear declaration summary so opponents know what is being declared.
  */
 export function validateAndSummarizeDeclaration(state, player, cardId, payload = {}) {
   const def = getCardDef(cardId);
   if (!def) throw new Error(`Unknown card: ${cardId}`);
+  assertExplicitTargetsLegal(state, player, cardId, payload);
   const tName = (tid) => {
     const t = getTerritory(state, tid);
     return t ? getTerritoryDef(t.defId)?.name || t.id : tid;
@@ -161,9 +363,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       if (payload.pickCardId && !state.actionDiscard.includes(payload.pickCardId)) {
         throw new Error('Selected Druid card is not in the Action discard pile.');
       }
-      return `${player.name} declares Druid${
-        payload.pickCardId ? ` (reclaiming ${getCardDef(payload.pickCardId)?.name})` : ''
-      }.`;
+      return `${player.name} declares Druid.`;
     }
     case 'action.warlord': {
       if (payload.territoryId) {
@@ -450,7 +650,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       );
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
-        candidates.sort((a, b) => (a.citadels === 0 ? -1 : 1) || b.id.localeCompare(a.id))[0];
+        candidates.sort((a, b) => (a.citadels === 0 ? 0 : 1) - (b.citadels === 0 ? 0 : 1) || b.id.localeCompare(a.id))[0];
       if (!t) return false;
       const built = buildCitadel(state, t, events);
       if (built) {
@@ -533,8 +733,10 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (idx >= 0) {
         state.actionDiscard.splice(idx, 1);
         player.hand.push(pick);
-        addLog(state, 'CARD', `${player.name} reclaimed ${getCardDef(pick).name} with Druid.`);
-        pushEvent(events, 'CARD_RECLAIMED', { playerId: player.id, cardId: pick });
+        // Which card was taken stays private (discarded Action cards are face down)
+        addLog(state, 'CARD', `${player.name} took an Action card from the discard pile with Druid.`);
+        addLog(state, 'PRIVATE', `Druid: you took ${getCardDef(pick).name}.`, player.id);
+        pushEvent(events, 'CARD_RECLAIMED', { playerId: player.id, cardId: pick, hidden: true });
       }
       return false;
     }

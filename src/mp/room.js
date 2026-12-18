@@ -11,7 +11,7 @@
 
 import { applyAction, createGame, getPlayerView, redactEvents } from '../engine/index.js';
 import { PLAYER_COLORS } from '../engine/gameState.js';
-import { chooseBotAction } from '../ai/bot.js';
+import { runBotTurn } from '../ai/runBot.js';
 import {
   DEFAULT_BOT_NAMES,
   MP_BOT_SPEED_DELAYS,
@@ -134,6 +134,21 @@ export function joinSeat(room, opts = {}) {
   const token = typeof opts.token === 'string' && opts.token ? opts.token : null;
 
   if (token) {
+    // A seat the host handed to the AI mid-game keeps its owner's token so they can take it back
+    const covered = room.state
+      ? room.seats.findIndex((s) => s.kind === 'bot' && s.coveredForHuman && s.token === token)
+      : -1;
+    if (covered >= 0) {
+      const seatObj = room.seats[covered];
+      seatObj.kind = 'human';
+      seatObj.coveredForHuman = false;
+      seatObj.connected = true;
+      const gp = room.state.players[covered];
+      if (gp) gp.isBot = false;
+      room.seq += 1;
+      room.updatedAt = Date.now();
+      return { seat: covered, token, reclaimed: true };
+    }
     const existing = room.seats.findIndex((s) => s.kind === 'human' && s.token === token);
     if (existing >= 0) {
       room.seats[existing].connected = true;
@@ -190,6 +205,47 @@ export function leaveSeat(room, seat) {
   room.seats[seat].token = null;
   room.seats[seat].connected = false;
   room.seats[seat].name = `Player ${seat + 1}`;
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+/**
+ * Host-only: during a game, hand a disconnected human's seat to the AI so the game can go on.
+ * The seat keeps its owner's token, so if they come back they reclaim it automatically.
+ */
+export function handSeatToBot(room, seat, targetSeat) {
+  if (seat !== 0) return 'Only the host can hand a seat to the AI.';
+  if (!room.state || room.state.phase === 'GAME_OVER') return 'No game in progress.';
+  const target = room.seats[targetSeat];
+  if (!Number.isInteger(targetSeat) || !target || target.kind !== 'human') {
+    return 'That seat is not a human player.';
+  }
+  if (targetSeat === seat) return 'You cannot hand your own seat to the AI.';
+  if (target.connected) return 'That player is still connected.';
+  target.kind = 'bot';
+  target.coveredForHuman = Boolean(target.token);
+  target.connected = true;
+  const gp = room.state.players[targetSeat];
+  if (gp) gp.isBot = true;
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+/**
+ * Host-only, lobby only: frees a claimed human seat (e.g. someone grabbed it uninvited).
+ */
+export function freeSeat(room, seat, targetSeat) {
+  if (seat !== 0) return 'Only the host can remove players.';
+  if (room.state) return 'Players can only be removed in the lobby.';
+  const target = room.seats[targetSeat];
+  if (!Number.isInteger(targetSeat) || targetSeat === 0 || !target || target.kind !== 'human') {
+    return 'That seat cannot be freed.';
+  }
+  target.token = null;
+  target.connected = false;
+  target.name = `Player ${targetSeat + 1}`;
   room.seq += 1;
   room.updatedAt = Date.now();
   return null;
@@ -283,11 +339,22 @@ export function updateConfig(room, seat, patch = {}) {
   return null;
 }
 
+/**
+ * Unpredictable 32-bit game seed. The engine is deterministic, so anyone who learns the seed can
+ * predict every shuffle and deal: it must never be sent to clients.
+ */
+function secureRandomSeed() {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] || 1;
+  }
+  return (Math.floor(Date.now() % 100000000) ^ Math.floor(Math.random() * 0x7fffffff)) || 1;
+}
+
 function startFreshGame(room, { useRoomSeed = true } = {}) {
   const seed =
-    useRoomSeed && room.seed !== null && room.seed !== undefined
-      ? room.seed
-      : (Math.floor(Date.now() % 100000000) ^ Math.floor(Math.random() * 0x7fffffff)) || 1;
+    useRoomSeed && room.seed !== null && room.seed !== undefined ? room.seed : secureRandomSeed();
   const gameSeats = room.seats.map((s) => ({
     name: s.name,
     isBot: s.kind === 'bot',
@@ -312,6 +379,10 @@ export function startRoomGame(room, seat) {
 export function rematchRoomGame(room, seat) {
   if (seat === null || seat === undefined) return 'Only seated players can start a rematch.';
   if (!room.state || room.state.phase !== 'GAME_OVER') return 'Game is not finished yet.';
+  for (const s of room.seats) {
+    // Rematch keeps the AI covering an absent player; they can still reclaim with their token
+    if (s.kind === 'bot' && s.coveredForHuman) s.connected = true;
+  }
   return startFreshGame(room, { useRoomSeed: false });
 }
 
@@ -320,6 +391,13 @@ export function returnRoomToLobby(room, seat) {
   if (!room.state) return 'Already in the lobby.';
   if (room.state.phase !== 'GAME_OVER') return 'Finish the current game before returning to the lobby.';
   room.state = null;
+  for (const s of room.seats) {
+    if (s.kind === 'bot' && s.coveredForHuman) {
+      s.kind = 'human';
+      s.coveredForHuman = false;
+      s.connected = false;
+    }
+  }
   room.seq += 1;
   room.updatedAt = Date.now();
   return null;
@@ -369,9 +447,8 @@ export function getBotDelayMs(room) {
 export function stepRoomBot(room) {
   if (!needsBotMove(room)) return { ok: false, events: [] };
   const actorId = room.state.pending.playerId;
-  const botView = getPlayerView(room.state, actorId);
-  const botAction = chooseBotAction(botView);
-  const { state: nextState, events } = applyAction(room.state, actorId, botAction);
+  // Falls back to always-legal moves if the bot's choice is rejected, so a room never stalls on a bot
+  const { state: nextState, events } = runBotTurn(room.state, actorId);
   room.state = nextState;
   room.seq += 1;
   room.updatedAt = Date.now();
@@ -390,11 +467,13 @@ export function toRoomView(room, mySeat) {
     name: s.name,
     claimed: s.kind === 'bot' || s.token !== null,
     connected: Boolean(s.connected),
+    coveredByBot: Boolean(s.kind === 'bot' && s.coveredForHuman),
   }));
   return {
     code: room.code,
     seats,
-    seed: room.seed,
+    // Never expose the seed itself: knowing it reveals every future deal
+    hasFixedSeed: room.seed !== null && room.seed !== undefined,
     botSpeed: room.botSpeed,
     started: room.state !== null,
     phase: room.state ? room.state.phase : 'LOBBY',

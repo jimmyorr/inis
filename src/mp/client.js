@@ -8,7 +8,7 @@
  * - Persists per-room seat tokens in `localStorage` so reloads reclaim your seat mid-game.
  */
 
-import { CLOSE_NOT_FOUND, normalizeRoomCode } from './protocol.js';
+import { CLOSE_NOT_FOUND, PROTOCOL_VERSION, normalizeRoomCode } from './protocol.js';
 
 export const DEFAULT_MP_URL = 'https://inis-mp.jimmyorr.workers.dev';
 
@@ -381,6 +381,11 @@ export class RoomConnection {
       }
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'welcome') {
+        if (msg.protocolVersion !== PROTOCOL_VERSION && !this._warnedVersion) {
+          // Server and this page run different game versions (e.g. right after a deploy)
+          this._warnedVersion = true;
+          this.handlers.onError?.('A new version of Inis is available. Please reload the page.');
+        }
         if (msg.token) {
           this.token = msg.token;
           saveRoomToken(this.code, msg.token);

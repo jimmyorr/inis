@@ -45,7 +45,7 @@ export function renderModalHost(modalEl, view, uiState, callbacks) {
         renderTerritoryModal(modalEl, view, uiState.modal.territoryId, callbacks);
         return;
       case 'PLAYER':
-        renderPlayerModal(modalEl, view, uiState.modal.playerId, callbacks);
+        renderPlayerModal(modalEl, view, uiState.modal.playerId, callbacks, uiState);
         return;
     }
   }
@@ -70,7 +70,7 @@ export function renderModalHost(modalEl, view, uiState, callbacks) {
   // Priority 3: Human's Action Card Draft (unless peeking at map)
   if (
     view.pending?.kind === 'DRAFT' &&
-    view.pending.playerId === view.viewerId &&
+    view.legal?.isMyTurn &&
     !uiState.peekMapDuringDraft
   ) {
     renderDraftModal(modalEl, view, uiState, callbacks);
@@ -335,6 +335,10 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
               ${s.kind === 'bot' ? 'Make Human' : 'Make AI Bot'}
             </button>`
           : '';
+      const kickBtn =
+        isHost && s.index > 0 && s.kind === 'human' && s.claimed
+          ? `<button type="button" class="btn btn-ghost seat-toggle-btn" data-kick-seat="${s.index}">Remove</button>`
+          : '';
 
       const displayName =
         s.kind === 'human' && !s.claimed ? `Waiting for Player ${s.index + 1}…` : s.name;
@@ -345,7 +349,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
           <span class="seat-name">${esc(displayName)}</span>
           <span class="seat-tags">${tags.join('')}</span>
         </div>
-        ${toggleBtn}
+        ${kickBtn}${toggleBtn}
       </div>`;
     })
     .join('');
@@ -424,6 +428,10 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
     btn.addEventListener('click', () => {
       callbacks.onUpdateOnlineConfig?.({ playerCount: Number(btn.getAttribute('data-lobby-pc')) });
     });
+  });
+
+  modalEl.querySelectorAll('[data-kick-seat]').forEach((btn) => {
+    btn.addEventListener('click', () => callbacks.onKickSeat?.(Number(btn.getAttribute('data-kick-seat'))));
   });
 
   modalEl.querySelectorAll('[data-toggle-seat]').forEach((btn) => {
@@ -704,7 +712,7 @@ function renderTerritoryModal(modalEl, view, territoryId, callbacks) {
   bindModalClose(modalEl, callbacks);
 }
 
-function renderPlayerModal(modalEl, view, playerId, callbacks) {
+function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
   const p = view.players.find((x) => x.id === playerId);
   if (!p) {
     modalEl.innerHTML = '';
@@ -722,6 +730,18 @@ function renderPlayerModal(modalEl, view, playerId, callbacks) {
       </div>`;
     })
     .join('');
+
+  const room = uiState?.mode === 'ONLINE' ? uiState.onlineRoom : null;
+  const seat = room?.seats?.find((s) => s.playerId === p.id) || null;
+  const canBotify =
+    Boolean(room?.isHost) && view.phase !== 'GAME_OVER' && seat && seat.index !== room.mySeat &&
+    seat.kind === 'human' && !seat.connected;
+  const botifyBtn = canBotify
+    ? `<button type="button" class="btn btn-teal" data-botify-seat="${seat.index}">Let AI play this seat</button>`
+    : '';
+  const coveredNote = seat?.coveredByBot
+    ? `<p style="font-size:12px;color:var(--parchment-dim)">The AI is playing this seat until ${esc(p.name)} reconnects.</p>`
+    : '';
 
   modalEl.innerHTML = `
     <div class="modal-backdrop" data-close-backdrop>
@@ -754,13 +774,18 @@ function renderPlayerModal(modalEl, view, playerId, callbacks) {
             <div class="stat-box"><div class="stat-val">${p.actionCount}A · ${p.epicCount}E</div><div class="stat-lbl">Hidden Cards</div></div>
           </div>
           ${advs ? `<div><strong style="font-size:12px;color:var(--parchment-dim)">Held Advantage Cards:</strong><div class="card-grid" style="margin-top:6px">${advs}</div></div>` : ''}
+          ${coveredNote}
         </div>
         <div class="modal-footer">
+          ${botifyBtn}
           <button type="button" class="btn btn-primary" data-close-modal>Close</button>
         </div>
       </div>
     </div>`;
 
+  modalEl.querySelector('[data-botify-seat]')?.addEventListener('click', (e) => {
+    callbacks.onHandSeatToBot?.(Number(e.currentTarget.getAttribute('data-botify-seat')));
+  });
   bindModalClose(modalEl, callbacks);
 }
 
@@ -857,7 +882,7 @@ function renderRulesModal(modalEl, callbacks) {
               <li>3. <strong>Take Advantages:</strong> Each territory's Chieftain takes its Advantage card.</li>
               <li>4. <strong>Flock of Crows:</strong> Flip for CW (Day) or CCW (Night — triggers Gates of Tír na nÓg).</li>
               <li>5. <strong>Deal Actions:</strong> 1 set aside facedown; 4 each (3–4p) or two 3-card sets (2p).</li>
-              <li>6. <strong>Draft:</strong> 3–4p: Hold 1/2/3. 2p: Two 3-card drafts (Hold 2 / pass 1 each).</li>
+              <li>6. <strong>Draft:</strong> 3–4p: Hold 1/2/3. 2p: Two 3-card drafts (Hold 1 → 2 each).</li>
             </ul>
           </div>
           <div class="rules-section">

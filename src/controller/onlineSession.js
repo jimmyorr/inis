@@ -166,6 +166,18 @@ export class OnlineSession {
     return this._conn.send({ type: 'rename', name });
   }
 
+  /** Host-only (lobby): free a claimed seat. */
+  kickSeat(seat) {
+    if (!this._conn) return false;
+    return this._conn.send({ type: 'kick', seat });
+  }
+
+  /** Host-only (in game): let the AI play a disconnected player's seat until they return. */
+  handSeatToBot(seat) {
+    if (!this._conn) return false;
+    return this._conn.send({ type: 'botify', seat });
+  }
+
   startGame() {
     if (!this._conn) return false;
     return this._conn.send({ type: 'start' });

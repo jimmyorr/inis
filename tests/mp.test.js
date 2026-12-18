@@ -524,3 +524,111 @@ test('Full 2-player online game completion, Rematch, and Return to Lobby', () =>
   assert.equal(needsBotMove(room), false);
   assert.equal(stepRoomBot(room).ok, false);
 });
+
+// ---------------------------------------------------------------------------
+// Audit regressions (Dec 2026)
+// ---------------------------------------------------------------------------
+
+test('Seed is never sent to clients and client seeds are ignored by the server', async () => {
+  const { env, connectSocket } = createWorkerHarness();
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 2, seed: 4242 }),
+    }),
+    env
+  );
+  const created = await createRes.json();
+  assert.equal('seed' in created.room, false);
+  const { ws, entry } = await connectSocket(created.code);
+  await entry.instance.webSocketMessage(ws, JSON.stringify({ type: 'join', name: 'Host' }));
+  const room = await entry.instance.loadRoom();
+  assert.equal(room.seed, null, 'Client-supplied seed must be ignored');
+  for (const m of ws.sent) {
+    if (m.room) assert.equal('seed' in m.room, false);
+  }
+});
+
+test('One seat per connection, host can free lobby seats', async () => {
+  const { env, connectSocket } = createWorkerHarness();
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 4 }),
+    }),
+    env
+  );
+  const { code } = await createRes.json();
+  const { ws: host, entry } = await connectSocket(code);
+  await entry.instance.webSocketMessage(host, JSON.stringify({ type: 'join', name: 'Host' }));
+  const { ws: griefer } = await connectSocket(code);
+  await entry.instance.webSocketMessage(griefer, JSON.stringify({ type: 'join', name: 'G' }));
+  await entry.instance.webSocketMessage(griefer, JSON.stringify({ type: 'join', name: 'G' }));
+  await entry.instance.webSocketMessage(griefer, JSON.stringify({ type: 'join', name: 'G' }));
+  let room = await entry.instance.loadRoom();
+  assert.equal(room.seats.filter((s) => s.token).length, 2, 'A second join on the same socket must not claim more seats');
+  assert.equal(griefer.lastMsg().type, 'error');
+
+  // Non-host cannot kick; host can
+  await entry.instance.webSocketMessage(griefer, JSON.stringify({ type: 'kick', seat: 1 }));
+  assert.equal(griefer.lastMsg().type, 'error');
+  await entry.instance.webSocketMessage(host, JSON.stringify({ type: 'kick', seat: 1 }));
+  room = await entry.instance.loadRoom();
+  assert.equal(room.seats[1].token, null);
+  assert.equal(entry.instance.getAttachment(griefer).seat, null, 'Kicked socket loses its seat');
+});
+
+test('Host can let the AI play a disconnected seat, and the player can take it back', async () => {
+  const { env, connectSocket } = createWorkerHarness();
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 2 }),
+    }),
+    env
+  );
+  const { code } = await createRes.json();
+  const { ws: ws0, entry } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'join', name: 'Host' }));
+  const { ws: ws1 } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'join', name: 'Guest' }));
+  const guestToken = ws1.sent.find((m) => m.type === 'welcome').token;
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
+
+  // Cannot botify a connected player
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'botify', seat: 1 }));
+  assert.equal(ws0.lastMsg().type, 'error');
+
+  ws1.close();
+  await entry.instance.webSocketClose(ws1);
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'botify', seat: 1 }));
+  let room = await entry.instance.loadRoom();
+  assert.equal(room.seats[1].kind, 'bot');
+  assert.equal(room.state.players[1].isBot, true);
+  assert.equal(ws0.lastMsg().room.seats[1].coveredByBot, true);
+
+  // Drive the game: host acts on their turns, alarm runs the AI seat
+  for (let i = 0; i < 60 && room.state.phase !== 'SEASON'; i++) {
+    room = await entry.instance.loadRoom();
+    if (room.state.pending.playerId === 'p0') {
+      const act = chooseBotAction(ws0.lastMsg().view);
+      await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'action', action: act }));
+    } else {
+      await entry.instance.alarm();
+    }
+    room = await entry.instance.loadRoom();
+  }
+  assert.equal(room.state.phase, 'SEASON', 'The game keeps moving with the AI covering the seat');
+
+  // Guest returns with their token and gets the seat back as a human
+  const { ws: back } = await connectSocket(code);
+  await entry.instance.webSocketMessage(back, JSON.stringify({ type: 'join', name: 'Guest', token: guestToken }));
+  const w = back.sent.find((m) => m.type === 'welcome');
+  assert.equal(w.seat, 1);
+  room = await entry.instance.loadRoom();
+  assert.equal(room.seats[1].kind, 'human');
+  assert.equal(room.state.players[1].isBot, false);
+});

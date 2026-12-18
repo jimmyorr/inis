@@ -11,6 +11,7 @@
 import {
   CLOSE_NOT_FOUND,
   MAX_MESSAGE_BYTES,
+  PROTOCOL_VERSION,
   normalizeRoomCode,
   playerIdForSeat,
   randomRoomCode,
@@ -18,7 +19,9 @@ import {
 import {
   applyRoomAction,
   createRoom,
+  freeSeat,
   getBotDelayMs,
+  handSeatToBot,
   joinSeat,
   leaveSeat,
   needsBotMove,
@@ -191,7 +194,8 @@ export class InisRoom {
       const room = createRoom(code, {
         playerCount: body?.playerCount,
         seats: body?.seats,
-        seed: body?.seed,
+        // Fixed seeds would let the room creator predict every deal; only allowed for local testing
+        seed: this.env?.ALLOW_FIXED_SEEDS === 'true' ? body?.seed : undefined,
         botSpeed: body?.botSpeed,
       });
       await this.saveRoom(room);
@@ -274,6 +278,11 @@ export class InisRoom {
     const att = this.getAttachment(ws);
 
     if (msg.type === 'join') {
+      if (att.seat !== null) {
+        // One seat per connection: stops a single visitor from claiming every open seat
+        this.send(ws, { type: 'error', message: 'This connection already holds a seat.' });
+        return;
+      }
       const joined = joinSeat(room, {
         name: typeof msg.name === 'string' ? msg.name : '',
         token: typeof msg.token === 'string' ? msg.token : undefined,
@@ -285,6 +294,7 @@ export class InisRoom {
       const payload = toPlayerPayload(room, joined.seat, []);
       this.send(ws, {
         type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
         seat: joined.seat,
         playerId: playerIdForSeat(joined.seat),
         token: joined.token,
@@ -304,10 +314,19 @@ export class InisRoom {
         err = updateConfig(room, att.seat, {
           seats: msg.seats,
           playerCount: msg.playerCount,
-          seed: msg.seed,
+          seed: this.env?.ALLOW_FIXED_SEEDS === 'true' ? msg.seed : undefined,
           botSpeed: msg.botSpeed,
         });
         if (!err) this.reconcileSockets(room);
+        break;
+
+      case 'kick':
+        err = freeSeat(room, att.seat, msg.seat);
+        if (!err) this.reconcileSockets(room);
+        break;
+
+      case 'botify':
+        err = handSeatToBot(room, att.seat, msg.seat);
         break;
 
       case 'rename':
@@ -392,6 +411,8 @@ export class InisRoom {
         for (const ws of this.ctx.getWebSockets()) {
           this.send(ws, { type: 'error', message: `Bot error: ${err?.message || 'unknown'}` });
         }
+        // Retry later instead of leaving the room stalled forever
+        await this.ctx.storage.setAlarm(Date.now() + 5000);
         return;
       }
       await this.scheduleAlarmIfNeeded(room);

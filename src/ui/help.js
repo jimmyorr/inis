@@ -87,7 +87,7 @@ export function getHelpTopic(topic, view) {
       const phaseNotes = {
         SETUP_CAPITAL: 'The Brenn chooses one starting territory (not Swamp) for the Capital and places 1 Sanctuary there.',
         SETUP_CLANS: 'In Flock of Crows order, each player deploys 1 starting clan at a time until everyone has 2 clans on the island.',
-        ASSEMBLY_DRAFT: 'Assembly Step 6: Pick cards to Hold and pass the rest in Flock of Crows direction. In 3–4p: Hold 1 → 2 → 3. In 2p: two 3-card drafts (Hold 2, pass 1 each).',
+        ASSEMBLY_DRAFT: 'Assembly Step 6: Pick cards to Hold and pass the rest in Flock of Crows direction. In 3–4p: Hold 1 → 2 → 3. In 2p: two 3-card drafts (Hold 1 → 2 each).',
         SEASON: 'Players take turns playing a Season card, claiming a Pretender token, or passing. Passing does not eliminate you; the Season ends only when everyone passes consecutively.',
         CLASH: 'Combat! Defenders may shelter 1 clan per Citadel first. Then players with exposed clans take turns performing maneuvers until ≤ 1 player has exposed clans or all agree to Peace.',
         GAME_OVER: 'A Pretender satisfied the most Victory Conditions (or broke a tie as Brenn) at Assembly Step 2.',

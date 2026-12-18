@@ -61,7 +61,13 @@ export function applyAction(state, playerId, action) {
   if (typeof playerId !== 'string' || !state.players.some((p) => p.id === playerId)) {
     throw new Error(`Unknown playerId: ${playerId}`);
   }
-  if (state.pending.playerId !== playerId) {
+  // The Action Card Draft is simultaneous: anyone who has not picked this step may pick now
+  const isSimultaneousDraftPick =
+    state.pending.kind === 'DRAFT' &&
+    action.type === 'DRAFT_PICK' &&
+    state.draft &&
+    !(state.draft.picked || []).includes(playerId);
+  if (state.pending.playerId !== playerId && !isSimultaneousDraftPick) {
     throw new Error(
       `Out-of-turn action: expected ${state.pending.playerId} (${state.pending.kind}), got ${playerId}.`
     );

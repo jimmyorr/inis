@@ -74,7 +74,8 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       if (p.isBrenn) icons.push('<span title="Brenn">♛</span>');
       if (p.hasPretender) icons.push('<span title="Pretender Token">⚜</span>');
       if (p.hasPassed && view.phase === 'SEASON') icons.push('<span title="Passed">⏸</span>');
-      if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected">○</span>');
+      if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected (host can tap to let the AI play)">○</span>');
+      if (isOnline && seat?.coveredByBot) icons.push('<span class="offline-flag" title="AI is playing until they reconnect">🤖</span>');
 
       return `<button type="button" class="${classes.join(' ')}" data-inspect-player="${esc(p.id)}" aria-label="Inspect ${esc(p.name)}">
         <div class="player-pill-top">
@@ -147,6 +148,28 @@ function bindHudEvents(hudEl, callbacks) {
   });
 }
 
+const YOU_VERBS = {
+  declares: 'declare',
+  has: 'have',
+  is: 'are',
+  removes: 'remove',
+  loses: 'lose',
+  makes: 'make',
+  opens: 'open',
+  remains: 'remain',
+  becomes: 'become',
+  holds: 'hold',
+};
+
+/**
+ * The local human is named "You", so engine log lines like "You declares" need second-person verbs.
+ */
+export function fixYouGrammar(text) {
+  return String(text)
+    .replace(/\bYou (declares|has|is|removes|loses|makes|opens|remains|becomes|holds)\b/g, (_, v) => `You ${YOU_VERBS[v]}`)
+    .replace(/\bYou's\b/g, 'Your');
+}
+
 export function renderLogDrawer(logContentEl, view) {
   if (!view || !view.log) {
     logContentEl.innerHTML = '<div class="log-entry">No events yet.</div>';
@@ -156,7 +179,7 @@ export function renderLogDrawer(logContentEl, view) {
   logContentEl.innerHTML = entries
     .map(
       (entry) =>
-        `<div class="log-entry type-${esc(entry.type)}"><span style="opacity:0.6">R${entry.round}</span> ${esc(entry.text)}</div>`
+        `<div class="log-entry type-${esc(entry.type)}"><span style="opacity:0.6">R${entry.round}</span> ${esc(fixYouGrammar(entry.text))}</div>`
     )
     .join('');
   logContentEl.scrollTop = logContentEl.scrollHeight;

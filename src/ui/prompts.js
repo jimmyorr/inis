@@ -206,7 +206,7 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
   }
 
   // If Draft modal is open and user clicked "Peek Map", show a compact Return-to-Draft button
-  if (pending.kind === 'DRAFT' && pending.playerId === view.viewerId) {
+  if (pending.kind === 'DRAFT' && view.legal?.isMyTurn) {
     if (uiState.peekMapDuringDraft) {
       promptEl.innerHTML = `
         <div class="prompt-card">
@@ -228,7 +228,7 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
     const labelMap = {
       SETUP_CAPITAL: `${actor} is choosing the Capital…`,
       SETUP_CLAN: `${actor} is placing a starting clan…`,
-      DRAFT: `${actor} is drafting Action cards…`,
+      DRAFT: `Waiting for ${(view.draft?.waitingIds || [pending.playerId]).map((pid) => pName(view, pid)).join(', ')} to draft…`,
       SEASON_TURN: `${actor}'s turn…`,
       CLASH_SHELTER: `${actor} is choosing Citadel shelter…`,
       CLASH_MANEUVER: `${actor} is choosing a clash maneuver…`,
