@@ -38,7 +38,13 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
 
   const me = view.players.find((p) => p.id === view.viewerId);
   if (!me) {
-    dockEl.innerHTML = '';
+    dockEl.innerHTML = `
+      <div class="hand-header">
+        <div class="hand-meta">
+          <strong>Spectating Room ${esc(uiState.onlineRoom?.code || '')}</strong>
+          <span>Player hands are hidden.</span>
+        </div>
+      </div>`;
     return;
   }
 

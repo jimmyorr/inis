@@ -6,6 +6,13 @@
  */
 
 import { LocalSession } from '../controller/localSession.js';
+import { OnlineSession } from '../controller/onlineSession.js';
+import {
+  loadLastOnlineRoom,
+  loadRoomToken,
+  loadSavedPlayerName,
+} from '../mp/client.js';
+import { normalizeRoomCode } from '../mp/protocol.js';
 import { BoardController } from './boardSvg.js';
 import { renderHud, renderLogDrawer } from './hud.js';
 import { renderHandDock } from './hand.js';
@@ -16,6 +23,8 @@ import {
 } from './prompts.js';
 import { renderHelpOverlay, renderModalHost } from './modals.js';
 import { getCardHelpTopic, getHelpTopic, installGlobalLongPress } from './help.js';
+
+const BASE_DOCUMENT_TITLE = 'INIS — Celtic Strategy Board Game';
 
 const hudEl = document.getElementById('hud-top');
 const boardViewportEl = document.getElementById('board-viewport');
@@ -30,7 +39,11 @@ const logContentEl = document.getElementById('log-content');
 
 let currentView = null;
 
+const savedName = loadSavedPlayerName();
+
 const uiState = {
+  mode: 'SOLO', // 'SOLO' | 'ONLINE'
+  menuTab: 'SOLO', // 'SOLO' | 'ONLINE'
   botSpeed: '1x',
   logOpen: false,
   selectedCardId: null,
@@ -44,9 +57,15 @@ const uiState = {
   modal: { type: 'MENU' },
   helpOverlay: null,
   menuPlayerCount: 3,
-  menuHumanName: 'You',
+  menuHumanName: savedName || 'You',
+  menuOnlineName: savedName || '',
+  menuRoomCode: '',
   menuSeed: '',
   hasActiveGame: false,
+  onlineRoom: null,
+  onlineCode: null,
+  onlineStatus: 'closed',
+  onlineBusy: null,
 };
 
 function renderHelpOnly() {
@@ -66,37 +85,206 @@ function showToast(message, isError = false) {
   }, isError ? 3400 : 2200);
 }
 
-const session = new LocalSession({
-  onStateUpdate(view) {
-    const prevPendingKey = currentView
-      ? `${currentView.phase}:${currentView.pending?.kind}:${currentView.pending?.playerId}:${currentView.draft?.subDraft}:${currentView.draft?.step}`
-      : '';
-    const nextPendingKey = view
-      ? `${view.phase}:${view.pending?.kind}:${view.pending?.playerId}:${view.draft?.subDraft}:${view.draft?.step}`
-      : '';
-
-    currentView = view;
-    uiState.hasActiveGame = Boolean(view);
-
-    if (prevPendingKey !== nextPendingKey) {
-      // Reset transient per-step UI selections cleanly when game advances
-      uiState.targeting = null;
-      uiState.setupTerritoryId = null;
-      uiState.withdrawMode = false;
-      uiState.withdrawToId = null;
-      uiState.draftSelected = [];
-      uiState.peekMapDuringDraft = false;
-      if (view.phase !== 'GAME_OVER') {
-        uiState.dismissedVictory = false;
-      }
+function syncRoomUrlParam(code) {
+  try {
+    const url = new URL(window.location.href);
+    if (code) {
+      url.searchParams.set('room', code);
+    } else {
+      url.searchParams.delete('room');
     }
+    window.history.replaceState(null, '', url.toString());
+  } catch {
+    // Ignore history API restrictions
+  }
+}
 
-    renderAll();
+function buildInviteUrl(code) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', code);
+  return url.toString();
+}
+
+async function copyInviteLink() {
+  const code = uiState.onlineRoom?.code || uiState.onlineCode;
+  if (!code) return;
+  const link = buildInviteUrl(code);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(link);
+      showToast(`Invite link copied for room ${code}!`);
+      return;
+    }
+  } catch {
+    // Fallback below
+  }
+  showToast(`Room code: ${code}`);
+}
+
+function updateDocumentTitle() {
+  if (uiState.mode === 'ONLINE' && currentView && currentView.legal?.isMyTurn) {
+    document.title = '● Your Turn — INIS';
+  } else {
+    document.title = BASE_DOCUMENT_TITLE;
+  }
+}
+
+function handleStateUpdate(view) {
+  const prevPendingKey = currentView
+    ? `${currentView.gameId}:${currentView.phase}:${currentView.pending?.kind}:${currentView.pending?.playerId}:${currentView.draft?.subDraft}:${currentView.draft?.step}`
+    : '';
+  const nextPendingKey = view
+    ? `${view.gameId}:${view.phase}:${view.pending?.kind}:${view.pending?.playerId}:${view.draft?.subDraft}:${view.draft?.step}`
+    : '';
+
+  currentView = view;
+  uiState.hasActiveGame = Boolean(view);
+
+  if (prevPendingKey !== nextPendingKey) {
+    // Reset transient per-step UI selections cleanly when game advances
+    uiState.targeting = null;
+    uiState.setupTerritoryId = null;
+    uiState.withdrawMode = false;
+    uiState.withdrawToId = null;
+    uiState.draftSelected = [];
+    uiState.peekMapDuringDraft = false;
+    if (!view || view.phase !== 'GAME_OVER') {
+      uiState.dismissedVictory = false;
+    }
+  }
+
+  updateDocumentTitle();
+  renderAll();
+}
+
+const localSession = new LocalSession({
+  onStateUpdate(view) {
+    if (uiState.mode !== 'SOLO') return;
+    handleStateUpdate(view);
   },
   onError(msg) {
+    if (uiState.mode !== 'SOLO') return;
     showToast(msg, true);
   },
 });
+
+const onlineSession = new OnlineSession({
+  onStateUpdate(view) {
+    if (uiState.mode !== 'ONLINE') return;
+    handleStateUpdate(view);
+  },
+  onRoomUpdate(room, status) {
+    if (uiState.mode !== 'ONLINE') return;
+    uiState.onlineRoom = room;
+    uiState.onlineStatus = status;
+    if (room?.botSpeed) {
+      uiState.botSpeed = room.botSpeed;
+    }
+    if (room?.code) {
+      uiState.onlineCode = room.code;
+      syncRoomUrlParam(room.code);
+    }
+    renderAll();
+  },
+  onError(msg) {
+    if (uiState.mode !== 'ONLINE') return;
+    showToast(msg, true);
+  },
+  onNotFound(code) {
+    if (uiState.mode !== 'ONLINE') return;
+    showToast(`Room ${code} was not found or has expired.`, true);
+    leaveOnlineRoom(false);
+  },
+});
+
+let session = localSession;
+
+function leaveOnlineRoom(showNotice = true) {
+  onlineSession.leaveRoom();
+  uiState.mode = 'SOLO';
+  session = localSession;
+  uiState.onlineRoom = null;
+  uiState.onlineCode = null;
+  uiState.onlineStatus = 'closed';
+  uiState.onlineBusy = null;
+  currentView = localSession.getView();
+  uiState.hasActiveGame = Boolean(currentView);
+  uiState.modal = { type: 'MENU' };
+  uiState.menuTab = 'ONLINE';
+  syncRoomUrlParam(null);
+  updateDocumentTitle();
+  if (showNotice) showToast('Left online room.');
+  renderAll();
+}
+
+async function createAndEnterOnlineRoom({ playerCount, humanName }) {
+  if (uiState.onlineBusy) return;
+  uiState.onlineBusy = 'create';
+  uiState.menuOnlineName = humanName;
+  uiState.menuPlayerCount = playerCount;
+  renderModalsOnly();
+  try {
+    uiState.mode = 'ONLINE';
+    session = onlineSession;
+    currentView = null;
+    uiState.hasActiveGame = false;
+    uiState.onlineRoom = null;
+    uiState.onlineStatus = 'connecting';
+    const code = await onlineSession.createRoom({ playerCount, humanName });
+    uiState.onlineCode = code;
+    uiState.modal = null;
+    uiState.onlineBusy = null;
+    syncRoomUrlParam(code);
+    renderAll();
+  } catch (err) {
+    uiState.mode = 'SOLO';
+    session = localSession;
+    uiState.onlineBusy = null;
+    uiState.onlineStatus = 'closed';
+    showToast(err?.message || 'Could not create online room.', true);
+    renderModalsOnly();
+  }
+}
+
+async function joinAndEnterOnlineRoom({ code, humanName, serverUrl = null, skipCheck = false }) {
+  if (uiState.onlineBusy) return;
+  const cleanCode = normalizeRoomCode(code || '');
+  if (!cleanCode) {
+    showToast('Enter a valid room code (e.g. ABCD).', true);
+    return;
+  }
+  uiState.onlineBusy = 'join';
+  uiState.menuRoomCode = cleanCode;
+  if (humanName) uiState.menuOnlineName = humanName;
+  renderModalsOnly();
+  try {
+    uiState.mode = 'ONLINE';
+    session = onlineSession;
+    currentView = null;
+    uiState.hasActiveGame = false;
+    uiState.onlineRoom = null;
+    uiState.onlineCode = cleanCode;
+    uiState.onlineStatus = 'connecting';
+    await onlineSession.joinRoom({
+      code: cleanCode,
+      humanName: humanName || 'Player',
+      serverUrl,
+      skipCheck,
+    });
+    uiState.modal = null;
+    uiState.onlineBusy = null;
+    syncRoomUrlParam(cleanCode);
+    renderAll();
+  } catch (err) {
+    uiState.mode = 'SOLO';
+    session = localSession;
+    uiState.onlineBusy = null;
+    uiState.onlineCode = null;
+    uiState.onlineStatus = 'closed';
+    showToast(err?.message || 'Could not join room.', true);
+    renderModalsOnly();
+  }
+}
 
 const board = new BoardController(boardViewportEl, boardSvgEl, {
   onTerritoryTap(territoryId) {
@@ -419,6 +607,9 @@ function renderHudOnly() {
       uiState.botSpeed = speed;
       renderHudOnly();
     },
+    onCopyInvite() {
+      copyInviteLink();
+    },
     onToggleLog() {
       uiState.logOpen = !uiState.logOpen;
       syncLogDrawerClass();
@@ -434,6 +625,7 @@ function renderHudOnly() {
       renderModalsOnly();
     },
     onOpenMenu() {
+      uiState.menuTab = uiState.mode === 'ONLINE' ? 'ONLINE' : 'SOLO';
       uiState.modal = { type: 'MENU' };
       renderModalsOnly();
     },
@@ -446,7 +638,8 @@ function renderHudOnly() {
 
 function renderModalsOnly() {
   renderModalHost(modalHostEl, currentView, uiState, {
-    hasSavedGame: () => session.hasSavedGame(),
+    hasSavedGame: () => localSession.hasSavedGame(),
+    getLastOnlineRoom: () => loadLastOnlineRoom(),
     onUpdateMenu(patch) {
       Object.assign(uiState, patch);
       renderModalsOnly();
@@ -456,7 +649,16 @@ function renderModalsOnly() {
       renderModalsOnly();
     },
     onResumeSave() {
-      if (session.resumeSavedGame()) {
+      if (uiState.mode === 'ONLINE') {
+        onlineSession.leaveRoom();
+        uiState.mode = 'SOLO';
+        session = localSession;
+        uiState.onlineRoom = null;
+        uiState.onlineCode = null;
+        uiState.onlineStatus = 'closed';
+        syncRoomUrlParam(null);
+      }
+      if (localSession.resumeSavedGame()) {
         uiState.modal = null;
         renderAll();
       } else {
@@ -464,13 +666,58 @@ function renderModalsOnly() {
       }
     },
     onStartNewGame(opts) {
+      if (uiState.mode === 'ONLINE') {
+        onlineSession.leaveRoom();
+        uiState.mode = 'SOLO';
+        session = localSession;
+        uiState.onlineRoom = null;
+        uiState.onlineCode = null;
+        uiState.onlineStatus = 'closed';
+        syncRoomUrlParam(null);
+      }
       uiState.modal = null;
       uiState.selectedCardId = null;
       uiState.targeting = null;
       uiState.dismissedVictory = false;
       uiState.menuHumanName = opts.humanName;
       uiState.menuPlayerCount = opts.playerCount;
-      session.newGame(opts);
+      localSession.newGame(opts);
+    },
+    onCreateOnlineRoom(opts) {
+      createAndEnterOnlineRoom(opts);
+    },
+    onJoinOnlineRoom(opts) {
+      joinAndEnterOnlineRoom(opts);
+    },
+    onRejoinOnlineRoom(lastRoom) {
+      joinAndEnterOnlineRoom({
+        code: lastRoom.code,
+        humanName: lastRoom.name || uiState.menuOnlineName || 'Player',
+        serverUrl: lastRoom.serverUrl || null,
+      });
+    },
+    onLeaveOnlineRoom() {
+      leaveOnlineRoom(true);
+    },
+    onCopyInvite() {
+      copyInviteLink();
+    },
+    onUpdateOnlineConfig(patch) {
+      onlineSession.updateConfig(patch);
+    },
+    onRenameOnline(name) {
+      uiState.menuOnlineName = name;
+      onlineSession.rename(name);
+      showToast(`Name updated to ${name}.`);
+    },
+    onStartOnlineGame() {
+      onlineSession.startGame();
+    },
+    onRematchOnline() {
+      onlineSession.rematch();
+    },
+    onReturnToLobby() {
+      onlineSession.returnToLobby();
     },
     onPeekMap() {
       uiState.peekMapDuringDraft = true;
@@ -504,6 +751,7 @@ function renderModalsOnly() {
       renderModalsOnly();
     },
     onOpenMenu() {
+      uiState.menuTab = uiState.mode === 'ONLINE' ? 'ONLINE' : 'SOLO';
       uiState.modal = { type: 'MENU' };
       renderModalsOnly();
     },
@@ -602,12 +850,33 @@ window.addEventListener('keydown', (e) => {
     if (uiState.helpOverlay) {
       uiState.helpOverlay = null;
       renderHelpOnly();
-    } else if (uiState.modal && uiState.hasActiveGame) {
+    } else if (uiState.modal && (uiState.hasActiveGame || uiState.mode === 'ONLINE')) {
       uiState.modal = null;
       renderModalsOnly();
     }
   }
 });
 
-// Initial render (shows Title / New Game screen with Resume Saved Game if present)
-renderAll();
+// Handle shareable invite link (?room=XXXX) on startup
+const initialRoomParam = normalizeRoomCode(
+  new URLSearchParams(window.location.search).get('room') || ''
+);
+if (initialRoomParam) {
+  uiState.menuTab = 'ONLINE';
+  uiState.menuRoomCode = initialRoomParam;
+  const existingToken = loadRoomToken(initialRoomParam);
+  if (existingToken) {
+    // Returning player with a seat token for this room: reclaim immediately
+    renderAll();
+    joinAndEnterOnlineRoom({
+      code: initialRoomParam,
+      humanName: uiState.menuOnlineName || 'Player',
+      skipCheck: true,
+    });
+  } else {
+    renderAll();
+  }
+} else {
+  // Initial render (shows Title / New Game screen with Resume Saved Game if present)
+  renderAll();
+}

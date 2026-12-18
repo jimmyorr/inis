@@ -50,6 +50,12 @@ export function renderModalHost(modalEl, view, uiState, callbacks) {
     }
   }
 
+  // Priority 1.5: Online Lobby (connected or connecting before game starts)
+  if (uiState.mode === 'ONLINE' && !view) {
+    renderLobbyModal(modalEl, uiState, callbacks);
+    return;
+  }
+
   if (!view) {
     renderMenuModal(modalEl, uiState, callbacks);
     return;
@@ -57,7 +63,7 @@ export function renderModalHost(modalEl, view, uiState, callbacks) {
 
   // Priority 2: Game Over
   if (view.phase === 'GAME_OVER' && !uiState.dismissedVictory) {
-    renderGameOverModal(modalEl, view, callbacks);
+    renderGameOverModal(modalEl, view, uiState, callbacks);
     return;
   }
 
@@ -86,9 +92,92 @@ export function renderModalHost(modalEl, view, uiState, callbacks) {
 }
 
 function renderMenuModal(modalEl, uiState, callbacks) {
+  const tab = uiState.menuTab === 'ONLINE' ? 'ONLINE' : 'SOLO';
   const pc = uiState.menuPlayerCount || 3;
   const hasSave = callbacks.hasSavedGame();
   const hasActive = Boolean(uiState.hasActiveGame);
+  const inOnlineSession = uiState.mode === 'ONLINE' && Boolean(uiState.onlineRoom || uiState.onlineCode);
+  const lastRoom = !inOnlineSession ? callbacks.getLastOnlineRoom?.() : null;
+  const busy = Boolean(uiState.onlineBusy);
+
+  const soloBodyHtml = `
+    <div class="form-field">
+      <label>Player Count</label>
+      <div class="segmented">
+        ${[2, 3, 4]
+          .map(
+            (n) =>
+              `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} Players</button>`
+          )
+          .join('')}
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label for="input-player-name">Your Chieftain Name</label>
+      <input id="input-player-name" type="text" maxlength="16" value="${esc(uiState.menuHumanName || 'You')}" />
+    </div>
+
+    <div class="form-field">
+      <label for="input-seed">Seed (optional, for deterministic replay)</label>
+      <input id="input-seed" type="text" placeholder="Random seed" value="${esc(uiState.menuSeed || '')}" />
+    </div>`;
+
+  const onlineBodyHtml = `
+    ${
+      lastRoom
+        ? `<div class="online-banner" data-testid="rejoin-banner">
+            <div>
+              <div class="online-banner-title">Recent room <strong>${esc(lastRoom.code)}</strong></div>
+              <div class="online-banner-sub">Reclaim your seat as ${esc(lastRoom.name || 'Player')}</div>
+            </div>
+            <button type="button" class="btn btn-teal" data-rejoin-room ${busy ? 'disabled' : ''}>Rejoin</button>
+          </div>`
+        : ''
+    }
+
+    <div class="form-field">
+      <label for="input-online-name">Your Chieftain Name</label>
+      <input id="input-online-name" type="text" maxlength="16" placeholder="Enter your name" value="${esc(uiState.menuOnlineName || '')}" />
+    </div>
+
+    <div class="online-card">
+      <div class="online-card-title">Host a New Room</div>
+      <div class="segmented">
+        ${[2, 3, 4]
+          .map(
+            (n) =>
+              `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} Players</button>`
+          )
+          .join('')}
+      </div>
+      <button type="button" class="btn btn-primary" data-create-room ${busy ? 'disabled' : ''}>
+        ${busy && uiState.onlineBusy === 'create' ? 'Creating Room…' : 'Create Online Room'}
+      </button>
+    </div>
+
+    <div class="online-card">
+      <div class="online-card-title">Join with Room Code</div>
+      <div class="join-row">
+        <input id="input-room-code" class="code-input" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="${esc(uiState.menuRoomCode || '')}" />
+        <button type="button" class="btn btn-teal" data-join-room ${busy ? 'disabled' : ''}>
+          ${busy && uiState.onlineBusy === 'join' ? 'Joining…' : 'Join Room'}
+        </button>
+      </div>
+    </div>`;
+
+  const footerHtml =
+    tab === 'SOLO'
+      ? `
+          ${inOnlineSession ? `<button type="button" class="btn btn-danger" data-leave-online>Leave Room</button>` : ''}
+          ${hasActive || inOnlineSession ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to ${hasActive ? 'Game' : 'Lobby'}</button>` : ''}
+          ${!hasActive && !inOnlineSession && hasSave ? `<button type="button" class="btn btn-teal" data-resume-save>Resume Saved Game</button>` : ''}
+          <button type="button" class="btn btn-primary" data-start-game>Start New Game</button>
+        `
+      : `
+          ${inOnlineSession ? `<button type="button" class="btn btn-danger" data-leave-online>Leave Room</button>` : ''}
+          ${hasActive || inOnlineSession ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to ${hasActive ? 'Game' : 'Lobby'}</button>` : ''}
+        `;
 
   modalEl.innerHTML = `
     <div class="modal-backdrop" data-testid="menu-modal">
@@ -103,46 +192,49 @@ function renderMenuModal(modalEl, uiState, callbacks) {
               <circle cx="32" cy="32" r="3.2" fill="#f2ca74"/>
             </svg>
             <h1 class="title-heading">INIS</h1>
-            <p class="title-sub">Base Game · 2–4 Players · Solo vs. AI Chieftains</p>
+            <p class="title-sub">Base Game · 2–4 Players · Solo &amp; Online Multiplayer</p>
           </div>
 
-          <div class="form-field">
-            <label>Player Count</label>
-            <div class="segmented">
-              ${[2, 3, 4]
-                .map(
-                  (n) =>
-                    `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} Players</button>`
-                )
-                .join('')}
-            </div>
+          <div class="mode-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected="${tab === 'SOLO'}" class="${tab === 'SOLO' ? 'is-selected' : ''}" data-menu-tab="SOLO">Solo vs. AI</button>
+            <button type="button" role="tab" aria-selected="${tab === 'ONLINE'}" class="${tab === 'ONLINE' ? 'is-selected' : ''}" data-menu-tab="ONLINE">Online Multiplayer</button>
           </div>
 
-          <div class="form-field">
-            <label for="input-player-name">Your Chieftain Name</label>
-            <input id="input-player-name" type="text" maxlength="16" value="${esc(uiState.menuHumanName || 'You')}" />
-          </div>
-
-          <div class="form-field">
-            <label for="input-seed">Seed (optional, for deterministic replay)</label>
-            <input id="input-seed" type="text" placeholder="Random seed" value="${esc(uiState.menuSeed || '')}" />
-          </div>
+          ${tab === 'SOLO' ? soloBodyHtml : onlineBodyHtml}
         </div>
-        <div class="modal-footer">
-          ${hasActive ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to Game</button>` : ''}
-          ${!hasActive && hasSave ? `<button type="button" class="btn btn-teal" data-resume-save>Resume Saved Game</button>` : ''}
-          <button type="button" class="btn btn-primary" data-start-game>Start New Game</button>
-        </div>
+        ${footerHtml.trim() ? `<div class="modal-footer">${footerHtml}</div>` : ''}
       </div>
     </div>`;
 
+  modalEl.querySelectorAll('[data-menu-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextTab = btn.getAttribute('data-menu-tab');
+      const patch = { menuTab: nextTab };
+      const soloName = modalEl.querySelector('#input-player-name')?.value;
+      const onlineName = modalEl.querySelector('#input-online-name')?.value;
+      const codeVal = modalEl.querySelector('#input-room-code')?.value;
+      if (soloName !== undefined) patch.menuHumanName = soloName;
+      if (onlineName !== undefined) patch.menuOnlineName = onlineName;
+      if (codeVal !== undefined) patch.menuRoomCode = codeVal;
+      callbacks.onUpdateMenu(patch);
+    });
+  });
+
   modalEl.querySelectorAll('[data-pc]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      callbacks.onUpdateMenu({ menuPlayerCount: Number(btn.getAttribute('data-pc')) });
+      const patch = { menuPlayerCount: Number(btn.getAttribute('data-pc')) };
+      const soloName = modalEl.querySelector('#input-player-name')?.value;
+      const onlineName = modalEl.querySelector('#input-online-name')?.value;
+      const codeVal = modalEl.querySelector('#input-room-code')?.value;
+      if (soloName !== undefined) patch.menuHumanName = soloName;
+      if (onlineName !== undefined) patch.menuOnlineName = onlineName;
+      if (codeVal !== undefined) patch.menuRoomCode = codeVal;
+      callbacks.onUpdateMenu(patch);
     });
   });
 
   modalEl.querySelector('[data-close-modal]')?.addEventListener('click', callbacks.onCloseModal);
+  modalEl.querySelector('[data-leave-online]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.());
   modalEl.querySelector('[data-resume-save]')?.addEventListener('click', callbacks.onResumeSave);
   modalEl.querySelector('[data-start-game]')?.addEventListener('click', () => {
     const nameInput = modalEl.querySelector('#input-player-name')?.value?.trim() || 'You';
@@ -153,6 +245,205 @@ function renderMenuModal(modalEl, uiState, callbacks) {
       humanName: nameInput,
       seed: parsedSeed,
     });
+  });
+
+  modalEl.querySelector('[data-create-room]')?.addEventListener('click', () => {
+    const nameInput = modalEl.querySelector('#input-online-name')?.value?.trim() || '';
+    callbacks.onCreateOnlineRoom?.({
+      playerCount: pc,
+      humanName: nameInput || 'Player 1',
+    });
+  });
+
+  const submitJoin = () => {
+    const nameInput = modalEl.querySelector('#input-online-name')?.value?.trim() || '';
+    const codeInput = modalEl.querySelector('#input-room-code')?.value?.trim() || '';
+    callbacks.onJoinOnlineRoom?.({
+      code: codeInput,
+      humanName: nameInput || 'Player',
+    });
+  };
+  modalEl.querySelector('[data-join-room]')?.addEventListener('click', submitJoin);
+  modalEl.querySelector('#input-room-code')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitJoin();
+  });
+
+  modalEl.querySelector('[data-rejoin-room]')?.addEventListener('click', () => {
+    if (lastRoom) {
+      callbacks.onRejoinOnlineRoom?.(lastRoom);
+    }
+  });
+}
+
+function renderLobbyModal(modalEl, uiState, callbacks) {
+  const room = uiState.onlineRoom;
+  const code = room?.code || uiState.onlineCode || '----';
+  const status = uiState.onlineStatus || 'connecting';
+  const statusLabels = {
+    connecting: 'Connecting…',
+    connected: 'Connected',
+    reconnecting: 'Reconnecting…',
+    offline: 'Offline',
+    closed: 'Disconnected',
+  };
+
+  if (!room) {
+    modalEl.innerHTML = `
+      <div class="modal-backdrop" data-testid="lobby-modal">
+        <div class="modal-panel">
+          <div class="modal-header">
+            <h2 class="modal-title">Online Room ${esc(code)}</h2>
+            <span class="badge room-badge is-${esc(status)}"><span class="conn-dot"></span>${esc(statusLabels[status] || status)}</span>
+          </div>
+          <div class="modal-body">
+            <p class="prompt-body">Connecting to room <strong>${esc(code)}</strong>…</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
+          </div>
+        </div>
+      </div>`;
+    modalEl.querySelector('[data-leave-online]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.());
+    return;
+  }
+
+  const isHost = Boolean(room.isHost);
+  const mySeat = room.mySeat;
+  const mySeatObj = mySeat !== null && mySeat !== undefined ? room.seats[mySeat] : null;
+  const openHumanCount = room.seats.filter((s) => s.kind === 'human' && !s.claimed).length;
+
+  const seatsHtml = room.seats
+    .map((s) => {
+      const meta = COLOR_META[s.color] || { hex: '#ccc' };
+      const isMe = mySeat === s.index;
+      const tags = [];
+      if (s.index === 0) tags.push('<span class="seat-tag is-host">Host</span>');
+      if (isMe) tags.push('<span class="seat-tag is-you">You</span>');
+      if (s.kind === 'bot') {
+        tags.push('<span class="seat-tag is-bot">AI Bot</span>');
+      } else if (!s.claimed) {
+        tags.push('<span class="seat-tag is-open">Open</span>');
+      } else if (s.connected) {
+        tags.push('<span class="seat-tag is-online">Online</span>');
+      } else {
+        tags.push('<span class="seat-tag is-offline">Offline</span>');
+      }
+
+      const toggleBtn =
+        isHost && s.index > 0
+          ? `<button type="button" class="btn btn-ghost seat-toggle-btn" data-toggle-seat="${s.index}">
+              ${s.kind === 'bot' ? 'Make Human' : 'Make AI Bot'}
+            </button>`
+          : '';
+
+      const displayName =
+        s.kind === 'human' && !s.claimed ? `Waiting for Player ${s.index + 1}…` : s.name;
+
+      return `<div class="seat-row ${isMe ? 'is-me' : ''} ${!s.claimed && s.kind === 'human' ? 'is-open' : ''}" data-seat-row="${s.index}">
+        <div class="seat-info">
+          <span class="color-dot" style="width:12px;height:12px;background:${meta.hex}"></span>
+          <span class="seat-name">${esc(displayName)}</span>
+          <span class="seat-tags">${tags.join('')}</span>
+        </div>
+        ${toggleBtn}
+      </div>`;
+    })
+    .join('');
+
+  const startLabel = room.canStart
+    ? 'Start Game'
+    : `Waiting for ${openHumanCount} Player${openHumanCount === 1 ? '' : 's'}…`;
+
+  modalEl.innerHTML = `
+    <div class="modal-backdrop" data-testid="lobby-modal">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 class="modal-title">Online Lobby</h2>
+            <span class="badge room-badge is-${esc(status)}"><span class="conn-dot"></span>${esc(statusLabels[status] || status)}</span>
+          </div>
+          <button type="button" class="btn btn-teal" style="min-height:36px;padding:4px 10px" data-copy-invite>Copy Invite Link</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="room-code-box">
+            <div>
+              <div class="room-code-label">Room Code</div>
+              <div class="room-code-value" data-testid="lobby-room-code">${esc(code)}</div>
+            </div>
+            <p class="room-code-hint">Share this code or tap <strong>Copy Invite Link</strong> so friends can join on any device.</p>
+          </div>
+
+          ${
+            isHost
+              ? `<div class="form-field">
+                  <label>Player Count</label>
+                  <div class="segmented">
+                    ${[2, 3, 4]
+                      .map(
+                        (n) =>
+                          `<button type="button" class="${room.seats.length === n ? 'is-selected' : ''}" data-lobby-pc="${n}">${n} Players</button>`
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
+
+          <div class="seat-list" data-testid="lobby-seats">${seatsHtml}</div>
+
+          ${
+            mySeatObj
+              ? `<div class="form-field">
+                  <label for="input-lobby-name">Your Chieftain Name</label>
+                  <div class="join-row">
+                    <input id="input-lobby-name" type="text" maxlength="16" value="${esc(mySeatObj.name)}" />
+                    <button type="button" class="btn btn-ghost" data-lobby-rename>Update</button>
+                  </div>
+                </div>`
+              : `<div class="help-tip-bar">All seats are filled — you joined as a <strong>Spectator</strong>. You will watch the game live with player hands hidden.</div>`
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
+          ${
+            isHost
+              ? `<button type="button" class="btn btn-primary" data-start-online ${room.canStart ? '' : 'disabled'}>${esc(startLabel)}</button>`
+              : `<span class="lobby-wait-note">${mySeatObj ? 'Waiting for host to start…' : 'Waiting for game to start…'}</span>`
+          }
+        </div>
+      </div>
+    </div>`;
+
+  modalEl.querySelector('[data-copy-invite]')?.addEventListener('click', () => callbacks.onCopyInvite?.());
+  modalEl.querySelector('[data-leave-online]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.());
+  modalEl.querySelector('[data-start-online]')?.addEventListener('click', () => callbacks.onStartOnlineGame?.());
+
+  modalEl.querySelectorAll('[data-lobby-pc]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      callbacks.onUpdateOnlineConfig?.({ playerCount: Number(btn.getAttribute('data-lobby-pc')) });
+    });
+  });
+
+  modalEl.querySelectorAll('[data-toggle-seat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-toggle-seat'));
+      const nextSeats = room.seats.map((s, i) => ({
+        kind: i === idx ? (s.kind === 'bot' ? 'human' : 'bot') : s.kind,
+        name: s.kind === 'bot' && i !== idx ? s.name : undefined,
+      }));
+      callbacks.onUpdateOnlineConfig?.({ seats: nextSeats });
+    });
+  });
+
+  const submitRename = () => {
+    const val = modalEl.querySelector('#input-lobby-name')?.value?.trim();
+    if (val) callbacks.onRenameOnline?.(val);
+  };
+  modalEl.querySelector('[data-lobby-rename]')?.addEventListener('click', submitRename);
+  modalEl.querySelector('#input-lobby-name')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitRename();
   });
 }
 
@@ -591,8 +882,12 @@ function renderRulesModal(modalEl, callbacks) {
   bindModalClose(modalEl, callbacks);
 }
 
-function renderGameOverModal(modalEl, view, callbacks) {
+function renderGameOverModal(modalEl, view, uiState, callbacks) {
   const winner = view.players.find((p) => p.id === view.winnerId);
+  const isOnline = uiState?.mode === 'ONLINE' && Boolean(uiState.onlineRoom);
+  const isSeated = isOnline && uiState.onlineRoom.mySeat !== null;
+  const isHost = isOnline && Boolean(uiState.onlineRoom.isHost);
+
   const standings = view.players
     .map((p) => {
       const pr = p.progress;
@@ -606,6 +901,18 @@ function renderGameOverModal(modalEl, view, callbacks) {
     })
     .join('');
 
+  const footerBtns = isOnline
+    ? `
+        <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
+        <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
+        ${isHost ? `<button type="button" class="btn btn-teal" data-return-lobby>Lobby</button>` : ''}
+        ${isSeated ? `<button type="button" class="btn btn-primary" data-rematch>Rematch</button>` : ''}
+      `
+    : `
+        <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
+        <button type="button" class="btn btn-primary" data-play-again>New Game</button>
+      `;
+
   modalEl.innerHTML = `
     <div class="modal-backdrop" data-testid="victory-modal">
       <div class="modal-panel">
@@ -617,15 +924,15 @@ function renderGameOverModal(modalEl, view, callbacks) {
           <p class="prompt-body">Completed in Round ${view.round}.</p>
           <div style="display:flex;flex-direction:column;gap:6px">${standings}</div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
-          <button type="button" class="btn btn-primary" data-play-again>New Game</button>
-        </div>
+        <div class="modal-footer">${footerBtns}</div>
       </div>
     </div>`;
 
   modalEl.querySelector('[data-inspect-final]')?.addEventListener('click', callbacks.onDismissVictory);
   modalEl.querySelector('[data-play-again]')?.addEventListener('click', callbacks.onOpenMenu);
+  modalEl.querySelector('[data-rematch]')?.addEventListener('click', () => callbacks.onRematchOnline?.());
+  modalEl.querySelector('[data-return-lobby]')?.addEventListener('click', () => callbacks.onReturnToLobby?.());
+  modalEl.querySelector('[data-leave-online]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.());
 }
 
 function bindModalClose(modalEl, callbacks) {

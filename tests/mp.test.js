@@ -1,0 +1,526 @@
+/**
+ * Multiplayer Protocol, Authoritative Room & Cloudflare Durable Object Tests (`tests/mp.test.js`).
+ *
+ * Runs in pure Node.js (`node --test tests/mp.test.js`) with zero external dependencies.
+ * Verifies:
+ * - Room creation, code normalization, 404 on unknown room, and WS close 4004
+ * - Lobby seats (2–4p), host-only config, Human/AI Bot toggling, rename, leave seat
+ * - Strict anti-cheat & hidden-information isolation across Player 0, Player 1, and Spectator
+ * - Full multi-round online gameplay over Durable Object WebSockets with out-of-turn rejection
+ * - Seat-token reconnection mid-game and persistence across simulated Durable Object hibernation/eviction
+ * - Server-side AI bot turns via Durable Object Alarms
+ * - Rematch & Return to Lobby after GAME_OVER
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  CLOSE_NOT_FOUND,
+  CODE_ALPHABET,
+  hashSeedString,
+  normalizeRoomCode,
+  playerIdForSeat,
+  randomRoomCode,
+} from '../src/mp/protocol.js';
+import {
+  applyRoomAction,
+  canStartRoom,
+  createRoom,
+  joinSeat,
+  needsBotMove,
+  rematchRoomGame,
+  returnRoomToLobby,
+  startRoomGame,
+  stepRoomBot,
+  toPlayerPayload,
+  updateConfig,
+} from '../src/mp/room.js';
+import { chooseBotAction } from '../src/ai/bot.js';
+import workerDefault, { InisRoom } from '../worker/src/index.js';
+
+// ---------------------------------------------------------------------------
+// In-memory Cloudflare Durable Object + Hibernating WebSocket Harness
+// ---------------------------------------------------------------------------
+
+class MockSocket {
+  constructor() {
+    this.sent = [];
+    this.closed = false;
+    this.closeCode = null;
+    this.closeReason = null;
+    this._attachment = null;
+    this.accepted = false;
+  }
+  accept() {
+    this.accepted = true;
+  }
+  send(data) {
+    if (this.closed) throw new Error('Socket closed');
+    this.sent.push(JSON.parse(String(data)));
+  }
+  close(code = 1000, reason = '') {
+    this.closed = true;
+    this.closeCode = code;
+    this.closeReason = reason;
+  }
+  serializeAttachment(val) {
+    this._attachment = JSON.parse(JSON.stringify(val));
+  }
+  deserializeAttachment() {
+    return this._attachment ? JSON.parse(JSON.stringify(this._attachment)) : null;
+  }
+  lastMsg() {
+    return this.sent[this.sent.length - 1] || null;
+  }
+}
+
+class MockDOStorage {
+  constructor() {
+    this.map = new Map();
+    this.alarmAt = null;
+  }
+  async get(key) {
+    const raw = this.map.get(key);
+    return raw === undefined ? undefined : JSON.parse(raw);
+  }
+  async put(key, value) {
+    this.map.set(key, JSON.stringify(value));
+  }
+  async delete(key) {
+    this.map.delete(key);
+  }
+  async deleteAll() {
+    this.map.clear();
+    this.alarmAt = null;
+  }
+  async setAlarm(ts) {
+    this.alarmAt = ts instanceof Date ? ts.getTime() : ts;
+  }
+  async deleteAlarm() {
+    this.alarmAt = null;
+  }
+}
+
+class MockDOContext {
+  constructor(storage = new MockDOStorage()) {
+    this.storage = storage;
+    this._sockets = new Set();
+  }
+  acceptWebSocket(ws) {
+    ws.accept();
+    this._sockets.add(ws);
+  }
+  getWebSockets() {
+    return [...this._sockets].filter((ws) => !ws.closed);
+  }
+  removeSocket(ws) {
+    this._sockets.delete(ws);
+  }
+}
+
+function createWorkerHarness() {
+  const namespaces = new Map();
+
+  // Provide minimal WebSocketPair global for InisRoom.fetch upgrade handling
+  globalThis.WebSocketPair = class {
+    constructor() {
+      const server = new MockSocket();
+      const client = server;
+      this[0] = client;
+      this[1] = server;
+    }
+  };
+
+  // Node's Response rejects status 101, so mock upgrade helper on stub.fetch directly when needed
+  const getOrCreateEntry = (name) => {
+    if (!namespaces.has(name)) {
+      const storage = new MockDOStorage();
+      const ctx = new MockDOContext(storage);
+      const instance = new InisRoom(ctx, env);
+      namespaces.set(name, { storage, ctx, instance });
+    }
+    return namespaces.get(name);
+  };
+
+  const env = {
+    ROOMS: {
+      idFromName(name) {
+        return name;
+      },
+      get(id) {
+        return {
+          async fetch(request) {
+            const entry = getOrCreateEntry(id);
+            return entry.instance.fetch(request);
+          },
+        };
+      },
+    },
+  };
+
+  async function connectSocket(code) {
+    const entry = getOrCreateEntry(code);
+    const ws = new MockSocket();
+    const room = await entry.instance.loadRoom();
+    if (!room) {
+      ws.accept();
+      ws.send(JSON.stringify({ type: 'error', message: `Room ${code} not found.` }));
+      ws.close(CLOSE_NOT_FOUND, 'Room not found');
+      return { ws, entry };
+    }
+    entry.ctx.acceptWebSocket(ws);
+    ws.serializeAttachment({ seat: null });
+    return { ws, entry };
+  }
+
+  function evictDO(code) {
+    const entry = namespaces.get(code);
+    if (!entry) return;
+    // Simulate Cloudflare evicting the DO from memory while preserving SQLite storage & hibernated sockets
+    entry.instance = new InisRoom(entry.ctx, env);
+  }
+
+  return { env, getOrCreateEntry, connectSocket, evictDO };
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test('Protocol helpers: room codes, normalization, seat IDs, and seed hashing', () => {
+  const code = randomRoomCode(4);
+  assert.equal(code.length, 4);
+  for (const ch of code) {
+    assert.ok(CODE_ALPHABET.includes(ch), `Unexpected char ${ch} in room code`);
+  }
+  assert.equal(normalizeRoomCode('  ab-cd  '), 'ABCD');
+  assert.equal(normalizeRoomCode('x'), null);
+  assert.equal(normalizeRoomCode(''), null);
+  assert.equal(playerIdForSeat(0), 'p0');
+  assert.equal(playerIdForSeat(3), 'p3');
+  assert.equal(playerIdForSeat(null), null);
+  assert.equal(hashSeedString(''), null);
+  assert.equal(hashSeedString('42'), 42);
+  assert.equal(hashSeedString('celtic'), hashSeedString('celtic'));
+});
+
+test('Worker HTTP API creates rooms, enforces 404 on missing rooms, and returns room info', async () => {
+  const { env } = createWorkerHarness();
+
+  // Health endpoint
+  const healthRes = await workerDefault.fetch(new Request('https://inis-mp.test/api/health'), env);
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.service, 'inis-mp');
+
+  // Missing room -> 404
+  const missRes = await workerDefault.fetch(new Request('https://inis-mp.test/api/rooms/ZZZZ'), env);
+  assert.equal(missRes.status, 404);
+  const missData = await missRes.json();
+  assert.equal(missData.exists, false);
+
+  // Create room -> 201
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 2, seed: 12345 }),
+    }),
+    env
+  );
+  assert.equal(createRes.status, 201);
+  const created = await createRes.json();
+  assert.equal(created.code.length, 4);
+  assert.equal(created.room.seats.length, 2);
+  assert.equal(created.room.started, false);
+
+  // GET existing room -> 200
+  const getRes = await workerDefault.fetch(
+    new Request(`https://inis-mp.test/api/rooms/${created.code}`),
+    env
+  );
+  assert.equal(getRes.status, 200);
+  const info = await getRes.json();
+  assert.equal(info.exists, true);
+  assert.equal(info.room.code, created.code);
+});
+
+test('Lobby permissions, seat claiming, spectator overflow, and zero hidden-info leakage over DO WebSockets', async () => {
+  const { env, connectSocket } = createWorkerHarness();
+
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 2, seed: 777 }),
+    }),
+    env
+  );
+  const { code } = await createRes.json();
+
+  // Host (Player 0) connects and joins
+  const { ws: ws0, entry } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'join', name: 'Aodh' }));
+  const w0 = ws0.sent.find((m) => m.type === 'welcome');
+  assert.equal(w0.seat, 0);
+  assert.equal(w0.playerId, 'p0');
+  assert.ok(w0.token);
+  assert.equal(w0.room.isHost, true);
+  assert.equal(w0.room.canStart, false);
+
+  // Cannot start before Player 1 joins
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
+  assert.equal(ws0.lastMsg().type, 'error');
+
+  // Guest (Player 1) connects and joins
+  const { ws: ws1 } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'join', name: 'Niamh' }));
+  const w1 = ws1.sent.find((m) => m.type === 'welcome');
+  assert.equal(w1.seat, 1);
+  assert.equal(w1.playerId, 'p1');
+  assert.ok(w1.token);
+  assert.equal(w1.room.isHost, false);
+  assert.equal(w1.room.canStart, true);
+
+  // Non-host cannot change config or start game
+  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'config', playerCount: 4 }));
+  assert.equal(ws1.lastMsg().type, 'error');
+  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'start' }));
+  assert.equal(ws1.lastMsg().type, 'error');
+
+  // Spectator connects (3rd visitor to 2-player room)
+  const { ws: wsSpec } = await connectSocket(code);
+  await entry.instance.webSocketMessage(wsSpec, JSON.stringify({ type: 'join', name: 'Watcher' }));
+  const wSpec = wsSpec.sent.find((m) => m.type === 'welcome');
+  assert.equal(wSpec.seat, null);
+  assert.equal(wSpec.playerId, null);
+  assert.equal(wSpec.token, null);
+
+  // Verify room views NEVER leak seat tokens
+  const serializedRoom = JSON.stringify(wSpec.room);
+  assert.ok(!serializedRoom.includes(w0.token), 'Seat 0 token leaked in room view!');
+  assert.ok(!serializedRoom.includes(w1.token), 'Seat 1 token leaked in room view!');
+
+  // Host starts game
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
+  assert.equal(ws0.lastMsg().type, 'state');
+  assert.equal(ws1.lastMsg().type, 'state');
+  assert.equal(wsSpec.lastMsg().type, 'state');
+
+  // Play setup until Draft phase so both players have private packs!
+  const socketsByPid = { p0: ws0, p1: ws1 };
+  let guard = 0;
+  while (ws0.lastMsg().view.phase !== 'ASSEMBLY_DRAFT' && guard < 30) {
+    const pendingPid = ws0.lastMsg().view.pending.playerId;
+    const actorWs = socketsByPid[pendingPid];
+    const actorView = actorWs.lastMsg().view;
+    const action = chooseBotAction(actorView);
+    await entry.instance.webSocketMessage(actorWs, JSON.stringify({ type: 'action', action }));
+    guard += 1;
+  }
+  assert.equal(ws0.lastMsg().view.phase, 'ASSEMBLY_DRAFT');
+
+  // Strict hidden-info audit during Draft:
+  const v0 = ws0.lastMsg().view;
+  const v1 = ws1.lastMsg().view;
+  const vSpec = wsSpec.lastMsg().view;
+  assert.ok(v0.draft.myPack.length > 0, 'p0 should see own draft pack');
+  assert.ok(v1.draft.myPack.length > 0, 'p1 should see own draft pack');
+  assert.deepEqual(vSpec.draft.myPack, [], 'Spectator must NEVER see draft packs');
+
+  // p0's JSON payload must NOT contain any card from p1's private draft pack!
+  const rawV0 = JSON.stringify(v0);
+  const rawV1 = JSON.stringify(v1);
+  const rawSpec = JSON.stringify(vSpec);
+  for (const cid of v1.draft.myPack) {
+    assert.ok(!rawV0.includes(cid), `p0 view leaked p1 draft card ${cid}`);
+    assert.ok(!rawSpec.includes(cid), `Spectator view leaked p1 draft card ${cid}`);
+  }
+  for (const cid of v0.draft.myPack) {
+    assert.ok(!rawV1.includes(cid), `p1 view leaked p0 draft card ${cid}`);
+    assert.ok(!rawSpec.includes(cid), `Spectator view leaked p0 draft card ${cid}`);
+  }
+  assert.ok(!('epicDeck' in v0), 'epicDeck order must never appear in view');
+  assert.ok(!('rngState' in v0), 'rngState must never appear in view');
+  assert.ok(!('setAsideActionCard' in v0), 'setAsideActionCard must never appear in view');
+  assert.ok(!('unexploredTerritories' in v0), 'unexploredTerritories order must never appear in view');
+  assert.ok(!('epicDeck' in vSpec), 'epicDeck order must never appear in spectator view');
+
+  // Out-of-turn action is rejected cleanly
+  const activePid = v0.pending.playerId;
+  const wrongWs = activePid === 'p0' ? ws1 : ws0;
+  await entry.instance.webSocketMessage(
+    wrongWs,
+    JSON.stringify({ type: 'action', action: { type: 'PASS', payload: {} } })
+  );
+  assert.equal(wrongWs.lastMsg().type, 'error');
+  assert.match(wrongWs.lastMsg().message, /Out-of-turn/i);
+
+  // Spectator cannot act
+  await entry.instance.webSocketMessage(
+    wsSpec,
+    JSON.stringify({ type: 'action', action: { type: 'PASS', payload: {} } })
+  );
+  assert.equal(wsSpec.lastMsg().type, 'error');
+  assert.match(wsSpec.lastMsg().message, /Spectators/i);
+});
+
+test('Reconnection with saved token and Durable Object hibernation/eviction preserve active game state', async () => {
+  const { env, connectSocket, evictDO } = createWorkerHarness();
+
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 2, seed: 2026 }),
+    }),
+    env
+  );
+  const { code } = await createRes.json();
+
+  const { ws: ws0, entry } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'join', name: 'Host' }));
+  const hostToken = ws0.sent.find((m) => m.type === 'welcome').token;
+
+  const { ws: ws1 } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'join', name: 'Guest' }));
+  const guestToken = ws1.sent.find((m) => m.type === 'welcome').token;
+
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
+
+  // Advance into Season phase so both players hold private hands
+  const byPid = { p0: ws0, p1: ws1 };
+  let guard = 0;
+  while (ws0.lastMsg().view.phase !== 'SEASON' && guard < 40) {
+    const pid = ws0.lastMsg().view.pending.playerId;
+    const act = chooseBotAction(byPid[pid].lastMsg().view);
+    await entry.instance.webSocketMessage(byPid[pid], JSON.stringify({ type: 'action', action: act }));
+    guard += 1;
+  }
+  assert.equal(ws0.lastMsg().view.phase, 'SEASON');
+  const p1HandBefore = [...ws1.lastMsg().view.players.find((p) => p.id === 'p1').hand];
+  assert.ok(p1HandBefore.length >= 4);
+
+  // Guest disconnects
+  ws1.close();
+  await entry.instance.webSocketClose(ws1);
+  assert.equal(ws0.lastMsg().room.seats[1].connected, false);
+
+  // Simulate Cloudflare hibernating & evicting the Durable Object from RAM
+  evictDO(code);
+
+  // Guest reconnects on a brand new socket with their saved seat token
+  const { ws: ws1Reconn } = await connectSocket(code);
+  await entry.instance.webSocketMessage(
+    ws1Reconn,
+    JSON.stringify({ type: 'join', name: 'Guest', token: guestToken })
+  );
+  const wReconn = ws1Reconn.sent.find((m) => m.type === 'welcome');
+  assert.equal(wReconn.seat, 1);
+  assert.equal(wReconn.token, guestToken);
+  assert.equal(wReconn.room.seats[1].connected, true);
+  assert.deepEqual(
+    wReconn.view.players.find((p) => p.id === 'p1').hand,
+    p1HandBefore,
+    'Reconnected player should recover their exact private hand after DO eviction'
+  );
+  // Host token still distinct and valid
+  assert.notEqual(hostToken, guestToken);
+});
+
+test('Mixed Human + AI Bot online room executes bot turns via Durable Object Alarm', async () => {
+  const { env, connectSocket } = createWorkerHarness();
+
+  const createRes = await workerDefault.fetch(
+    new Request('https://inis-mp.test/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerCount: 3, seed: 555 }),
+    }),
+    env
+  );
+  const { code } = await createRes.json();
+
+  const { ws: ws0, entry } = await connectSocket(code);
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'join', name: 'Jimmy' }));
+
+  // Host configures seats: Host (human), Bot 1, Bot 2
+  await entry.instance.webSocketMessage(
+    ws0,
+    JSON.stringify({
+      type: 'config',
+      seats: [{ kind: 'human' }, { kind: 'bot' }, { kind: 'bot' }],
+      botSpeed: 'instant',
+    })
+  );
+  assert.equal(ws0.lastMsg().room.canStart, true);
+  assert.equal(ws0.lastMsg().room.hasBots, true);
+
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
+
+  // Drive a full mix of human actions and DO alarm() bot turns into Season phase
+  let botAlarmsRun = 0;
+  let guard = 0;
+  while (ws0.lastMsg().view.phase !== 'SEASON' && guard < 80) {
+    const view = ws0.lastMsg().view;
+    if (view.pending.playerId === 'p0') {
+      const action = chooseBotAction(view);
+      await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'action', action }));
+    } else {
+      assert.ok(entry.storage.alarmAt !== null, 'DO alarm must be scheduled for bot turn');
+      await entry.instance.alarm();
+      botAlarmsRun += 1;
+    }
+    guard += 1;
+  }
+
+  assert.equal(ws0.lastMsg().view.phase, 'SEASON');
+  assert.ok(botAlarmsRun >= 4, `Expected multiple server-side bot alarm steps, ran ${botAlarmsRun}`);
+});
+
+test('Full 2-player online game completion, Rematch, and Return to Lobby', () => {
+  const room = createRoom('TEST', { playerCount: 2, seed: 99 });
+  const j0 = joinSeat(room, { name: 'Alpha' });
+  const j1 = joinSeat(room, { name: 'Beta' });
+  assert.equal(j0.seat, 0);
+  assert.equal(j1.seat, 1);
+  assert.equal(canStartRoom(room), true);
+  assert.equal(startRoomGame(room, 0), null);
+
+  // Drive complete 2-player game to GAME_OVER through room API
+  let steps = 0;
+  while (room.state.phase !== 'GAME_OVER' && steps < 4000) {
+    const pendingPid = room.state.pending.playerId;
+    const seat = Number(pendingPid.slice(1));
+    const payload = toPlayerPayload(room, seat);
+    const action = chooseBotAction(payload.view);
+    const res = applyRoomAction(room, seat, action);
+    assert.equal(res.ok, true, res.error);
+    steps += 1;
+  }
+  assert.equal(room.state.phase, 'GAME_OVER', `Game should finish within 4000 actions (ran ${steps})`);
+  assert.ok(room.state.winnerId);
+
+  const firstGameId = room.state.gameId;
+  // Rematch starts a brand-new game cleanly
+  assert.equal(rematchRoomGame(room, 1), null);
+  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.notEqual(room.state.gameId, firstGameId);
+
+  // Cannot return to lobby mid-game
+  assert.ok(returnRoomToLobby(room, 0));
+
+  // Finish or mark game over and return to lobby as host
+  room.state.phase = 'GAME_OVER';
+  assert.ok(returnRoomToLobby(room, 1)); // non-host refused
+  assert.equal(returnRoomToLobby(room, 0), null); // host succeeds
+  assert.equal(room.state, null);
+  assert.equal(canStartRoom(room), true); // both seats still claimed!
+  assert.equal(updateConfig(room, 0, { playerCount: 3 }), null);
+  assert.equal(room.seats.length, 3);
+  assert.equal(canStartRoom(room), false); // seat 3 open
+  assert.equal(needsBotMove(room), false);
+  assert.equal(stepRoomBot(room).ok, false);
+});

@@ -25,11 +25,19 @@ function esc(s) {
 }
 
 export function renderHud(hudEl, view, uiState, callbacks) {
+  const isOnline = uiState.mode === 'ONLINE' && Boolean(uiState.onlineRoom || uiState.onlineCode);
+  const roomCode = uiState.onlineRoom?.code || uiState.onlineCode || '';
+  const connStatus = uiState.onlineStatus || 'closed';
+  const roomBadgeHtml = isOnline
+    ? `<button type="button" class="badge room-badge is-${esc(connStatus)}" data-action="copy-room" title="Online room ${esc(roomCode)} (${esc(connStatus)}) — tap to copy invite link"><span class="conn-dot"></span>${esc(roomCode)}</button>`
+    : '';
+
   if (!view) {
     hudEl.innerHTML = `
       <div class="hud-row">
         <div class="hud-status-group">
           <span class="badge phase-badge">INIS</span>
+          ${roomBadgeHtml}
         </div>
         <div class="hud-actions">
           <button class="icon-btn compact" type="button" data-action="rules">Rules</button>
@@ -45,20 +53,28 @@ export function renderHud(hudEl, view, uiState, callbacks) {
   const brenn = view.players[view.brennIndex];
   const speedLabel = SPEED_LABELS[uiState.botSpeed] || '1x';
   const isClash = view.phase === 'CLASH';
+  const showSpeedBtn = !isOnline || (Boolean(uiState.onlineRoom?.hasBots) && Boolean(uiState.onlineRoom?.isHost));
+  const seatsByPlayerId = new Map(
+    (uiState.onlineRoom?.seats || []).map((s) => [s.playerId, s])
+  );
 
   const playerPills = view.players
     .map((p) => {
       const meta = COLOR_META[p.color] || { hex: '#ccc' };
       const isPendingActor = view.pending && view.pending.playerId === p.id;
       const pr = p.progress;
+      const seat = seatsByPlayerId.get(p.id);
+      const isDisconnected = Boolean(isOnline && seat && seat.kind === 'human' && !seat.connected);
       const classes = ['player-pill'];
       if (isPendingActor) classes.push('is-active');
       if (p.hasPretender) classes.push('has-pretender');
+      if (isDisconnected) classes.push('is-offline');
 
       const icons = [];
       if (p.isBrenn) icons.push('<span title="Brenn">♛</span>');
       if (p.hasPretender) icons.push('<span title="Pretender Token">⚜</span>');
       if (p.hasPassed && view.phase === 'SEASON') icons.push('<span title="Passed">⏸</span>');
+      if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected">○</span>');
 
       return `<button type="button" class="${classes.join(' ')}" data-inspect-player="${esc(p.id)}" aria-label="Inspect ${esc(p.name)}">
         <div class="player-pill-top">
@@ -83,12 +99,13 @@ export function renderHud(hudEl, view, uiState, callbacks) {
   hudEl.innerHTML = `
     <div class="hud-row">
       <div class="hud-status-group">
+        ${roomBadgeHtml}
         <span class="badge ${isClash ? 'clash-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
         <span class="badge" data-help="flock" title="Flock of Crows turn order (${view.direction === 1 ? 'Clockwise / Day' : 'Counterclockwise / Night'})">${dirLabel}</span>
         ${brenn ? `<span class="badge brenn-badge" data-help="brenn" title="Current Brenn">♛ ${esc(brenn.name)}</span>` : ''}
       </div>
       <div class="hud-actions">
-        <button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>
+        ${showSpeedBtn ? `<button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>` : ''}
         <button class="icon-btn compact" type="button" data-action="table" data-help="table" title="Discards & Table">Tbl</button>
         <button class="icon-btn compact ${uiState.logOpen ? 'active' : ''}" type="button" data-action="log" data-help="log" title="Game Log">Log</button>
         <button class="icon-btn compact" type="button" data-action="rules" data-help="rules" title="Rules Reference">?</button>
@@ -109,6 +126,8 @@ function bindHudEvents(hudEl, callbacks) {
         const cur = callbacks.getBotSpeed();
         const next = SPEED_CYCLE[(SPEED_CYCLE.indexOf(cur) + 1) % SPEED_CYCLE.length];
         callbacks.onChangeSpeed(next);
+      } else if (act === 'copy-room') {
+        callbacks.onCopyInvite?.();
       } else if (act === 'table') {
         callbacks.onOpenTable();
       } else if (act === 'log') {

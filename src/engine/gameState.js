@@ -143,17 +143,28 @@ export function createInitialState({
   humanName = 'You',
   botNames = ['Bres', 'Fionn', 'Maeve'],
   allBots = false,
+  seats = null,
   gameId = null,
 } = {}) {
-  if (playerCount < 2 || playerCount > 4) {
-    throw new Error(`Inis base game supports 2 to 4 players (got ${playerCount}).`);
+  const effectiveCount = Array.isArray(seats) && seats.length > 0 ? seats.length : playerCount;
+  if (effectiveCount < 2 || effectiveCount > 4) {
+    throw new Error(`Inis base game supports 2 to 4 players (got ${effectiveCount}).`);
   }
 
   const normalizedSeed = normalizeSeed(seed);
   const players = [];
-  for (let i = 0; i < playerCount; i++) {
-    const isBot = allBots ? true : i > 0;
-    const name = !isBot ? humanName : botNames[i - (allBots ? 0 : 1)] || `Bot ${i + 1}`;
+  for (let i = 0; i < effectiveCount; i++) {
+    let isBot;
+    let name;
+    if (Array.isArray(seats) && seats.length > 0) {
+      isBot = Boolean(seats[i]?.isBot);
+      name =
+        (seats[i]?.name && String(seats[i].name).trim()) ||
+        (isBot ? botNames[i] || `Bot ${i + 1}` : `Player ${i + 1}`);
+    } else {
+      isBot = allBots ? true : i > 0;
+      name = !isBot ? humanName : botNames[i - (allBots ? 0 : 1)] || `Bot ${i + 1}`;
+    }
     players.push({
       id: `p${i}`,
       name,
@@ -167,6 +178,7 @@ export function createInitialState({
       revealedInfo: [],
     });
   }
+  playerCount = effectiveCount;
 
   const state = {
     version: 1,

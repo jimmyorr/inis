@@ -1,0 +1,421 @@
+/**
+ * Authoritative Online Room State Machine (`src/mp/room.js`).
+ *
+ * Pure ES module with zero DOM or Cloudflare runtime dependencies:
+ * - Manages lobby seats (2–4 players, any mix of humans & AI bots), host controls,
+ *   seat-claim tokens for seamless reconnection, and spectator mode.
+ * - Executes all gameplay mutations through the authoritative Inis engine (`applyAction`)
+ *   and produces strictly per-viewer redacted views (`getPlayerView` + `redactEvents`).
+ * - Runs identically inside a Cloudflare Durable Object and in Node.js unit tests.
+ */
+
+import { applyAction, createGame, getPlayerView, redactEvents } from '../engine/index.js';
+import { PLAYER_COLORS } from '../engine/gameState.js';
+import { chooseBotAction } from '../ai/bot.js';
+import {
+  DEFAULT_BOT_NAMES,
+  MP_BOT_SPEED_DELAYS,
+  hashSeedString,
+  playerIdForSeat,
+  randomToken,
+} from './protocol.js';
+
+const MAX_NAME = 16;
+
+function cleanName(raw, fallback) {
+  const trimmed = typeof raw === 'string' ? raw.trim().slice(0, MAX_NAME) : '';
+  return trimmed || fallback;
+}
+
+function cleanHumanName(raw, fallback) {
+  const trimmed = typeof raw === 'string' ? raw.trim().slice(0, MAX_NAME) : '';
+  return !trimmed || trimmed.toLowerCase() === 'you' ? fallback : trimmed;
+}
+
+function uniqueSeatName(room, seatIndex, raw) {
+  const base = cleanHumanName(raw, `Player ${seatIndex + 1}`);
+  const taken = new Set(
+    room.seats
+      .filter((s, i) => i !== seatIndex && (s.kind === 'bot' || s.token !== null))
+      .map((s) => s.name.toLowerCase())
+  );
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; n <= 9; n++) {
+    const suffix = ` (${n})`;
+    const candidate = `${base.slice(0, MAX_NAME - suffix.length)}${suffix}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return `Player ${seatIndex + 1}`;
+}
+
+function defaultBotName(index, takenSet) {
+  for (const candidate of DEFAULT_BOT_NAMES) {
+    if (!takenSet.has(candidate.toLowerCase())) {
+      takenSet.add(candidate.toLowerCase());
+      return candidate;
+    }
+  }
+  return `Bot ${index + 1}`;
+}
+
+function makeSeat(cfg, index, takenBotNames = new Set()) {
+  if (cfg?.kind === 'bot') {
+    const name = cleanName(cfg.name, defaultBotName(index, takenBotNames));
+    takenBotNames.add(name.toLowerCase());
+    return {
+      kind: 'bot',
+      name,
+      token: null,
+      connected: true,
+    };
+  }
+  return {
+    kind: 'human',
+    name: cleanHumanName(cfg?.name, `Player ${index + 1}`),
+    token: null,
+    connected: false,
+  };
+}
+
+function normalizeSeatSpec(rawSeats, playerCount) {
+  if (Array.isArray(rawSeats) && rawSeats.length >= 2 && rawSeats.length <= 4) {
+    return rawSeats.map((s, i) => ({
+      kind: i === 0 ? 'human' : s?.kind === 'bot' ? 'bot' : 'human',
+      name: s?.name,
+    }));
+  }
+  const count = Number.isInteger(playerCount) && playerCount >= 2 && playerCount <= 4 ? playerCount : 3;
+  const spec = [];
+  for (let i = 0; i < count; i++) {
+    spec.push({ kind: 'human' });
+  }
+  return spec;
+}
+
+/**
+ * Creates a fresh lobby room ready to be persisted in Durable Object storage.
+ */
+export function createRoom(code, opts = {}) {
+  const spec = normalizeSeatSpec(opts.seats, opts.playerCount);
+  const takenBots = new Set();
+  const botSpeed = MP_BOT_SPEED_DELAYS[opts.botSpeed] !== undefined ? opts.botSpeed : '1x';
+  const seed = hashSeedString(opts.seed);
+  const now = Date.now();
+  return {
+    version: 1,
+    code,
+    seats: spec.map((cfg, i) => makeSeat(cfg, i, takenBots)),
+    seed,
+    botSpeed,
+    state: null,
+    seq: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Returns true when all human seats are claimed and the game has not started yet.
+ */
+export function canStartRoom(room) {
+  if (!room || room.state !== null) return false;
+  if (!Array.isArray(room.seats) || room.seats.length < 2 || room.seats.length > 4) return false;
+  return room.seats.every((s) => s.kind === 'bot' || s.token !== null);
+}
+
+/**
+ * Joins a client to a room:
+ * 1. If `token` matches an existing human seat, reclaims that seat (reconnect / reload).
+ * 2. Otherwise, if in lobby and an open human seat exists, claims the requested or first open seat.
+ * 3. Otherwise joins as a read-only spectator (`seat: null`).
+ */
+export function joinSeat(room, opts = {}) {
+  const rawName = typeof opts.name === 'string' ? opts.name : '';
+  const token = typeof opts.token === 'string' && opts.token ? opts.token : null;
+
+  if (token) {
+    const existing = room.seats.findIndex((s) => s.kind === 'human' && s.token === token);
+    if (existing >= 0) {
+      room.seats[existing].connected = true;
+      if (!room.state && rawName.trim()) {
+        room.seats[existing].name = uniqueSeatName(room, existing, rawName);
+      }
+      room.updatedAt = Date.now();
+      return { seat: existing, token: room.seats[existing].token, reclaimed: true };
+    }
+  }
+
+  if (!room.state) {
+    const requested = opts.seat;
+    const preferred =
+      Number.isInteger(requested) &&
+      room.seats[requested]?.kind === 'human' &&
+      !room.seats[requested].token
+        ? requested
+        : room.seats.findIndex((s) => s.kind === 'human' && !s.token);
+    if (preferred >= 0) {
+      const minted = randomToken();
+      room.seats[preferred].token = minted;
+      room.seats[preferred].name = uniqueSeatName(room, preferred, rawName);
+      room.seats[preferred].connected = true;
+      room.seq += 1;
+      room.updatedAt = Date.now();
+      return { seat: preferred, token: minted, reclaimed: false };
+    }
+  }
+
+  return { seat: null, token: null, reclaimed: false };
+}
+
+export function setSeatConnected(room, seat, connected) {
+  if (seat === null || seat === undefined) return false;
+  const s = room.seats[seat];
+  if (!s || s.kind !== 'human') return false;
+  if (s.connected === connected) return false;
+  s.connected = connected;
+  room.updatedAt = Date.now();
+  return true;
+}
+
+export function leaveSeat(room, seat) {
+  if (seat === null || seat === undefined || !room.seats[seat] || room.seats[seat].kind !== 'human') {
+    return 'You are not seated in this room.';
+  }
+  if (room.state) {
+    return 'Cannot vacate a seat after the game has started.';
+  }
+  if (seat === 0) {
+    return 'The host cannot vacate seat 1.';
+  }
+  room.seats[seat].token = null;
+  room.seats[seat].connected = false;
+  room.seats[seat].name = `Player ${seat + 1}`;
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+export function renameSeat(room, seat, name) {
+  if (seat === null || seat === undefined || !room.seats[seat] || room.seats[seat].kind !== 'human') {
+    return 'Only seated players can change their name.';
+  }
+  if (room.state) {
+    return 'Cannot rename after the game has started.';
+  }
+  room.seats[seat].name = uniqueSeatName(room, seat, name);
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+export function updateConfig(room, seat, patch = {}) {
+  if (seat !== 0) {
+    return 'Only the host can change room settings.';
+  }
+
+  // Bot speed can be adjusted even during an active game
+  if (patch.botSpeed !== undefined) {
+    if (MP_BOT_SPEED_DELAYS[patch.botSpeed] === undefined) {
+      return `Invalid bot speed: ${patch.botSpeed}`;
+    }
+    room.botSpeed = patch.botSpeed;
+    if (room.state) {
+      room.seq += 1;
+      room.updatedAt = Date.now();
+      return null;
+    }
+  }
+
+  if (room.state) {
+    if (patch.seats !== undefined || patch.playerCount !== undefined || patch.seed !== undefined) {
+      return 'Cannot change room configuration after the game has started.';
+    }
+    return null;
+  }
+
+  if (patch.seed !== undefined) {
+    room.seed = hashSeedString(patch.seed);
+  }
+
+  let nextSpec = null;
+  if (Array.isArray(patch.seats)) {
+    if (patch.seats.length < 2 || patch.seats.length > 4) {
+      return 'Inis supports 2 to 4 players.';
+    }
+    if (patch.seats[0]?.kind !== 'human') {
+      return 'Seat 1 must remain human (host).';
+    }
+    nextSpec = patch.seats;
+  } else if (patch.playerCount !== undefined) {
+    const count = Number(patch.playerCount);
+    if (!Number.isInteger(count) || count < 2 || count > 4) {
+      return 'Inis supports 2 to 4 players.';
+    }
+    nextSpec = [];
+    for (let i = 0; i < count; i++) {
+      const existing = room.seats[i];
+      nextSpec.push(existing ? { kind: existing.kind, name: existing.name } : { kind: 'human' });
+    }
+  }
+
+  if (nextSpec) {
+    const takenBots = new Set();
+    for (let i = 0; i < nextSpec.length; i++) {
+      const prev = room.seats[i];
+      if (nextSpec[i].kind === 'bot' && prev?.kind === 'bot') {
+        takenBots.add(prev.name.toLowerCase());
+      }
+    }
+    room.seats = nextSpec.map((cfg, i) => {
+      const prev = room.seats[i];
+      if (cfg.kind === 'human' && prev?.kind === 'human') {
+        return { ...prev };
+      }
+      if (cfg.kind === 'bot' && prev?.kind === 'bot') {
+        return { ...prev };
+      }
+      return makeSeat(cfg, i, takenBots);
+    });
+  }
+
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+function startFreshGame(room, { useRoomSeed = true } = {}) {
+  const seed =
+    useRoomSeed && room.seed !== null && room.seed !== undefined
+      ? room.seed
+      : (Math.floor(Date.now() % 100000000) ^ Math.floor(Math.random() * 0x7fffffff)) || 1;
+  const gameSeats = room.seats.map((s) => ({
+    name: s.name,
+    isBot: s.kind === 'bot',
+  }));
+  room.state = createGame({
+    seats: gameSeats,
+    seed,
+    gameId: `inis-${room.code}-${room.seq + 1}`,
+  });
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+export function startRoomGame(room, seat) {
+  if (seat !== 0) return 'Only the host can start the game.';
+  if (room.state) return 'Game has already started.';
+  if (!canStartRoom(room)) return 'Waiting for all human seats to be filled.';
+  return startFreshGame(room, { useRoomSeed: true });
+}
+
+export function rematchRoomGame(room, seat) {
+  if (seat === null || seat === undefined) return 'Only seated players can start a rematch.';
+  if (!room.state || room.state.phase !== 'GAME_OVER') return 'Game is not finished yet.';
+  return startFreshGame(room, { useRoomSeed: false });
+}
+
+export function returnRoomToLobby(room, seat) {
+  if (seat !== 0) return 'Only the host can return the room to the lobby.';
+  if (!room.state) return 'Already in the lobby.';
+  if (room.state.phase !== 'GAME_OVER') return 'Finish the current game before returning to the lobby.';
+  room.state = null;
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return null;
+}
+
+/**
+ * Validates and applies a player's Inis engine action.
+ * Returns `{ ok: true, events }` or `{ ok: false, error }`.
+ */
+export function applyRoomAction(room, seat, action) {
+  if (!room.state) {
+    return { ok: false, error: 'Game has not started yet.' };
+  }
+  if (room.state.phase === 'GAME_OVER') {
+    return { ok: false, error: 'The game is already over.' };
+  }
+  const playerId = playerIdForSeat(seat);
+  if (!playerId) {
+    return { ok: false, error: 'Spectators cannot perform game actions.' };
+  }
+  try {
+    const { state: nextState, events } = applyAction(room.state, playerId, action);
+    room.state = nextState;
+    room.seq += 1;
+    room.updatedAt = Date.now();
+    return { ok: true, events };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Illegal action.' };
+  }
+}
+
+export function needsBotMove(room) {
+  if (!room || !room.state || room.state.phase === 'GAME_OVER') return false;
+  const pending = room.state.pending;
+  if (!pending) return false;
+  const actor = room.state.players.find((p) => p.id === pending.playerId);
+  return Boolean(actor && actor.isBot);
+}
+
+export function getBotDelayMs(room) {
+  return MP_BOT_SPEED_DELAYS[room?.botSpeed] ?? 600;
+}
+
+/**
+ * Advances one AI bot decision using ONLY the bot's strictly redacted PlayerView.
+ */
+export function stepRoomBot(room) {
+  if (!needsBotMove(room)) return { ok: false, events: [] };
+  const actorId = room.state.pending.playerId;
+  const botView = getPlayerView(room.state, actorId);
+  const botAction = chooseBotAction(botView);
+  const { state: nextState, events } = applyAction(room.state, actorId, botAction);
+  room.state = nextState;
+  room.seq += 1;
+  room.updatedAt = Date.now();
+  return { ok: true, events };
+}
+
+/**
+ * Produces a public, token-free lobby/room metadata view for a specific seat (or null for spectator).
+ */
+export function toRoomView(room, mySeat) {
+  const seats = room.seats.map((s, index) => ({
+    index,
+    playerId: `p${index}`,
+    color: PLAYER_COLORS[index] || 'crimson',
+    kind: s.kind,
+    name: s.name,
+    claimed: s.kind === 'bot' || s.token !== null,
+    connected: Boolean(s.connected),
+  }));
+  return {
+    code: room.code,
+    seats,
+    seed: room.seed,
+    botSpeed: room.botSpeed,
+    started: room.state !== null,
+    phase: room.state ? room.state.phase : 'LOBBY',
+    seq: room.seq,
+    mySeat: typeof mySeat === 'number' ? mySeat : null,
+    myPlayerId: playerIdForSeat(mySeat),
+    isHost: mySeat === 0,
+    canStart: canStartRoom(room),
+    hasBots: room.seats.some((s) => s.kind === 'bot'),
+    updatedAt: room.updatedAt,
+  };
+}
+
+/**
+ * Produces the complete per-socket payload with strictly redacted PlayerView and Events.
+ */
+export function toPlayerPayload(room, mySeat, events = []) {
+  const viewerId = playerIdForSeat(mySeat);
+  return {
+    room: toRoomView(room, mySeat),
+    view: room.state ? getPlayerView(room.state, viewerId) : null,
+    events: room.state ? redactEvents(events, viewerId) : [],
+  };
+}

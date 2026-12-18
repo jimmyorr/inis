@@ -1,0 +1,18 @@
+name = "inis-mp"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[durable_objects]
+bindings = [{ name = "ROOMS", class_name = "InisRoom" }]
+
+# SQLite-backed Durable Objects are included on the Cloudflare Workers Free plan
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["InisRoom"]
