@@ -93,11 +93,32 @@ function getThreatColors(view, myId) {
   const threats = new Set();
   for (const p of view.players) {
     if (p.id === myId) continue;
-    if (p.hasPretender || p.progress.meetsAny || p.progress.land >= p.progress.threshold - 1 || p.progress.religion >= p.progress.threshold - 1) {
+    const d = p.progress.deeds || 0;
+    if (
+      p.hasPretender ||
+      p.progress.meetsAny ||
+      p.progress.land + d >= p.progress.threshold - 1 ||
+      p.progress.leadership + d >= p.progress.threshold - 1 ||
+      p.progress.religion + d >= p.progress.threshold - 2
+    ) {
       threats.add(p.color);
     }
   }
   return threats;
+}
+
+/**
+ * Opponents within 2 of Religion (counting their Deeds). Sanctuaries count for everyone present,
+ * so the only way to stop Religion is to push these players out of Sanctuary territories.
+ */
+function getReligionRivals(view, myId) {
+  const rivals = new Map(); // color -> how many Sanctuaries short of Religion (after Deeds)
+  for (const p of view.players) {
+    if (p.id === myId) continue;
+    const short = p.progress.threshold - p.progress.religion - (p.progress.deeds || 0);
+    if (short <= 2) rivals.set(p.color, short);
+  }
+  return rivals;
 }
 
 function spareClans(t, myColor) {
@@ -257,22 +278,50 @@ function planSeasonCard(view, me, cardId, threats) {
 
   const hasThreatIn = (t) =>
     Object.entries(t.clans || {}).some(([c, cnt]) => cnt > 0 && threats.has(c));
+  const religionRivals = getReligionRivals(view, me.id);
+  // Which victory condition are we closest to? Bots lean into that one instead of always building Sanctuaries.
+  const shortOf = {
+    land: me.progress.threshold - me.progress.land,
+    leadership: me.progress.threshold - me.progress.leadership,
+    religion: me.progress.threshold - me.progress.religion,
+  };
+  const focus = Object.keys(shortOf).sort((a, b) => shortOf[a] - shortOf[b] || (a === 'religion' ? 1 : b === 'religion' ? -1 : 0))[0];
+  // Bonus for contesting a Sanctuary territory that a Religion rival could be pushed out of.
+  const religionDenial = (t, force) => {
+    if (!t.sanctuaries) return 0;
+    let v = 0;
+    for (const [c, cnt] of Object.entries(t.clans || {})) {
+      if (c !== myColor && cnt > 0 && religionRivals.has(c) && force >= cnt) {
+        v += (religionRivals.get(c) <= 1 ? 50 : 20) + t.sanctuaries * 10;
+      }
+    }
+    return v;
+  };
 
   switch (cardId) {
     case 'action.sanctuary': {
       if (present.length === 0) return { cardId, score: 45, payload: {} };
-      const best = [...present].sort((a, b) => {
-        const sa =
-          (a.chieftainColor === myColor ? 15 : 0) +
-          (a.totalCitadels > 0 ? 8 : 0) -
-          a.sanctuaries * 3;
-        const sb =
-          (b.chieftainColor === myColor ? 15 : 0) +
-          (b.totalCitadels > 0 ? 8 : 0) -
-          b.sanctuaries * 3;
-        return sb - sa || a.id.localeCompare(b.id);
-      })[0];
-      const score = (view.sanctuariesRemaining > 0 ? (wantReligion ? 96 : 82) : 55);
+      if (view.sanctuariesRemaining === 0) return { cardId, score: 55, payload: { territoryId: present[0].id } };
+      // A Sanctuary counts toward Religion for EVERY player present there, so weigh what it gives
+      // opponents (especially ones already close to Religion) against what it gives us.
+      const opponents = view.players.filter((p) => p.id !== me.id);
+      const placeValue = (t) => {
+        let v = t.chieftainColor === myColor ? 6 : 0;
+        if (t.totalCitadels > 0) v += 2;
+        for (const opp of opponents) {
+          if (clansOf(t, opp.color) === 0) continue;
+          const oppShort = opp.progress.threshold - opp.progress.religion;
+          v -= oppShort <= 2 ? 14 : oppShort <= 3 ? 8 : 4;
+          if (threats.has(opp.color)) v -= 6;
+        }
+        return v;
+      };
+      const best = [...present].sort((a, b) => placeValue(b) - placeValue(a) || a.id.localeCompare(b.id))[0];
+      const myShort = me.progress.threshold - me.progress.religion;
+      // Chase Religion harder the closer we are; otherwise the card is mostly an Epic Tale draw.
+      let score = wantReligion ? 60 + Math.max(0, 5 - myShort) * 8 : 50;
+      if (focus !== 'religion' && myShort >= 3) score -= 12;
+      score += placeValue(best);
       return { cardId, score, payload: { territoryId: best.id } };
     }
 
@@ -287,7 +336,7 @@ function planSeasonCard(view, me, cardId, threats) {
       const bestHex = hexes[0];
       return {
         cardId,
-        score: wantLand ? 92 : 70,
+        score: (wantLand ? 92 : 70) + (focus === 'land' ? 8 : 0),
         payload: { exploreHex: { q: bestHex.q, r: bestHex.r } },
       };
     }
@@ -376,6 +425,7 @@ function planSeasonCard(view, me, cardId, threats) {
         if (alreadyThere === 0 && wantLand) s += 38;
         if (alreadyThere === 0 && dest.sanctuaries > 0 && wantReligion) s += dest.sanctuaries * 20;
         if (hasThreatIn(dest) && incoming + alreadyThere >= opp) s += 35;
+        s += religionDenial(dest, incoming + alreadyThere);
         if (dest.hasCapital && dest.chieftainColor !== myColor && incoming + alreadyThere > opp) s += 25;
         if (opp > incoming + alreadyThere + 1) s -= 40;
         if (dest.defId === 'territory.mountains') s -= 15;
@@ -393,33 +443,49 @@ function planSeasonCard(view, me, cardId, threats) {
     }
 
     case 'action.migration': {
+      // Migration may split clans across several adjacent territories, so spread one clan into each
+      // useful empty neighbour (Land) and send any surplus to the best remaining target.
+      const scoreDest = (t, sp) =>
+        (clansOf(t, myColor) === 0 ? (wantLand ? 45 : 25) : 0) +
+        (t.sanctuaries > 0 && clansOf(t, myColor) === 0 && wantReligion ? t.sanctuaries * 14 : 0) +
+        (hasThreatIn(t) && sp >= oppClansIn(t, myColor) ? 25 : 0) -
+        (oppClansIn(t, myColor) > sp ? 35 : 0) -
+        (t.defId === 'territory.mountains' ? 15 : 0);
       let best = null;
       for (const src of present) {
         const sp = spareClans(src, myColor);
         if (sp <= 0 || src.adjacent.length === 0) continue;
-        const adj = src.adjacent.map((id) => view.territories[id]).filter(Boolean);
-        const target = [...adj].sort((a, b) => {
-          const scoreT = (t) =>
-            (clansOf(t, myColor) === 0 ? 45 : 0) +
-            (t.sanctuaries > 0 && clansOf(t, myColor) === 0 ? t.sanctuaries * 18 : 0) +
-            (hasThreatIn(t) && sp >= oppClansIn(t, myColor) ? 25 : 0) -
-            (oppClansIn(t, myColor) > sp ? 35 : 0) -
-            (t.defId === 'territory.mountains' ? 15 : 0);
-          return scoreT(b) - scoreT(a) || a.id.localeCompare(b.id);
-        })[0];
-        if (!target) continue;
-        const opp = oppClansIn(target, myColor);
+        const adj = src.adjacent
+          .map((id) => view.territories[id])
+          .filter(Boolean)
+          .map((t) => ({ t, v: scoreDest(t, sp) }))
+          .sort((x, y) => y.v - x.v || x.t.id.localeCompare(y.t.id));
+        if (adj.length === 0 || adj[0].v <= 0) continue;
+        const moves = [];
+        let left = sp;
         let s = 35;
-        if (clansOf(target, myColor) === 0) s += 36;
-        if (target.sanctuaries > 0 && clansOf(target, myColor) === 0) s += target.sanctuaries * 18;
-        if (hasThreatIn(target) && sp >= opp) s += 28;
-        if (opp > sp + 1) s -= 40;
-        if (target.defId === 'territory.mountains') s -= 15;
+        for (const { t, v } of adj) {
+          if (left <= 0) break;
+          const fresh = clansOf(t, myColor) === 0 && oppClansIn(t, myColor) <= 1 && v > 0;
+          if (!fresh) continue;
+          moves.push({ toTerritoryId: t.id, amount: 1 });
+          left -= 1;
+          s += moves.length === 1 ? 36 : wantLand ? 22 : 8;
+          if (t.sanctuaries > 0 && wantReligion) s += t.sanctuaries * 14;
+        }
+        if (left > 0) {
+          const top = adj[0];
+          const existing = moves.find((m) => m.toTerritoryId === top.t.id);
+          if (existing) existing.amount += left;
+          else moves.push({ toTerritoryId: top.t.id, amount: left });
+          if (moves.length === 1) {
+            if (clansOf(top.t, myColor) === 0) s += 36;
+            if (hasThreatIn(top.t) && sp >= oppClansIn(top.t, myColor)) s += 28;
+            if (oppClansIn(top.t, myColor) > sp + 1) s -= 40;
+          }
+        }
         if (!best || s > best.score) {
-          best = {
-            score: s,
-            payload: { fromTerritoryId: src.id, toTerritoryId: target.id, amount: sp },
-          };
+          best = { score: s, payload: { fromTerritoryId: src.id, moves } };
         }
       }
       return best && best.score > 20 ? { cardId, score: best.score, payload: best.payload } : { cardId, score: 0, payload: {} };
@@ -692,8 +758,16 @@ function chooseClashManeuver(view, me) {
       actionCount: p ? p.actionCount : 0,
     };
   });
+  // In a Sanctuary territory, knocking out a player close to Religion matters most.
+  const clashTerritory = view.territories[clash.territoryId];
+  const religionRivals = getReligionRivals(view, me.id);
+  for (const o of oppExposedList) {
+    const p = view.players.find((x) => x.id === o.pid);
+    o.denyReligion = Boolean(clashTerritory?.sanctuaries > 0 && p && religionRivals.has(p.color));
+  }
   oppExposedList.sort(
     (a, b) =>
+      (b.denyReligion ? 1 : 0) - (a.denyReligion ? 1 : 0) ||
       (b.isThreat ? 1 : 0) - (a.isThreat ? 1 : 0) ||
       b.exposed - a.exposed ||
       a.pid.localeCompare(b.pid)
