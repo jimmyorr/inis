@@ -6,12 +6,12 @@ import { COLOR_META } from '../engine/gameState.js';
 import { EMOTES } from '../mp/protocol.js';
 
 const PHASE_LABELS = {
-  SETUP_CAPITAL: 'Setup: Capital',
-  SETUP_CLANS: 'Setup: Clans',
-  ASSEMBLY_DRAFT: 'Assembly Draft',
+  SETUP_CAPITAL: 'Capital',
+  SETUP_CLANS: 'Clans',
+  ASSEMBLY_DRAFT: 'Draft',
   SEASON: 'Season',
   CLASH: 'Clash!',
-  GAME_OVER: 'High King Crowned',
+  GAME_OVER: 'Victory',
 };
 
 const SPEED_CYCLE = ['1x', '2x', 'instant'];

@@ -386,25 +386,29 @@ function renderZeroClansPrompt(promptEl, view, uiState, callbacks) {
 function renderSeasonIdlePrompt(promptEl, view, me, callbacks) {
   const legal = view.legal;
   const hint = legal.mustPlaySeasonCard
-    ? 'As Brenn, play a Season card from your hand below to open the Season.'
-    : 'Tap a card below to inspect & play it, claim a Pretender token, or Pass.';
+    ? 'As Brenn, play a Season card to open.'
+    : legal.canClaimPretender
+      ? 'Play a card, claim Pretender, or Pass.'
+      : 'Tap a card below to play, or Pass.';
 
   promptEl.innerHTML = `
-    <div class="prompt-card">
-      <div class="prompt-header">
-        <h3 class="prompt-title">Your Turn — Season Phase</h3>
-        <span class="badge" data-help="deeds">${me.progress.metCount > 0 ? `★ ${me.progress.metCount} Victory Cond. Met` : `Goal: ${me.progress.threshold}`}</span>
+    <div class="prompt-card is-compact">
+      <div class="prompt-compact-main">
+        <div class="prompt-header">
+          <h3 class="prompt-title">Your Turn</h3>
+          ${me.progress.metCount > 0 ? `<span class="badge" data-help="deeds">★ ${me.progress.metCount} Met</span>` : ''}
+        </div>
+        <p class="prompt-body">${esc(hint)}</p>
       </div>
-      <p class="prompt-body">${esc(hint)}</p>
       <div class="prompt-actions">
         ${
           legal.canClaimPretender
-            ? `<button type="button" class="btn btn-primary" data-pretender data-help="pretender">⚜ Claim Pretender Token</button>`
+            ? `<button type="button" class="btn btn-primary btn-compact-h" data-pretender data-help="pretender">⚜ Pretender</button>`
             : ''
         }
         ${
           legal.canPass
-            ? `<button type="button" class="btn btn-ghost" data-pass data-help="pass">Pass Turn</button>`
+            ? `<button type="button" class="btn btn-ghost btn-compact-h" data-pass data-help="pass">Pass Turn</button>`
             : ''
         }
       </div>

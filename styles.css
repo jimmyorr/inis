@@ -68,8 +68,6 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
-  height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: manipulation;
@@ -103,7 +101,6 @@ button {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
   background:
@@ -151,7 +148,8 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 3px 7px;
+  padding: 4px 6px;
+  min-height: 26px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
@@ -226,6 +224,8 @@ button {
   min-height: 44px;
   padding: 0 5px;
   font-size: 11px;
+  background: rgba(31, 39, 51, 0.85);
+  border-color: rgba(212, 168, 83, 0.18);
 }
 
 /* Player Pills Strip */
@@ -297,8 +297,8 @@ button {
 .player-pill-stats {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 4px;
   font-size: 11px;
   color: var(--parchment-dim);
 }
@@ -312,6 +312,7 @@ button {
   font-weight: 700;
 }
 .deed-tag {
+  margin-left: auto;
   color: var(--teal);
   font-weight: 700;
 }
@@ -334,13 +335,16 @@ button {
   min-height: 0;
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background:
     radial-gradient(ellipse at 50% 45%, #1d2a37 0%, #111821 68%, #0c1017 100%);
 }
 
 .board-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   touch-action: none;
   cursor: grab;
   overflow: hidden;
@@ -411,6 +415,23 @@ button {
   gap: 6px;
   z-index: 10;
 }
+@media (max-width: 600px) {
+  .zoom-controls {
+    top: 8px;
+    right: 8px;
+    flex-direction: row;
+    gap: 4px;
+  }
+  .zoom-controls .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .zoom-controls .emote-host .emote-picker {
+    top: calc(100% + 6px);
+    right: 0;
+  }
+}
 .zoom-controls .icon-btn {
   background: rgba(23, 29, 38, 0.92);
   backdrop-filter: blur(6px);
@@ -418,37 +439,59 @@ button {
 }
 
 /* ==========================================================================
-   Prompt / Action Banner Host
+   Prompt / Action Banner Host (flows below map so tiles are never covered)
    ========================================================================== */
 
 .prompt-host {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 4px calc(8px + var(--safe-right)) 6px calc(8px + var(--safe-left));
   z-index: 15;
-  pointer-events: none;
   display: flex;
   justify-content: center;
 }
+.prompt-host:empty {
+  display: none;
+}
 
 .prompt-card {
-  pointer-events: auto;
   width: 100%;
   max-width: 660px;
-  background: rgba(23, 29, 38, 0.96);
+  background: rgba(23, 29, 38, 0.98);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  padding: 10px 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 50dvh;
+  gap: 6px;
+  max-height: 36vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
+}
+.prompt-card.is-compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+}
+.prompt-compact-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.prompt-card.is-compact .prompt-actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+.btn-compact-h {
+  min-height: 44px;
+  padding: 6px 12px;
+  white-space: nowrap;
 }
 
 .prompt-card.is-reaction {
@@ -461,7 +504,7 @@ button {
 }
 .prompt-card.is-waiting {
   max-width: 360px;
-  padding: 8px 14px;
+  padding: 6px 14px;
   border-color: var(--border-subtle);
   text-align: center;
 }
@@ -476,14 +519,14 @@ button {
 .prompt-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 14.5px;
   color: var(--gold-bright);
 }
 
 .prompt-body {
   margin: 0;
-  font-size: 13px;
-  color: var(--parchment);
+  font-size: 12.5px;
+  color: var(--parchment-dim);
 }
 
 .prompt-actions {
@@ -674,11 +717,11 @@ button {
   flex: 0 0 auto;
   background: linear-gradient(180deg, #161c25 0%, #11161d 100%);
   border-top: 1px solid var(--border-strong);
-  padding: 6px calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+  padding: 6px calc(8px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(8px + var(--safe-left));
   z-index: 25;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .hand-header {
@@ -709,7 +752,7 @@ button {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   touch-action: pan-x;
-  padding: 4px 2px 4px;
+  padding: 3px 2px 3px;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
 }
@@ -722,7 +765,7 @@ button {
 }
 
 .card-chip {
-  flex: 0 0 132px;
+  flex: 0 0 144px;
   min-height: 82px;
   padding: 8px 9px;
   border-radius: var(--radius-sm);
@@ -1556,10 +1599,11 @@ button {
 .emote-host .icon-btn {
   font-size: 18px;
 }
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   .net-banner {
+    top: 58px;
     left: 8px;
-    right: 62px;
+    right: 8px;
     width: auto;
     transform: none;
   }
@@ -1600,6 +1644,26 @@ button {
 }
 .board-stage.has-net-banner.has-update-banner .toast-host {
   top: 114px;
+}
+@media (max-width: 600px) {
+  .update-banner {
+    top: 58px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+  }
+  .toast-host {
+    top: 58px;
+  }
+  .board-stage.has-net-banner .toast-host,
+  .board-stage.has-update-banner .toast-host,
+  .board-stage.has-net-banner.has-update-banner .update-banner {
+    top: 110px;
+  }
+  .board-stage.has-net-banner.has-update-banner .toast-host {
+    top: 162px;
+  }
 }
 
 .pwa-install-bar {

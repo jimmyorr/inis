@@ -24,10 +24,20 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-function timingBadge(timing) {
-  if (timing === CARD_TIMING.SEASON) return '<span class="timing-pill">☀ Season</span>';
-  if (timing === CARD_TIMING.TRISKEL) return '<span class="timing-pill triskel">☸ Triskel</span>';
-  return '<span class="timing-pill">☀/☸ Both</span>';
+function timingBadge(timing, compact = false) {
+  if (timing === CARD_TIMING.SEASON) {
+    return compact
+      ? '<span class="timing-pill" title="Season card" aria-label="Season">☀</span>'
+      : '<span class="timing-pill">☀ Season</span>';
+  }
+  if (timing === CARD_TIMING.TRISKEL) {
+    return compact
+      ? '<span class="timing-pill triskel" title="Triskel reaction card" aria-label="Triskel">☸</span>'
+      : '<span class="timing-pill triskel">☸ Triskel</span>';
+  }
+  return compact
+    ? '<span class="timing-pill" title="Season or Triskel card" aria-label="Season or Triskel">☀☸</span>'
+    : '<span class="timing-pill">☀/☸ Both</span>';
 }
 
 export function renderHandDock(dockEl, view, uiState, callbacks) {
@@ -127,7 +137,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
             return `<button type="button" class="${cls}" data-card-id="${esc(cid)}">
               <div class="card-chip-top">
                 <span class="card-chip-name">${esc(def.name)}</span>
-                ${timingBadge(def.timing)}
+                ${timingBadge(def.timing, true)}
               </div>
               <div class="card-chip-snippet">${esc(def.text)}</div>
             </button>`;
