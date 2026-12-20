@@ -128,7 +128,7 @@ export function initPwa({
 
   const registerSw = async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
 
       if (reg.waiting && navigator.serviceWorker.controller) {
         waitingWorker = reg.waiting;

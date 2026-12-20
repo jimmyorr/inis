@@ -1,18 +1,18 @@
 /**
  * INIS Offline Service Worker (`sw.js`).
  *
- * Strategy:
- * - Atomic versioned precache of the complete app shell & ES module graph.
+ * Strategy (tuned for active development + offline reliability):
+ * - Atomic versioned precache of the complete app shell & ES module graph so offline works immediately.
  * - Cross-origin requests (Google Analytics, Cloudflare Worker API/WebSockets) bypass SW completely.
- * - Navigations use network-first with cached `./index.html` fallback (supports `?room=XXXX` offline).
- * - Local static assets use cache-first for instant, coherent, app-like launches.
+ * - Navigations and local static assets use network-first (`cache: 'no-cache'` revalidation) so new
+ *   deploys appear immediately without needing to bump `CACHE_NAME`, falling back to cache offline.
  * - On updates, waits quietly until the UI sends `{ type: 'SKIP_WAITING' }` so active games are never disrupted.
  *
- * Note: Bump `CACHE_NAME` whenever deploying updated app files.
+ * Note: Only bump `CACHE_NAME` / edit `PRECACHE_URLS` when adding or removing precached files.
  */
 
 const CACHE_PREFIX = 'inis-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 
 const PRECACHE_URLS = [
   './',
@@ -90,12 +90,15 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/sw.js')) return;
 
-  // HTML navigations: network-first, falling back to cached shell (ignoring query string like ?room=XXXX)
+  // HTML navigations: network-first (revalidated), falling back to cached shell (ignoring ?room=XXXX)
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
         try {
-          const networkResp = await fetch(req);
+          const networkResp = await fetch(url.href, {
+            cache: 'no-cache',
+            credentials: 'same-origin',
+          });
           if (networkResp && networkResp.ok && networkResp.type === 'basic') {
             const cache = await caches.open(CACHE_NAME);
             cache.put('./index.html', networkResp.clone()).catch(() => {});
@@ -113,18 +116,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets: cache-first for instant native-app launch
+  // Same-origin static assets: network-first (revalidated) so deploys show up immediately, cache fallback offline
   event.respondWith(
     (async () => {
-      const cached = await caches.match(req, { ignoreSearch: false });
-      if (cached) return cached;
-
-      const networkResp = await fetch(req);
-      if (networkResp && networkResp.ok && networkResp.type === 'basic') {
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(req, networkResp.clone()).catch(() => {});
+      try {
+        const networkResp = await fetch(req, { cache: 'no-cache' });
+        if (networkResp && networkResp.ok && networkResp.type === 'basic') {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(req, networkResp.clone()).catch(() => {});
+        }
+        return networkResp;
+      } catch {
+        const cached = await caches.match(req, { ignoreSearch: false });
+        if (cached) return cached;
+        throw new Error(`Offline and not cached: ${url.pathname}`);
       }
-      return networkResp;
     })()
   );
 });
