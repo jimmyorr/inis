@@ -4,6 +4,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: dark;
   --bg-deep: #10141a;
   --bg-slate: #171d26;
   --bg-panel: #1f2733;
@@ -62,12 +63,18 @@
 
 html,
 body {
+  position: fixed;
+  inset: 0;
   margin: 0;
   padding: 0;
   width: 100%;
+  height: 100%;
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   background: var(--bg-deep);
   color: var(--parchment);
   font-family: var(--font-sans);
@@ -95,11 +102,10 @@ button {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100%;
   height: 100dvh;
   overflow: hidden;
-  padding-top: var(--safe-top);
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+  overscroll-behavior: none;
   background:
     radial-gradient(circle at 50% 35%, rgba(42, 58, 74, 0.35), transparent 65%),
     var(--bg-deep);
@@ -113,7 +119,7 @@ button {
   flex: 0 0 auto;
   background: linear-gradient(180deg, #1b222d 0%, #151b23 100%);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 6px 8px;
+  padding: calc(6px + var(--safe-top)) calc(8px + var(--safe-right)) 6px calc(8px + var(--safe-left));
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -440,6 +446,9 @@ button {
   gap: 8px;
   max-height: 50dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .prompt-card.is-reaction {
@@ -594,6 +603,7 @@ button {
   transition: transform 0.22s ease;
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
+  padding-right: var(--safe-right);
   box-shadow: var(--shadow-lg);
 }
 .log-drawer.is-open {
@@ -616,6 +626,9 @@ button {
 .log-content {
   flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -661,7 +674,7 @@ button {
   flex: 0 0 auto;
   background: linear-gradient(180deg, #161c25 0%, #11161d 100%);
   border-top: 1px solid var(--border-strong);
-  padding: 6px 8px calc(8px + var(--safe-bottom));
+  padding: 6px calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -693,6 +706,9 @@ button {
   display: flex;
   gap: 8px;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   padding: 4px 2px 4px;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
@@ -873,9 +889,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  padding-top: calc(12px + var(--safe-top));
-  padding-bottom: calc(12px + var(--safe-bottom));
+  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  overscroll-behavior: none;
 }
 
 .modal-panel {
@@ -911,6 +926,9 @@ button {
 .modal-body {
   padding: 14px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -984,7 +1002,7 @@ button {
   border: 1px solid var(--border-subtle);
   background: var(--bg-deep);
   color: var(--parchment);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 /* Draft Grid & Choice Cards */
@@ -1163,7 +1181,7 @@ button {
   border: 1px solid var(--border-subtle);
   background: var(--bg-deep);
   color: var(--parchment);
-  font-size: 14px;
+  font-size: 16px;
 }
 .join-row .code-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -1329,7 +1347,7 @@ button {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 12px;
+    padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left));
   }
   .player-strip {
     max-width: 560px;
@@ -1546,3 +1564,67 @@ button {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   PWA hardening: update banner, install prompt, and standalone tweaks
+   ========================================================================== */
+
+.update-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  width: min(92vw, 420px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--teal);
+  background: rgba(18, 44, 43, 0.97);
+  color: var(--parchment);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+}
+.update-banner[hidden] {
+  display: none;
+}
+.board-stage.has-update-banner .toast-host {
+  top: 62px;
+}
+.board-stage.has-net-banner.has-update-banner .update-banner {
+  top: 62px;
+}
+.board-stage.has-net-banner.has-update-banner .toast-host {
+  top: 114px;
+}
+
+.pwa-install-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(217, 172, 82, 0.1);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  color: var(--parchment-dim);
+}
+.pwa-install-bar .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pwa-install-bar strong {
+  color: var(--gold-bright);
+}
+.pwa-ios-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--parchment-muted);
+}
+

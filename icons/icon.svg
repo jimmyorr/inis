@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="INIS">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="72%">
+      <stop offset="0%" stop-color="#222e3f" />
+      <stop offset="100%" stop-color="#10141a" />
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f2ca74" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#d9ac52" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#d9ac52" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8dc92" />
+      <stop offset="55%" stop-color="#d9ac52" />
+      <stop offset="100%" stop-color="#a87b29" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)" />
+
+  <!-- Seamless radial halo behind emblem (no filter box clipping) -->
+  <circle cx="256" cy="256" r="190" fill="url(#halo)" />
+
+  <!-- Outer Celtic rings -->
+  <circle cx="256" cy="256" r="214" fill="none" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.48" />
+  <circle cx="256" cy="256" r="192" fill="none" stroke="url(#gold)" stroke-width="4" stroke-dasharray="14 12" stroke-opacity="0.72" />
+
+  <!-- Stylized Triskel emblem -->
+  <g transform="translate(256, 256) scale(6.1) translate(-32, -32)">
+    <path d="M32 32 C32 16, 48 11, 51 22 C53 33, 40 36, 32 32 Z" stroke="url(#gold)" stroke-width="2.7" stroke-linejoin="round" fill="rgba(217,172,82,0.22)" />
+    <path d="M32 32 C46 40, 42 56, 30 53 C20 50, 24 37, 32 32 Z" stroke="url(#gold)" stroke-width="2.7" stroke-linejoin="round" fill="rgba(217,172,82,0.22)" />
+    <path d="M32 32 C18 40, 9 28, 17 19 C25 11, 32 23, 32 32 Z" stroke="url(#gold)" stroke-width="2.7" stroke-linejoin="round" fill="rgba(217,172,82,0.22)" />
+    <circle cx="32" cy="32" r="4.4" fill="#f8dc92" />
+    <circle cx="32" cy="32" r="1.9" fill="#10141a" />
+  </g>
+</svg>

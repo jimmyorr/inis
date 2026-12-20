@@ -23,6 +23,14 @@ import {
 } from './prompts.js';
 import { renderHelpOverlay, renderModalHost } from './modals.js';
 import { getCardHelpTopic, getHelpTopic, installGlobalLongPress } from './help.js';
+import {
+  applyPendingUpdate,
+  canPromptInstall,
+  initPwa,
+  setWakeLockActive,
+  shouldShowIosInstallHint,
+  triggerInstallPrompt,
+} from './pwa.js';
 
 const BASE_DOCUMENT_TITLE = 'INIS — Celtic Strategy Board Game';
 
@@ -37,6 +45,7 @@ const helpHostEl = document.getElementById('help-host');
 const logDrawerEl = document.getElementById('log-drawer');
 const logContentEl = document.getElementById('log-content');
 const netBannerEl = document.getElementById('net-banner');
+const updateBannerEl = document.getElementById('update-banner');
 const emoteHostEl = document.getElementById('emote-host');
 const boardStageEl = boardViewportEl?.closest('.board-stage') || null;
 
@@ -71,6 +80,9 @@ const uiState = {
   onlineBusy: null,
   emoteMenuOpen: false,
   emoteBubbles: {},
+  canInstallApp: false,
+  showIosInstallHint: shouldShowIosInstallHint(),
+  pwaUpdateReady: false,
 };
 
 const EMOTE_SHOW_MS = 2600;
@@ -927,14 +939,47 @@ function renderModalsOnly() {
       uiState.modal = { type: 'MENU' };
       renderModalsOnly();
     },
+    async onInstallApp() {
+      const outcome = await triggerInstallPrompt();
+      uiState.canInstallApp = canPromptInstall();
+      if (outcome === 'accepted') {
+        showToast('Installing INIS…');
+      }
+      renderModalsOnly();
+    },
   });
+}
+
+function renderUpdateBanner() {
+  if (!updateBannerEl) return;
+  if (!uiState.pwaUpdateReady) {
+    updateBannerEl.hidden = true;
+    updateBannerEl.innerHTML = '';
+    boardStageEl?.classList.remove('has-update-banner');
+    return;
+  }
+  updateBannerEl.innerHTML = `
+    <span>New version available.</span>
+    <div style="display:flex;gap:6px;flex-shrink:0">
+      <button type="button" class="btn btn-teal btn-compact" data-pwa-reload>Reload</button>
+      <button type="button" class="btn btn-ghost btn-compact" data-pwa-dismiss aria-label="Dismiss update">&times;</button>
+    </div>`;
+  updateBannerEl.querySelector('[data-pwa-reload]')?.addEventListener('click', () => applyPendingUpdate());
+  updateBannerEl.querySelector('[data-pwa-dismiss]')?.addEventListener('click', () => {
+    uiState.pwaUpdateReady = false;
+    renderUpdateBanner();
+  });
+  updateBannerEl.hidden = false;
+  boardStageEl?.classList.add('has-update-banner');
 }
 
 function renderAll() {
   renderHudOnly();
   renderNetBanner();
+  renderUpdateBanner();
   renderEmoteOnly();
   renderLogDrawer(logContentEl, currentView);
+  setWakeLockActive(Boolean(currentView && currentView.phase !== 'GAME_OVER'));
 
   const highlights = computeBoardHighlights(currentView, uiState);
   board.render(currentView, highlights);
@@ -1024,6 +1069,11 @@ function renderAll() {
   renderHelpOnly();
 }
 
+// Prevent accidental browser image/SVG drag ghosting for native-app feel
+document.addEventListener('dragstart', (e) => {
+  if (e.target?.closest?.('#app')) e.preventDefault();
+});
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (uiState.helpOverlay) {
@@ -1032,8 +1082,32 @@ window.addEventListener('keydown', (e) => {
     } else if (uiState.modal && (uiState.hasActiveGame || uiState.mode === 'ONLINE')) {
       uiState.modal = null;
       renderModalsOnly();
+    } else if (uiState.logOpen && window.innerWidth < 960) {
+      uiState.logOpen = false;
+      syncLogDrawerClass();
+      renderHudOnly();
     }
   }
+});
+
+// Initialize PWA: offline Service Worker, update prompt, install CTA, Wake Lock
+initPwa({
+  onInstallChange(canInstall) {
+    uiState.canInstallApp = canInstall;
+    if (uiState.modal?.type === 'MENU' || !currentView) {
+      renderModalsOnly();
+    }
+  },
+  onUpdateReady() {
+    uiState.pwaUpdateReady = true;
+    renderUpdateBanner();
+  },
+  onInstalled() {
+    uiState.canInstallApp = false;
+    uiState.showIosInstallHint = false;
+    showToast('INIS installed — launch anytime from your home screen!');
+    renderModalsOnly();
+  },
 });
 
 // Handle shareable invite link (?room=XXXX) on startup

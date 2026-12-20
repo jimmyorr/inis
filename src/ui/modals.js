@@ -205,6 +205,16 @@ function renderMenuModal(modalEl, uiState, callbacks) {
           </div>
 
           ${tab === 'SOLO' ? soloBodyHtml : onlineBodyHtml}
+          ${
+            uiState.canInstallApp
+              ? `<div class="pwa-install-bar" data-testid="pwa-install-bar">
+                  <span>Play fullscreen &amp; offline as an app.</span>
+                  <button type="button" class="btn btn-teal btn-compact" data-install-app>Install App</button>
+                </div>`
+              : uiState.showIosInstallHint
+              ? `<p class="pwa-ios-hint" data-testid="pwa-ios-hint">To install as an app: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong></p>`
+              : ''
+          }
         </div>
         ${footerHtml.trim() ? `<div class="modal-footer">${footerHtml}</div>` : ''}
       </div>
@@ -237,6 +247,7 @@ function renderMenuModal(modalEl, uiState, callbacks) {
     });
   });
 
+  modalEl.querySelector('[data-install-app]')?.addEventListener('click', () => callbacks.onInstallApp?.());
   modalEl.querySelector('[data-close-modal]')?.addEventListener('click', callbacks.onCloseModal);
   modalEl.querySelector('[data-leave-online]')?.addEventListener('click', () => callbacks.onLeaveOnlineRoom?.());
   modalEl.querySelector('[data-resume-save]')?.addEventListener('click', callbacks.onResumeSave);
