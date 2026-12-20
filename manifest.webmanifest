@@ -9,7 +9,7 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#10141a",
-  "theme_color": "#10141a",
+  "theme_color": "#181f2a",
   "lang": "en",
   "dir": "ltr",
   "categories": ["games", "board", "strategy"],

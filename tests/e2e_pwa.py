@@ -84,11 +84,11 @@ def main():
               bodyOverscroll: getComputedStyle(document.body).overscrollBehavior,
             })""")
             assert meta["manifest"] == "./manifest.webmanifest", meta
-            assert meta["themeColor"] == "#10141a", meta
+            assert meta["themeColor"] == "#181f2a", meta
             assert meta["colorScheme"] == "dark", meta
             assert meta["appleCapable"] == "yes", meta
             assert meta["mobileCapable"] == "yes", meta
-            assert meta["statusBar"] == "black-translucent", meta
+            assert meta["statusBar"] == "default", meta
             assert meta["appleTouchIcon"] == "./icons/apple-touch-icon.png", meta
             assert meta["bodyPosition"] == "fixed", meta
             assert meta["bodyOverscroll"] == "none", meta

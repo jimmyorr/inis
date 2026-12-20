@@ -114,13 +114,33 @@ button {
 
 .hud-top {
   flex: 0 0 auto;
-  background: linear-gradient(180deg, #1b222d 0%, #151b23 100%);
+  position: sticky;
+  top: 0;
+  background-color: #181f2a;
   border-bottom: 1px solid var(--border-subtle);
   padding: calc(6px + var(--safe-top)) calc(8px + var(--safe-right)) 6px calc(8px + var(--safe-left));
   z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+@media (display-mode: standalone) {
+  /* Opaque fixed strip at top: 0 signals iOS 26/27 not to draw its progressive Liquid Glass blur over HUD controls */
+  .app-shell::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: max(var(--safe-top), 8px);
+    background-color: #181f2a;
+    pointer-events: none;
+    z-index: 19;
+  }
+  .hud-top {
+    padding-top: calc(10px + var(--safe-top));
+  }
 }
 
 .hud-row {
