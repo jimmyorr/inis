@@ -477,7 +477,7 @@ button {
 .prompt-card {
   width: 100%;
   max-width: 660px;
-  background: rgba(23, 29, 38, 0.98);
+  background-color: #171d26;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
@@ -507,6 +507,16 @@ button {
 .prompt-card.is-compact .prompt-actions {
   flex-shrink: 0;
   flex-wrap: nowrap;
+}
+@media (max-width: 480px) {
+  .prompt-card.is-compact:has(.prompt-actions > :nth-child(2)) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .prompt-card.is-compact:has(.prompt-actions > :nth-child(2)) .prompt-actions > .btn {
+    flex: 1 1 0;
+  }
 }
 .btn-compact-h {
   min-height: 44px;
@@ -782,6 +792,16 @@ button {
 .hand-strip::-webkit-scrollbar-thumb {
   background: rgba(212, 168, 83, 0.3);
   border-radius: 99px;
+}
+.hand-empty {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed rgba(212, 168, 83, 0.22);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--parchment-muted);
+  font-size: 12.5px;
+  text-align: center;
 }
 
 .card-chip {

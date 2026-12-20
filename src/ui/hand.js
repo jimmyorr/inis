@@ -120,7 +120,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
 
   const cardsHtml =
     sortedHand.length === 0
-      ? `<div style="padding:10px 4px;color:var(--parchment-muted);font-size:12.5px">No cards in hand yet.</div>`
+      ? `<div class="hand-empty">No cards in hand yet.</div>`
       : sortedHand
           .map((cid) => {
             const def = getCardDef(cid);

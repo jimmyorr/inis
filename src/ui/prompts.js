@@ -323,16 +323,17 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
 function renderSetupCapitalPrompt(promptEl, view, uiState, callbacks) {
   const sel = uiState.setupTerritoryId;
   promptEl.innerHTML = `
-    <div class="prompt-card">
-      <div class="prompt-header">
-        <h3 class="prompt-title">You are the Brenn — Choose Capital</h3>
+    <div class="prompt-card is-compact">
+      <div class="prompt-compact-main">
+        <div class="prompt-header">
+          <h3 class="prompt-title">Choose Capital (Brenn)</h3>
+        </div>
+        <p class="prompt-body">
+          ${sel ? `Capital in <strong>${esc(tName(view, sel))}</strong> (+1 Sanctuary).` : 'Tap a highlighted territory (+1 Sanctuary).'}
+        </p>
       </div>
-      <p class="prompt-body">
-        Tap a highlighted territory on the map to place the <strong>Capital</strong> (+1 Sanctuary).
-        ${sel ? `Selected: <strong>${esc(tName(view, sel))}</strong>.` : ''}
-      </p>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-primary" data-confirm ${sel ? '' : 'disabled'}>Confirm Capital</button>
+        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Confirm</button>
       </div>
     </div>`;
   promptEl.querySelector('[data-confirm]')?.addEventListener('click', () => {
@@ -345,16 +346,17 @@ function renderSetupClanPrompt(promptEl, view, uiState, callbacks) {
   const placed = 12 - me.clanReserve;
   const sel = uiState.setupTerritoryId;
   promptEl.innerHTML = `
-    <div class="prompt-card">
-      <div class="prompt-header">
-        <h3 class="prompt-title">Place Starting Clan (${placed + 1} of 2)</h3>
+    <div class="prompt-card is-compact">
+      <div class="prompt-compact-main">
+        <div class="prompt-header">
+          <h3 class="prompt-title">Place Starting Clan (${placed + 1}/2)</h3>
+        </div>
+        <p class="prompt-body">
+          ${sel ? `Deploy 1 clan to <strong>${esc(tName(view, sel))}</strong>.` : 'Tap any territory to deploy 1 clan.'}
+        </p>
       </div>
-      <p class="prompt-body">
-        Tap any territory on the island to deploy 1 starting clan.
-        ${sel ? `Selected: <strong>${esc(tName(view, sel))}</strong>.` : ''}
-      </p>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-primary" data-confirm ${sel ? '' : 'disabled'}>Confirm Placement</button>
+        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Confirm</button>
       </div>
     </div>`;
   promptEl.querySelector('[data-confirm]')?.addEventListener('click', () => {
@@ -366,16 +368,17 @@ function renderZeroClansPrompt(promptEl, view, uiState, callbacks) {
   const rem = view.pendingChoice?.remaining || 1;
   const sel = uiState.setupTerritoryId;
   promptEl.innerHTML = `
-    <div class="prompt-card">
-      <div class="prompt-header">
-        <h3 class="prompt-title">Zero-Clans Recovery (${rem} clan${rem > 1 ? 's' : ''} left)</h3>
+    <div class="prompt-card is-compact">
+      <div class="prompt-compact-main">
+        <div class="prompt-header">
+          <h3 class="prompt-title">Recovery (${rem} clan${rem > 1 ? 's' : ''} left)</h3>
+        </div>
+        <p class="prompt-body">
+          ${sel ? `Place 1 clan in <strong>${esc(tName(view, sel))}</strong> (no clash).` : '0 clans on board — tap a territory (no clash).'}
+        </p>
       </div>
-      <p class="prompt-body">
-        You began your turn with 0 clans on the board. Tap any territory to place a recovery clan (no clash).
-        ${sel ? `Selected: <strong>${esc(tName(view, sel))}</strong>.` : ''}
-      </p>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-primary" data-confirm ${sel ? '' : 'disabled'}>Place Recovery Clan</button>
+        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Place Clan</button>
       </div>
     </div>`;
   promptEl.querySelector('[data-confirm]')?.addEventListener('click', () => {
@@ -870,7 +873,7 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
     <div class="prompt-card" data-testid="targeting-prompt">
       <div class="prompt-header">
         <h3 class="prompt-title">${esc(def.name)}</h3>
-        <button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 10px" data-cancel-target>Cancel</button>
+        <button type="button" class="btn btn-ghost btn-compact-h" data-cancel-target>Cancel</button>
       </div>
       <p class="prompt-body">${body}</p>
       ${extraControls}
