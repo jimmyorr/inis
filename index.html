@@ -7,7 +7,8 @@
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-6RNVL7JZVJ');
+    // Leave out the query string: it can hold a private room code
+    gtag('config', 'G-6RNVL7JZVJ', { page_location: location.origin + location.pathname });
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />

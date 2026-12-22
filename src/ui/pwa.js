@@ -9,6 +9,7 @@ let deferredInstallPrompt = null;
 let waitingWorker = null;
 let wakeLockSentinel = null;
 let wakeLockDesired = false;
+let wakeLockPending = false;
 let initialized = false;
 
 export function isStandalone() {
@@ -58,16 +59,24 @@ export function applyPendingUpdate() {
 }
 
 async function requestWakeLockInternal() {
-  if (!wakeLockDesired || wakeLockSentinel || document.visibilityState !== 'visible') return;
+  if (!wakeLockDesired || wakeLockSentinel || wakeLockPending || document.visibilityState !== 'visible') return;
   if (!('wakeLock' in navigator) || !navigator.wakeLock?.request) return;
+  wakeLockPending = true;
   try {
     const sentinel = await navigator.wakeLock.request('screen');
+    if (!wakeLockDesired) {
+      // The game ended while the request was in flight
+      sentinel.release?.().catch(() => {});
+      return;
+    }
     wakeLockSentinel = sentinel;
     sentinel.addEventListener('release', () => {
       if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
     });
   } catch {
     // Low battery / unsupported / blocked — fail silently
+  } finally {
+    wakeLockPending = false;
   }
 }
 

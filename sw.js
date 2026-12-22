@@ -5,7 +5,7 @@
  * - Atomic versioned precache of the complete app shell & ES module graph so offline works immediately.
  * - Cross-origin requests (Google Analytics, Cloudflare Worker API/WebSockets) bypass SW completely.
  * - Navigations and local static assets use network-first (`cache: 'no-cache'` revalidation) so new
- *   deploys appear immediately without needing to bump `CACHE_NAME`, falling back to cache offline.
+ *   deploys appear immediately without needing to bump `CACHE_NAME`, falling back to cache offline or after 3 seconds.
  * - On updates, waits quietly until the UI sends `{ type: 'SKIP_WAITING' }` so active games are never disrupted.
  *
  * Note: Only bump `CACHE_NAME` / edit `PRECACHE_URLS` when adding or removing precached files.
@@ -13,6 +13,12 @@
 
 const CACHE_PREFIX = 'inis-pwa-';
 const CACHE_NAME = `${CACHE_PREFIX}v2`;
+
+/** How long to wait for the network before using the saved copy. */
+const NETWORK_TIMEOUT_MS = 3000;
+/** After a fallback, how long the rest of the page load keeps using saved copies. */
+const PREFER_CACHE_MS = 15000;
+let preferCacheUntil = 0;
 
 const PRECACHE_URLS = [
   './',
@@ -90,47 +96,59 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/sw.js')) return;
 
-  // HTML navigations: network-first (revalidated), falling back to cached shell (ignoring ?room=XXXX)
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      (async () => {
-        try {
-          const networkResp = await fetch(url.href, {
-            cache: 'no-cache',
-            credentials: 'same-origin',
-          });
-          if (networkResp && networkResp.ok && networkResp.type === 'basic') {
-            const cache = await caches.open(CACHE_NAME);
-            cache.put('./index.html', networkResp.clone()).catch(() => {});
-          }
-          return networkResp;
-        } catch {
-          const cached = await caches.match('./index.html', { ignoreSearch: true });
-          if (cached) return cached;
-          const rootCached = await caches.match('./', { ignoreSearch: true });
-          if (rootCached) return rootCached;
-          throw new Error('Offline and no cached app shell available.');
-        }
-      })()
-    );
-    return;
+  const isNavigation = req.mode === 'navigate';
+  event.respondWith(networkFirst(event, isNavigation));
+});
+
+/**
+ * Network-first with a time limit. On a very weak signal the saved copy is served instead of
+ * waiting, and the rest of that page load then comes from the cache too, so one load doesn't mix
+ * files from two versions.
+ */
+async function networkFirst(event, isNavigation) {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (isNavigation) preferCacheUntil = 0;
+  else if (Date.now() < preferCacheUntil) {
+    const cached = await caches.match(req);
+    if (cached) return cached;
   }
 
-  // Same-origin static assets: network-first (revalidated) so deploys show up immediately, cache fallback offline
-  event.respondWith(
-    (async () => {
-      try {
-        const networkResp = await fetch(req, { cache: 'no-cache' });
-        if (networkResp && networkResp.ok && networkResp.type === 'basic') {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(req, networkResp.clone()).catch(() => {});
-        }
-        return networkResp;
-      } catch {
-        const cached = await caches.match(req, { ignoreSearch: false });
-        if (cached) return cached;
-        throw new Error(`Offline and not cached: ${url.pathname}`);
-      }
-    })()
-  );
-});
+  let timedOut = false;
+  const network = (async () => {
+    const resp = isNavigation
+      ? await fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' })
+      : await fetch(req, { cache: 'no-cache' });
+    if (!timedOut && resp.ok && resp.type === 'basic') {
+      const cache = await caches.open(CACHE_NAME);
+      // Navigations share one shell entry, ignoring ?room=XXXX
+      cache.put(isNavigation ? './index.html' : req, resp.clone()).catch(() => {});
+    }
+    return resp;
+  })();
+  network.catch(() => {});
+
+  let timer;
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), NETWORK_TIMEOUT_MS);
+  });
+  try {
+    const resp = await Promise.race([network, limit]);
+    if (resp) return resp;
+  } catch {
+    // Offline: fall through to the cache
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const cached = isNavigation
+    ? (await caches.match('./index.html')) || (await caches.match('./'))
+    : await caches.match(req);
+  if (cached) {
+    timedOut = true;
+    preferCacheUntil = Date.now() + PREFER_CACHE_MS;
+    return cached;
+  }
+  // Nothing saved: keep waiting for the network (rejects if we're offline)
+  return network;
+}
