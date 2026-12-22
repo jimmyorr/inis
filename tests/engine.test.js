@@ -998,6 +998,33 @@ test('Every single Action, Advantage, and Epic Tale card executes cleanly with l
   }
 });
 
+test('End-of-turn reactions are offered after cards whose effect finishes the turn itself', () => {
+  for (const cardId of ['action.bard', 'action.sanctuary', 'action.master_craftsman', 'action.emissaries', 'action.new_clans']) {
+    const s = makeSeasonFixture(3, 980);
+    for (const p of s.players) p.hand = [];
+    setClans(s, 'T0', { [s.players[0].color]: 2 });
+    s.players[0].hand = [cardId, 'action.citadel'];
+    s.players[1].hand = ['epic.lug_samildanach'];
+    const n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId } }).state;
+    assert.equal(n.pending.kind, 'REACTION', `Lug Samildanach is offered after ${cardId}`);
+    assert.equal(n.pending.playerId, 'p1');
+    const taken = applyAction(n, 'p1', { type: 'REACT', payload: { cardId: 'epic.lug_samildanach' } }).state;
+    assert.ok(taken.players[1].hand.includes(cardId));
+  }
+});
+
+test('An Epic Tale that draws cards is never reshuffled into its own draw', () => {
+  const s = makeSeasonFixture(3, 981);
+  for (const p of s.players) p.hand = [];
+  s.players[0].hand = ['epic.tuans_memory'];
+  s.epicDeck = [];
+  s.epicDiscard = ['epic.eriu', 'epic.balors_eye'];
+  const n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.tuans_memory' } }).state;
+  assert.equal(n.pendingChoice.kind, 'CHOOSE_EPIC_KEEP');
+  assert.deepEqual([...n.pendingChoice.cards].sort(), ['epic.balors_eye', 'epic.eriu']);
+  assert.deepEqual(n.epicDiscard, ['epic.tuans_memory']);
+});
+
 // ---------------------------------------------------------------------------
 // 7. Multiplayer Readiness: JSON Round-Trip, Seeded Replay Hash, Strict Validation, Zero Redaction Leaks
 // ---------------------------------------------------------------------------

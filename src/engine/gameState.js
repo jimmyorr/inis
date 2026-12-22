@@ -213,6 +213,7 @@ export function createInitialState({
     availableAdvantages: [],
     draft: null,
     lastSeasonPlay: null,
+    resolvingCardId: null,
     clash: null,
     reaction: null,
     reactionStack: [],
@@ -522,12 +523,15 @@ export function removeCardFromHand(player, cardId) {
 
 /**
  * Draws 1 raw Epic Tale card ID from `epicDeck` (reshuffling `epicDiscard` if empty).
+ * A card whose effect is still resolving stays in the discard pile, so it can never draw itself.
  */
 export function drawRawEpicCard(state, events = null) {
   if (state.epicDeck.length === 0) {
-    if (state.epicDiscard.length === 0) return null;
-    state.epicDeck = shuffleInPlace(state, [...state.epicDiscard]);
-    state.epicDiscard = [];
+    const held = state.epicDiscard.filter((cid) => cid === state.resolvingCardId);
+    const pool = state.epicDiscard.filter((cid) => cid !== state.resolvingCardId);
+    if (pool.length === 0) return null;
+    state.epicDeck = shuffleInPlace(state, pool);
+    state.epicDiscard = held;
     addLog(state, 'SYSTEM', 'Epic Tale discard pile reshuffled into a new deck.');
     pushEvent(events, 'EPIC_DECK_RESHUFFLED', {});
   }

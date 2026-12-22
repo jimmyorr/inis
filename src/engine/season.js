@@ -276,6 +276,7 @@ function resolveMoorFreeAction(state, player, payload, events) {
  */
 export function finishSeasonTurn(state, events = null) {
   if (state.phase === 'GAME_OVER') return;
+  state.resolvingCardId = null;
   const current = state.players[state.currentPlayerIndex];
   const order = getTurnOrderIds(state, state.currentPlayerIndex);
   const validSeasonPlay =

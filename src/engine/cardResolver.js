@@ -417,8 +417,11 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
  * Resolves a Season card after it has passed the CounterPlay window uncancelled.
  */
 export function resolveSeasonCardPlay(state, player, cardId, payload = {}, events = null) {
-  const paused = executeCardEffect(state, player, cardId, payload, events);
+  // Discard first: many effects finish the turn themselves, and the end-of-turn reactions
+  // (Lug Samildanach, Stone Circle, Master Craftsman) look for the played card in the discard pile.
   discardCardToZone(state, cardId);
+  state.resolvingCardId = cardId;
+  const paused = executeCardEffect(state, player, cardId, payload, events);
 
   if (paused || state.clash || state.pendingChoice || state.reaction || state.phase === 'GAME_OVER') {
     return;
