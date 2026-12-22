@@ -420,7 +420,12 @@ export class InisRoom {
       case 'leave':
         err = leaveSeat(room, att.seat);
         if (!err) {
-          this.setAttachment(ws, { seat: null, spectate: true });
+          // Covers other tabs holding the same seat too, so none of them keeps playing it
+          for (const other of this.liveSockets()) {
+            if (this.getAttachment(other).seat === att.seat) {
+              this.setAttachment(other, { seat: null, spectate: true });
+            }
+          }
           maybeStartRematch(room);
         }
         break;

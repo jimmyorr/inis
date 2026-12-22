@@ -341,6 +341,7 @@ export class RoomConnection {
     this._clearTimers();
     this._dropSocket();
     this.nextRetryAt = 0;
+    this._welcomed = false;
     this.handlers.onStatus(isRetry ? 'reconnecting' : 'connecting', { attempt: this.attempt, nextRetryAt: 0 });
 
     let ws;
@@ -391,6 +392,7 @@ export class RoomConnection {
       }
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'welcome') {
+        this._welcomed = true;
         if (msg.protocolVersion !== PROTOCOL_VERSION && !this._warnedVersion) {
           // Server and this page run different game versions (e.g. right after a deploy)
           this._warnedVersion = true;
@@ -420,6 +422,12 @@ export class RoomConnection {
           playerId: msg.playerId ?? null,
         });
       } else if (msg.type === 'state') {
+        if (this._welcomed && msg.room && !msg.room.started && msg.room.mySeat === null) {
+          // We gave up our seat in the lobby: keep watching after a reconnect instead of sitting back down
+          this.token = undefined;
+          this.spectate = true;
+          saveRoomToken(this.code, null);
+        }
         this.handlers.onPayload({
           room: msg.room,
           view: msg.view ?? null,

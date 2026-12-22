@@ -13,6 +13,7 @@ import {
   resolveServerUrl,
   saveLastOnlineRoom,
   savePlayerName,
+  saveRoomToken,
 } from '../mp/client.js';
 import { normalizeRoomCode } from '../mp/protocol.js';
 
@@ -99,6 +100,7 @@ export class OnlineSession {
     seed = null,
     botSpeed = '1x',
     serverUrl = null,
+    beforeOpen = () => {},
   } = {}) {
     const baseUrl = serverUrl || resolveServerUrl();
     savePlayerName(humanName);
@@ -108,11 +110,23 @@ export class OnlineSession {
       seed,
       botSpeed,
     });
+    this._switchRoom(code, beforeOpen);
     this._openConnection({ serverUrl: baseUrl, code, humanName });
     return code;
   }
 
-  async joinRoom({ code, humanName = 'Player', serverUrl = null, skipCheck = false, spectate = false } = {}) {
+  /**
+   * `beforeOpen` (here and in `createRoom`) runs once the server has confirmed the room, just before
+   * connecting. Until then the current room, if any, is left untouched, so a mistyped code is harmless.
+   */
+  async joinRoom({
+    code,
+    humanName = 'Player',
+    serverUrl = null,
+    skipCheck = false,
+    spectate = false,
+    beforeOpen = () => {},
+  } = {}) {
     const baseUrl = serverUrl || resolveServerUrl();
     const normalized = normalizeRoomCode(code);
     if (!normalized) {
@@ -122,8 +136,15 @@ export class OnlineSession {
     if (!skipCheck) {
       await checkOnlineRoom(baseUrl, normalized);
     }
+    this._switchRoom(normalized, beforeOpen);
     this._openConnection({ serverUrl: baseUrl, code: normalized, humanName, spectate });
     return normalized;
+  }
+
+  /** Properly leaves the current room (the AI covers a game in progress) before entering another. */
+  _switchRoom(nextCode, beforeOpen) {
+    if (this._code && this._code !== nextCode) this.leaveRoom();
+    beforeOpen();
   }
 
   _openConnection({ serverUrl, code, humanName, spectate = false }) {
@@ -258,6 +279,8 @@ export class OnlineSession {
     if (this._conn && seated && (room.started || room.mySeat > 0)) {
       // In the lobby this frees the seat; mid-game the AI takes over at once so nobody waits on us
       this._conn.send({ type: 'leave' });
+      // A lobby seat is freed for good, so its token is useless from here on
+      if (!room.started) saveRoomToken(this._code, null);
     }
     // Leaving a game in progress keeps the "Recent room" shortcut so the seat can be taken back
     if (!(seated && room.started && room.phase !== 'GAME_OVER')) saveLastOnlineRoom(null);

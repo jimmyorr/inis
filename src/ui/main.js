@@ -359,6 +359,18 @@ function leaveOnlineRoom(showNotice = true) {
   renderAll();
 }
 
+/** Switches the screen to online play. Runs only once the server has confirmed the room. */
+function enterOnlineMode() {
+  uiState.mode = 'ONLINE';
+  session = onlineSession;
+  currentView = null;
+  uiState.hasActiveGame = false;
+  uiState.onlineRoom = null;
+  uiState.onlineStatus = 'connecting';
+  uiState.emoteMenuOpen = false;
+  uiState.emoteBubbles = {};
+}
+
 async function createAndEnterOnlineRoom({ playerCount, humanName }) {
   if (uiState.onlineBusy) return;
   uiState.onlineBusy = 'create';
@@ -366,23 +378,15 @@ async function createAndEnterOnlineRoom({ playerCount, humanName }) {
   uiState.menuPlayerCount = playerCount;
   renderModalsOnly();
   try {
-    uiState.mode = 'ONLINE';
-    session = onlineSession;
-    currentView = null;
-    uiState.hasActiveGame = false;
-    uiState.onlineRoom = null;
-    uiState.onlineStatus = 'connecting';
-    const code = await onlineSession.createRoom({ playerCount, humanName });
+    const code = await onlineSession.createRoom({ playerCount, humanName, beforeOpen: enterOnlineMode });
     uiState.onlineCode = code;
     uiState.modal = null;
     uiState.onlineBusy = null;
     syncRoomUrlParam(code);
     renderAll();
   } catch (err) {
-    uiState.mode = 'SOLO';
-    session = localSession;
+    // Whatever was on screen (a solo game or another room) is still running, so leave it alone
     uiState.onlineBusy = null;
-    uiState.onlineStatus = 'closed';
     showToast(err?.message || 'Could not create online room.', true);
     renderModalsOnly();
   }
@@ -400,30 +404,22 @@ async function joinAndEnterOnlineRoom({ code, humanName, serverUrl = null, skipC
   if (humanName) uiState.menuOnlineName = humanName;
   renderModalsOnly();
   try {
-    uiState.mode = 'ONLINE';
-    session = onlineSession;
-    currentView = null;
-    uiState.hasActiveGame = false;
-    uiState.onlineRoom = null;
-    uiState.onlineCode = cleanCode;
-    uiState.onlineStatus = 'connecting';
     await onlineSession.joinRoom({
       code: cleanCode,
       humanName: humanName || 'Player',
       serverUrl,
       skipCheck,
       spectate,
+      beforeOpen: enterOnlineMode,
     });
+    uiState.onlineCode = cleanCode;
     uiState.modal = null;
     uiState.onlineBusy = null;
     syncRoomUrlParam(cleanCode);
     renderAll();
   } catch (err) {
-    uiState.mode = 'SOLO';
-    session = localSession;
+    // Whatever was on screen (a solo game or another room) is still running, so leave it alone
     uiState.onlineBusy = null;
-    uiState.onlineCode = null;
-    uiState.onlineStatus = 'closed';
     showToast(err?.message || 'Could not join room.', true);
     renderModalsOnly();
   }

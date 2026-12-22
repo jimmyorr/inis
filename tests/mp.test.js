@@ -844,3 +844,73 @@ test('Bots pause while nobody is connected and resume when someone returns', asy
   await entry.instance.alarm();
   assert.ok((await entry.instance.loadRoom()).seq > seqBefore);
 });
+
+test('A rematch or new game lets the AI cover players who have left', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 3);
+  const a = await joinAs(h, code, { name: 'A' });
+  const b = await joinAs(h, code, { name: 'B' });
+  const c = await joinAs(h, code, { name: 'C' });
+  const { entry } = a;
+  const say = (ws, msg) => entry.instance.webSocketMessage(ws, JSON.stringify(msg));
+  await say(a.ws, { type: 'start' });
+  let room = await entry.instance.loadRoom();
+  finishGame(room);
+  await entry.instance.saveRoom(room);
+
+  await say(c.ws, { type: 'leave' });
+  await say(a.ws, { type: 'rematch' });
+  await say(b.ws, { type: 'rematch' });
+  room = await entry.instance.loadRoom();
+  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.equal(room.seats[2].coveredForHuman, true);
+  assert.equal(room.state.players[2].isBot, true);
+
+  // The seat is still C's to take back
+  const back = await joinAs(h, code, { name: 'C', token: c.welcome.token });
+  assert.equal(back.welcome.seat, 2);
+  room = await entry.instance.loadRoom();
+  assert.equal(room.state.players[2].isBot, false);
+
+  // Same when the host goes through the lobby
+  finishGame(room);
+  await entry.instance.saveRoom(room);
+  await say(back.ws, { type: 'leave' });
+  await say(a.ws, { type: 'lobby' });
+  await say(a.ws, { type: 'start' });
+  room = await entry.instance.loadRoom();
+  assert.equal(room.state.players[2].isBot, true);
+});
+
+test('A player removed while offline comes back as a watcher, not in an open seat', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 3);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const guest = await joinAs(h, code, { name: 'Guest' });
+  await dropSocket(host.entry, guest.ws);
+  await host.entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'kick', seat: 1 }));
+  const back = await joinAs(h, code, { name: 'Guest', token: guest.welcome.token });
+  assert.equal(back.welcome.seat, null);
+  assert.equal(back.welcome.seatLost, true);
+});
+
+test('Leaving a game in one tab stops every tab that holds the seat', async () => {
+  const h = createWorkerHarness();
+  const code = await makeRoom(h.env, 2);
+  const host = await joinAs(h, code, { name: 'Host' });
+  const tab1 = await joinAs(h, code, { name: 'Guest' });
+  const tab2 = await joinAs(h, code, { name: 'Guest', token: tab1.welcome.token });
+  const { entry } = host;
+  await entry.instance.webSocketMessage(host.ws, JSON.stringify({ type: 'start' }));
+  await entry.instance.webSocketMessage(tab1.ws, JSON.stringify({ type: 'leave' }));
+  assert.equal(entry.instance.getAttachment(tab2.ws).seat, null);
+  const room = await entry.instance.loadRoom();
+  assert.match(applyRoomAction(room, 1, { type: 'PASS', payload: {} }).error, /AI is playing/);
+});
+
+test('A malformed seat list is refused instead of throwing', () => {
+  const room = createRoom('ABCD', { playerCount: 3 });
+  joinSeat(room, { name: 'Host' });
+  assert.equal(updateConfig(room, 0, { seats: [{ kind: 'human' }, null] }), 'Invalid seat list.');
+  assert.equal(room.seats.length, 3);
+});

@@ -145,6 +145,7 @@ export function isHostSeat(room, seat) {
  * 2. Otherwise, if in lobby and an open human seat exists, claims the requested or first open seat.
  * 3. Otherwise joins as a read-only spectator (`seat: null`).
  * With `spectate: true`, step 2 is skipped so a visitor can watch without taking an open seat.
+ * It is also skipped for a token that no longer matches: someone the host removed must ask for a seat.
  * `seatLost` is true when a token was offered but no longer matches any seat (removed by the host).
  */
 export function joinSeat(room, opts = {}) {
@@ -183,7 +184,7 @@ function joinSeatInner(room, rawName, token, spectate, requested) {
     }
   }
 
-  if (!room.state && !spectate) {
+  if (!room.state && !spectate && !token) {
     const preferred =
       Number.isInteger(requested) &&
       room.seats[requested]?.kind === 'human' &&
@@ -251,6 +252,20 @@ export function leaveSeat(room, seat) {
   room.seq += 1;
   room.updatedAt = Date.now();
   return null;
+}
+
+/**
+ * Lets the AI play every claimed seat whose owner is away, so a new game never opens waiting on
+ * someone who isn't there. Owners keep their token and take the seat back by returning.
+ */
+function coverAbsentSeats(room) {
+  for (const s of room.seats) {
+    if (s.kind === 'human' && s.token && !s.connected) {
+      s.kind = 'bot';
+      s.coveredForHuman = true;
+      s.connected = true;
+    }
+  }
 }
 
 /**
@@ -341,7 +356,10 @@ export function updateConfig(room, seat, patch = {}) {
     if (patch.seats.length < 2 || patch.seats.length > 4) {
       return 'Inis supports 2 to 4 players.';
     }
-    if (patch.seats[0]?.kind !== 'human') {
+    if (patch.seats.some((s) => !s || typeof s !== 'object')) {
+      return 'Invalid seat list.';
+    }
+    if (patch.seats[0].kind !== 'human') {
       return 'Seat 1 must remain human (host).';
     }
     nextSpec = patch.seats;
@@ -396,6 +414,7 @@ function secureRandomSeed() {
 }
 
 function startFreshGame(room, { useRoomSeed = true } = {}) {
+  coverAbsentSeats(room);
   const seed =
     useRoomSeed && room.seed !== null && room.seed !== undefined ? room.seed : secureRandomSeed();
   const gameSeats = room.seats.map((s) => ({
@@ -506,6 +525,9 @@ export function applyRoomAction(room, seat, action) {
   const playerId = playerIdForSeat(seat);
   if (!playerId) {
     return { ok: false, error: 'Spectators cannot perform game actions.' };
+  }
+  if (room.seats[seat]?.kind !== 'human') {
+    return { ok: false, error: 'The AI is playing this seat. Rejoin the room to take it back.' };
   }
   try {
     const { state: nextState, events } = applyAction(room.state, playerId, action);
