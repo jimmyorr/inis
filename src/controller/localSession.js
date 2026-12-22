@@ -13,7 +13,7 @@
 import { applyAction, createGame, getPlayerView, redactEvents } from '../engine/index.js';
 import { runBotTurn } from '../ai/runBot.js';
 
-const DEFAULT_STORAGE_KEY = 'finnish_local_save_v1';
+const DEFAULT_STORAGE_KEY = 'finnish_local_save_v2';
 
 export const BOT_SPEED_DELAYS = Object.freeze({
   '1x': 600,

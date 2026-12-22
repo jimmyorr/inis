@@ -2,10 +2,10 @@
  * Modals & Bottom Sheets (`src/ui/modals.js`):
  * - Title / New Game screen (2–4p, Resume Saved Game)
  * - Action Card Draft modal (interactive Hold K / Pass R with full card text & Peek Map)
- * - Pending Choice modal (Fells Toll, Song Tale Keep, Action Swap, Golden Bride Return)
+ * - Pending Choice modal (Fells Toll, Rune Song Keep, Action Swap, Golden Bride Return)
  * - Territory Inspector sheet
  * - Player Victory Breakdown sheet
- * - Table & Discards viewer (Song Tale discard pile, table Homesteads, supplies)
+ * - Table & Discards viewer (Rune Song discard pile, table Homesteads, supplies)
  * - Rules & Victory Reference modal
  * - Game Over / High King Victory celebration modal
  */
@@ -828,7 +828,7 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
           <div class="stat-grid">
             <div class="stat-box"><div class="stat-val">${p.verses}</div><div class="stat-lbl">Verses (wild +1 each)</div></div>
             <div class="stat-box"><div class="stat-val">${p.settlerReserve} / 12</div><div class="stat-lbl">Settlers in Reserve</div></div>
-            <div class="stat-box"><div class="stat-val">${p.actionCount}A · ${p.songCount}E</div><div class="stat-lbl">Hidden Cards</div></div>
+            <div class="stat-box"><div class="stat-val">${p.actionCount}V · ${p.songCount}S</div><div class="stat-lbl">Hidden Cards</div></div>
           </div>
           ${advs ? `<div><strong style="font-size:12px;color:var(--parchment-dim)">Held Homestead Cards:</strong><div class="card-grid" style="margin-top:6px">${advs}</div></div>` : ''}
           ${coveredNote}
@@ -887,7 +887,7 @@ function renderTableModal(modalEl, view, callbacks) {
             <div class="stat-box"><div class="stat-val">${view.grovesRemaining} / 10</div><div class="stat-lbl">Sacred Groves Left</div></div>
             <div class="stat-box"><div class="stat-val">${view.versesRemaining} / 8</div><div class="stat-lbl">Verses Left</div></div>
             <div class="stat-box"><div class="stat-val">${view.songDeckCount}</div><div class="stat-lbl">Song Deck</div></div>
-            <div class="stat-box"><div class="stat-val">${view.actionDiscardCount}</div><div class="stat-lbl">Action Discard</div></div>
+            <div class="stat-box"><div class="stat-val">${view.actionDiscardCount}</div><div class="stat-lbl">Village Discard</div></div>
             <div class="stat-box"><div class="stat-val">${view.unexploredCount}</div><div class="stat-lbl">Unexplored Tiles</div></div>
           </div>
           <div class="rules-section">

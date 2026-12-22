@@ -1,5 +1,5 @@
 /**
- * Comprehensive Node.js Unit Test Suite for the Inis Rules Engine (`tests/engine.test.js`).
+ * Comprehensive Node.js Unit Test Suite for the Finnish Rules Engine (`tests/engine.test.js`).
  * Runs in pure Node.js (`node --test tests/engine.test.js`) with ZERO DOM or browser globals.
  */
 
@@ -81,7 +81,7 @@ function setSettlers(state, tid, settlersObj) {
 // 1. Data & Portability
 // ---------------------------------------------------------------------------
 
-test('Component data counts match Inis base game specification', () => {
+test('Component data counts match Finnish base game specification', () => {
   assert.equal(TERRITORIES.length, 16);
   assert.equal(ACTION_CARDS.length, 17);
   assert.equal(ACTION_CARDS.filter((c) => !c.fourPlayerOnly).length, 13);
@@ -407,7 +407,7 @@ test('Binding Spell cancels declared Action card ONLY, discards it, and prevents
   assert.equal(next.pending.kind, 'SUMMER_TURN', 'Rapids did NOT trigger for canceled Summer card');
   assert.equal(next.pending.playerId, 'p1');
 
-  // Verify Binding Spell CANNOT cancel an Song Tale card (only Ukko the Thunderer can!)
+  // Verify Binding Spell CANNOT cancel a Rune Song card (only Ukko the Thunderer can!)
   const s2 = makeSummerFixture(3, 802);
   setSettlers(s2, 'T0', { [s2.players[0].color]: 1 });
   s2.players[0].hand = ['song.sampsa_sows_the_land'];
@@ -416,10 +416,10 @@ test('Binding Spell cancels declared Action card ONLY, discards it, and prevents
     type: 'PLAY_CARD',
     payload: { cardId: 'song.sampsa_sows_the_land', territoryId: 'T0' },
   }).state;
-  assert.equal(r2.territories.T0.settlers[s2.players[0].color], 2, 'Binding Spell did NOT interrupt Song Tale');
+  assert.equal(r2.territories.T0.settlers[s2.players[0].color], 2, 'Binding Spell did NOT interrupt Rune Song');
 });
 
-test('Ukko the Thunderer cancels Song Tale & Homestead cards; After-Summer Knot fires ONLY after Feud completes', () => {
+test('Ukko the Thunderer cancels Rune Song & Homestead cards; After-Summer Knot fires ONLY after Feud completes', () => {
   const s = makeSummerFixture(3, 803);
   const c0 = s.players[0].color;
   setSettlers(s, 'T0', { [c0]: 1 });
@@ -436,7 +436,7 @@ test('Ukko the Thunderer cancels Song Tale & Homestead cards; After-Summer Knot 
     type: 'REACT',
     payload: { cardId: 'song.ukko_the_thunderer' },
   }).state;
-  assert.equal(next.territories.T0.settlers[c0], 1, 'Ukko the Thunderer canceled Song Tale');
+  assert.equal(next.territories.T0.settlers[c0], 1, 'Ukko the Thunderer canceled Rune Song');
   assert.ok(next.songDiscard.includes('song.sampsa_sows_the_land'));
 
   // Test "After you play a Summer card" waits until AFTER Feud finishes!
@@ -561,7 +561,7 @@ test('Fells entry penalty (settler vs Action vs Fells Homestead) resolves BEFORE
   assert.equal(nAdv.territories.T1.settlers[sAdv.players[0].color], 2, 'Fells Homestead prevented settler loss');
 });
 
-test('River of Tuonela trigger removes 1 settler and draws 1 Song Tale (plus Homestead extra draw)', () => {
+test('River of Tuonela trigger removes 1 settler and draws 1 Rune Song (plus Homestead extra draw)', () => {
   const s = makeSummerFixture(3, 808);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
@@ -584,13 +584,13 @@ test('River of Tuonela trigger removes 1 settler and draws 1 Song Tale (plus Hom
   }).state;
   assert.equal(next.pending.kind, 'CHOICE');
   assert.equal(next.pendingChoice.kind, 'CHOOSE_SONG_KEEP');
-  assert.equal(next.pendingChoice.cards.length, 2, 'Homestead drew 1 extra Song Tale');
+  assert.equal(next.pendingChoice.cards.length, 2, 'Homestead drew 1 extra Rune Song');
 
   next = applyAction(next, 'p0', {
     type: 'RESOLVE_CHOICE',
     payload: { cardId: next.pendingChoice.cards[0] },
   }).state;
-  // Now p1 automatically removed 1 settler and drew 1 Song Tale!
+  // Now p1 automatically removed 1 settler and drew 1 Rune Song!
   assert.equal(next.territories.T0.settlers[c1] || 0, 0);
   assert.equal(next.players[0].hand.length, 1);
   assert.equal(next.players[1].hand.length, 1);
@@ -629,14 +629,14 @@ test('River of Tuonela triggers when the Cranes changes direction, not on Night 
   setSettlers(s, 'T0', { [c0]: 2 });
   s.players[0].hand = ['song.louhi_of_the_north'];
   s.direction = -1;
-  // Louhi of the North reverses turn order -> Gates fires for p0 (2 -> 1 settler, +1 Song Tale).
+  // Louhi of the North reverses turn order -> Gates fires for p0 (2 -> 1 settler, +1 Rune Song).
   const n = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
     payload: { cardId: 'song.louhi_of_the_north', reverseOrder: true, skipFeud: true },
   }).state;
   assert.equal(n.direction, 1);
   assert.equal(n.territories.T0.settlers[c0], 1);
-  assert.ok(n.players[0].hand.some((cid) => cid.startsWith('song.')), 'drew an Song Tale');
+  assert.ok(n.players[0].hand.some((cid) => cid.startsWith('song.')), 'drew a Rune Song');
 });
 
 test('End-of-Summer cleanup: discard Actions, keep Songs, return non-Leader Homesteads, clear Juhannus, reshuffle empty Song deck', () => {
@@ -655,11 +655,11 @@ test('End-of-Summer cleanup: discard Actions, keep Songs, return non-Leader Home
   const next = applyAction(s, 'p0', { type: 'PASS', payload: {} }).state;
   assert.equal(next.round, 2);
   assert.equal(next.territories.T0.hasJuhannus, false, 'Juhannus removed at end of Summer');
-  assert.ok(next.players[0].hand.includes('song.mielikkis_blessing'), 'Song Tale kept across rounds');
+  assert.ok(next.players[0].hand.includes('song.mielikkis_blessing'), 'Rune Song kept across rounds');
   assert.ok(!next.players[0].hand.includes('homestead.rapids'), 'Non-leader Homestead returned');
   assert.ok(next.players[1].hand.includes('homestead.rapids'), 'New Leader p1 took Rapids Homestead');
 
-  // Empty Song Tale deck reshuffles face-up discard cleanly
+  // Empty Rune Song deck reshuffles face-up discard cleanly
   const sEmpty = makeSummerFixture(3, 810);
   sEmpty.songDeck = [];
   sEmpty.songDiscard = ['song.mielikkis_blessing', 'song.louhis_plague'];
@@ -673,10 +673,10 @@ test('End-of-Summer cleanup: discard Actions, keep Songs, return non-Leader Home
 });
 
 // ---------------------------------------------------------------------------
-// 6. Comprehensive Card Coverage (Every Action, Homestead, & Song Tale card)
+// 6. Comprehensive Card Coverage (Every Action, Homestead, & Rune Song card)
 // ---------------------------------------------------------------------------
 
-test('Every single Action, Homestead, and Song Tale card executes cleanly with legal effects', () => {
+test('Every single Action, Homestead, and Rune Song card executes cleanly with legal effects', () => {
   // --- Action cards ---
   // Sage cannot be played as last Action card
   {
@@ -836,7 +836,7 @@ test('Every single Action, Homestead, and Song Tale card executes cleanly with l
       payload: { cardId: n.pendingChoice.actionCardIds[0] },
     }).state;
 
-    // Forest + Rock Paintings + Forge Hand Knot after Song Tale
+    // Forest + Rock Paintings + Forge Hand Knot after Rune Song
     const sE = makeSummerFixture(3, 905);
     setTerritoryDef(sE, 'T0', 'territory.rock_paintings');
     setSettlers(sE, 'T0', { [sE.players[0].color]: 2 });
@@ -883,7 +883,7 @@ test('Every single Action, Homestead, and Song Tale card executes cleanly with l
     assert.equal(nML.pendingChoice.cards.length, 2);
   }
 
-  // --- Key Song Tale & Feud Knot cards ---
+  // --- Key Rune Song & Feud Knot cards ---
   {
     // Esker + Bog Iron Works + Birch Hill + Ilmarinen’s Armour + Diarmuid & Gráinne + Lemminkäinen’s Mother + Lemminkäinen’s Boast + Raid + Kantele Player + Sung into the Swamp + Kullervo’s Rage + Battle of Moytura + Lemminkäinen’s Duel + Väinämöinen’s Word + Lemminkäinen’s Skis + Sword Bearer Knot
     const s = makeSummerFixture(4, 910);
@@ -945,7 +945,7 @@ test('Every single Action, Homestead, and Song Tale card executes cleanly with l
     }
   }
 
-  // Test all remaining Summer Song Tales smoke execution
+  // Test all remaining Summer Rune Songs smoke execution
   const remainingSongs = [
     'song.mielikkis_blessing',
     'song.tapios_grove',
@@ -1013,7 +1013,7 @@ test('End-of-turn reactions are offered after cards whose effect finishes the tu
   }
 });
 
-test('An Song Tale that draws cards is never reshuffled into its own draw', () => {
+test('A Rune Song that draws cards is never reshuffled into its own draw', () => {
   const s = makeSummerFixture(3, 981);
   for (const p of s.players) p.hand = [];
   s.players[0].hand = ['song.antero_vipunen'];
@@ -1076,7 +1076,7 @@ test('Multiplayer readiness: JSON round-trip, deterministic seeded replay, stric
     assert.ok(!draftJson.includes(oppCard), `Opponent draft card ${oppCard} leaked!`);
   }
 
-  // Summer redaction audit: opponents' Action & Song Tale cards NEVER appear in p0's view!
+  // Summer redaction audit: opponents' Action & Rune Song cards NEVER appear in p0's view!
   const sSummer = makeSummerFixture(3, 8888);
   sSummer.players[0].hand = ['action.kantele_player'];
   sSummer.players[1].hand = ['action.binding_spell', 'song.ukko_the_thunderer'];
@@ -1086,9 +1086,9 @@ test('Multiplayer readiness: JSON round-trip, deterministic seeded replay, stric
   const viewSummerP0 = getPlayerView(sSummer, 'p0');
   const summerJson = JSON.stringify(viewSummerP0);
   assert.ok(!summerJson.includes('action.binding_spell'), 'Opponent Action card leaked');
-  assert.ok(!summerJson.includes('song.ukko_the_thunderer'), 'Opponent Song Tale card leaked');
+  assert.ok(!summerJson.includes('song.ukko_the_thunderer'), 'Opponent Rune Song card leaked');
   assert.ok(!summerJson.includes('action.sword_bearer'), 'Opponent Action card leaked');
-  assert.ok(!summerJson.includes('song.louhis_plague'), 'Opponent Song Tale card leaked');
+  assert.ok(!summerJson.includes('song.louhis_plague'), 'Opponent Rune Song card leaked');
   assert.ok(!summerJson.includes('action.build_hillfort'), 'Set-aside card leaked');
   assert.equal(viewSummerP0.players[1].actionCount, 1);
   assert.equal(viewSummerP0.players[1].songCount, 1);
@@ -1169,7 +1169,7 @@ test('A move into several contested territories never skips the next player when
   assert.deepEqual(checkStateInvariants(next), []);
 });
 
-test('Queued feudes after an instantly-ended feud still run', () => {
+test('Queued feuds after an instantly-ended feud still run', () => {
   const s = makeSummerFixture(3, 9003);
   const [p0, p1] = s.players;
   for (const t of Object.values(s.territories)) {

@@ -2,10 +2,10 @@
  * Authoritative State Redaction (`getPlayerView`) & Legal-Options Projection.
  *
  * Security / Anti-Cheat Boundary (ready for Cloudflare Durable Objects):
- * - NEVER leaks opponents' Action or Song Tale card IDs.
+ * - NEVER leaks opponents' Action or Rune Song card IDs.
  * - NEVER leaks face-down draft packs, leftover draft deck, or set-aside Action card ID.
  * - NEVER leaks deck order (`songDeck`, `unexploredTerritories`) or `rngState`.
- * - NEVER leaks another player's `pendingChoice` drawn Song Tales or private `revealedInfo`.
+ * - NEVER leaks another player's `pendingChoice` drawn Rune Songs or private `revealedInfo`.
  * - Both the UI and the heuristic AI consume EXCLUSIVELY `getPlayerView(state, playerId)`.
  */
 
@@ -38,7 +38,7 @@ import { getLegalReactionCards } from './interrupts.js';
  */
 export function getPlayerView(state, viewerId) {
   const viewer = getPlayer(state, viewerId);
-  const viewerHoldsDruid = Boolean(viewer && viewer.hand.includes('action.sage'));
+  const viewerHoldsSage = Boolean(viewer && viewer.hand.includes('action.sage'));
 
   // Territories with computed Leader and metadata
   const territories = {};
@@ -163,7 +163,7 @@ export function getPlayerView(state, viewerId) {
     };
   }
 
-  // Pending choice view (NEVER leak another player's drawn Song Tales or secret choices)
+  // Pending choice view (NEVER leak another player's drawn Rune Songs or secret choices)
   let choiceView = null;
   if (state.pendingChoice) {
     const ch = state.pendingChoice;
@@ -226,7 +226,7 @@ export function getPlayerView(state, viewerId) {
     songDeckCount: state.songDeck.length,
     songDiscard: [...state.songDiscard],
     actionDiscardCount: state.actionDiscard.length,
-    actionDiscard: viewerHoldsDruid ? [...state.actionDiscard] : null,
+    actionDiscard: viewerHoldsSage ? [...state.actionDiscard] : null,
     hasSetAsideActionCard: Boolean(state.setAsideActionCard),
     availableHomesteads: [...state.availableHomesteads],
     playedHomesteads: [...state.playedHomesteads],

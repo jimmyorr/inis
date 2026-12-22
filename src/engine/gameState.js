@@ -226,7 +226,7 @@ export function createInitialState({
     turnCount: 0,
   };
 
-  // Shuffle Song Tale deck
+  // Shuffle Rune Song deck
   state.songDeck = shuffleInPlace(state, getSongDeckIds());
 
   // Shuffle Territory tiles and place 1 per player
@@ -414,7 +414,7 @@ export function deltaSettlersIn(territory, color, delta) {
 
 /**
  * Places up to `amount` settlers from player's reserve onto `territory`.
- * Placing NEVER triggers Fells toll or Feudes.
+ * Placing NEVER triggers Fells toll or Feuds.
  */
 export function placeSettlers(state, player, territory, amount, events = null) {
   const actual = Math.min(amount, player.settlerReserve);
@@ -493,7 +493,7 @@ export function buildGrove(state, territory, events = null) {
   return true;
 }
 
-export function gainDeed(state, player, events = null) {
+export function gainVerse(state, player, events = null) {
   if (state.versesRemaining <= 0) return false;
   player.verses += 1;
   state.versesRemaining -= 1;
@@ -522,7 +522,7 @@ export function removeCardFromHand(player, cardId) {
 }
 
 /**
- * Draws 1 raw Song Tale card ID from `songDeck` (reshuffling `songDiscard` if empty).
+ * Draws 1 raw Rune Song card ID from `songDeck` (reshuffling `songDiscard` if empty).
  * A card whose effect is still resolving stays in the discard pile, so it can never draw itself.
  */
 export function drawRawSongCard(state, events = null) {

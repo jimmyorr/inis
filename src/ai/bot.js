@@ -318,7 +318,7 @@ function planSummerCard(view, me, cardId, threats) {
       };
       const best = [...present].sort((a, b) => placeValue(b) - placeValue(a) || a.id.localeCompare(b.id))[0];
       const myShort = me.progress.threshold - me.progress.reverence;
-      // Chase Reverence harder the closer we are; otherwise the card is mostly an Song Tale draw.
+      // Chase Reverence harder the closer we are; otherwise the card is mostly a Rune Song draw.
       let score = wantReverence ? 60 + Math.max(0, 5 - myShort) * 8 : 50;
       if (focus !== 'reverence' && myShort >= 3) score -= 12;
       score += placeValue(best);
@@ -591,7 +591,7 @@ function planSummerCard(view, me, cardId, threats) {
     case 'homestead.mire':
       return { cardId, score: 0, payload: {} }; // only play when forced
 
-    // Song Tale Summer cards
+    // Rune Song Summer cards
     case 'song.mielikkis_blessing': {
       const sCount = present.filter((t) => t.groves > 0).length;
       if (reserve === 0 || sCount === 0) return { cardId, score: 0, payload: {} };

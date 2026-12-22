@@ -685,7 +685,7 @@ test('Rematch waits for every connected player, and a player who drops out does 
   await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch' }));
   assert.deepEqual(a.ws.lastMsg().room.rematchVotes, [1]);
   assert.deepEqual(a.ws.lastMsg().room.rematchVoters, [0, 1, 2]);
-  // Changing your mind retreats the vote
+  // Changing your mind withdraws the vote
   await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch', ready: false }));
   assert.deepEqual(a.ws.lastMsg().room.rematchVotes, []);
   await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch' }));

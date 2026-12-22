@@ -949,9 +949,14 @@ function renderModalsOnly() {
 function renderUpdateBanner() {
   if (!updateBannerEl) return;
   if (!uiState.pwaUpdateReady) {
-    updateBannerEl.hidden = true;
-    updateBannerEl.innerHTML = '';
-    boardStageEl?.classList.remove('has-update-banner');
+    if (!updateBannerEl.hidden) {
+      updateBannerEl.hidden = true;
+      updateBannerEl.innerHTML = '';
+      boardStageEl?.classList.remove('has-update-banner');
+    }
+    return;
+  }
+  if (!updateBannerEl.hidden && updateBannerEl.querySelector('[data-pwa-reload]')) {
     return;
   }
   updateBannerEl.innerHTML = `

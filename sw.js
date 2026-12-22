@@ -6,13 +6,15 @@
  * - Cross-origin requests (Google Analytics, Cloudflare Worker API/WebSockets) bypass SW completely.
  * - Navigations and local static assets use network-first (`cache: 'no-cache'` revalidation) so new
  *   deploys appear immediately without needing to bump `CACHE_NAME`, falling back to cache offline or after 3 seconds.
- * - On updates, waits quietly until the UI sends `{ type: 'SKIP_WAITING' }` so active games are never disrupted.
+ * - Activates immediately on install (`skipWaiting`) because all modules are loaded upfront and fetched
+ *   network-first; active tabs are never force-reloaded mid-game.
  *
  * Note: Only bump `CACHE_NAME` / edit `PRECACHE_URLS` when adding or removing precached files.
  */
 
 const CACHE_PREFIX = 'finnish-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const LEGACY_CACHE_PREFIX = 'inis-pwa-';
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 
 /** How long to wait for the network before using the saved copy. */
 const NETWORK_TIMEOUT_MS = 3000;
@@ -60,11 +62,14 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      // Fetch fresh copies so an upgrade never traps stale HTTP-cached modules
-      const requests = PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' }));
-      await cache.addAll(requests);
-    })
+    caches
+      .open(CACHE_NAME)
+      .then(async (cache) => {
+        // Fetch fresh copies so an upgrade never traps stale HTTP-cached modules
+        const requests = PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' }));
+        await cache.addAll(requests);
+      })
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -74,7 +79,11 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .filter(
+            (key) =>
+              (key.startsWith(CACHE_PREFIX) || key.startsWith(LEGACY_CACHE_PREFIX)) &&
+              key !== CACHE_NAME
+          )
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
@@ -84,7 +93,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   }
 });
 
@@ -108,9 +117,10 @@ self.addEventListener('fetch', (event) => {
 async function networkFirst(event, isNavigation) {
   const req = event.request;
   const url = new URL(req.url);
+  const matchOpts = { cacheName: CACHE_NAME };
   if (isNavigation) preferCacheUntil = 0;
   else if (Date.now() < preferCacheUntil) {
-    const cached = await caches.match(req);
+    const cached = await caches.match(req, matchOpts);
     if (cached) return cached;
   }
 
@@ -134,7 +144,7 @@ async function networkFirst(event, isNavigation) {
   });
   try {
     const resp = await Promise.race([network, limit]);
-    if (resp) return resp;
+    if (resp && resp.ok) return resp;
   } catch {
     // Offline: fall through to the cache
   } finally {
@@ -142,8 +152,8 @@ async function networkFirst(event, isNavigation) {
   }
 
   const cached = isNavigation
-    ? (await caches.match('./index.html')) || (await caches.match('./'))
-    : await caches.match(req);
+    ? (await caches.match('./index.html', matchOpts)) || (await caches.match('./', matchOpts))
+    : await caches.match(req, matchOpts);
   if (cached) {
     timedOut = true;
     preferCacheUntil = Date.now() + PREFER_CACHE_MS;

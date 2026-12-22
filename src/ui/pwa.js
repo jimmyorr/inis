@@ -6,7 +6,9 @@
  */
 
 let deferredInstallPrompt = null;
+let swRegistration = null;
 let waitingWorker = null;
+let reloadRequested = false;
 let wakeLockSentinel = null;
 let wakeLockDesired = false;
 let wakeLockPending = false;
@@ -51,8 +53,23 @@ export async function triggerInstallPrompt() {
 }
 
 export function applyPendingUpdate() {
-  if (waitingWorker) {
-    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  reloadRequested = true;
+  const target =
+    (swRegistration?.waiting && swRegistration.waiting.state === 'installed' && swRegistration.waiting) ||
+    (waitingWorker && waitingWorker.state === 'installed' && waitingWorker) ||
+    null;
+
+  if (target) {
+    try {
+      target.postMessage({ type: 'SKIP_WAITING' });
+    } catch {
+      window.location.reload();
+      return;
+    }
+    // Fallback in case controllerchange does not fire (notably iOS WebKit / multi-tab WKWebView)
+    setTimeout(() => {
+      window.location.reload();
+    }, 600);
   } else {
     window.location.reload();
   }
@@ -130,29 +147,51 @@ export function initPwa({
 
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing || !waitingWorker) return;
+    if (refreshing || !reloadRequested) return;
     refreshing = true;
     window.location.reload();
   });
 
   const registerSw = async () => {
     try {
+      const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
       const reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
+      swRegistration = reg;
 
-      if (reg.waiting && navigator.serviceWorker.controller) {
-        waitingWorker = reg.waiting;
+      // Remember whether an update was already triggered during initial page load:
+      // since sw.js is network-first, a fresh navigation already loaded the latest app files,
+      // so only prompt when a new worker arrives *after* the page was opened (or if an older
+      // waiting worker without skipWaiting is stuck).
+      let bootComplete = false;
+      setTimeout(() => {
+        bootComplete = true;
+      }, 4000);
+
+      const notifyIfReady = (worker) => {
+        if (!worker || !hadControllerAtBoot) return;
+        waitingWorker = worker;
         onUpdateReady();
+      };
+
+      const watchInstalling = (installing, fromBoot) => {
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller && !fromBoot) {
+            notifyIfReady(installing);
+          }
+        });
+      };
+
+      if (reg.waiting && hadControllerAtBoot) {
+        // Older worker without skipWaiting() in install: nudge it to take over or let user reload
+        notifyIfReady(reg.waiting);
+      }
+      if (reg.installing) {
+        watchInstalling(reg.installing, true);
       }
 
       reg.addEventListener('updatefound', () => {
-        const installing = reg.installing;
-        if (!installing) return;
-        installing.addEventListener('statechange', () => {
-          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            waitingWorker = installing;
-            onUpdateReady();
-          }
-        });
+        watchInstalling(reg.installing, !bootComplete);
       });
     } catch {
       // Service worker registration failed (e.g. private mode restrictions) — app still works normally

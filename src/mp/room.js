@@ -469,7 +469,7 @@ function startRematchNow(room) {
 }
 
 /**
- * A seated player asks for (or retreats from) a rematch. The new game starts when every connected
+ * A seated player asks for (or withdraws from) a rematch. The new game starts when every connected
  * human is ready. The host can pass `force` to start right away without waiting for the others.
  */
 export function rematchRoomGame(room, seat, opts = {}) {

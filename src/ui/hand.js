@@ -2,7 +2,7 @@
  * Bottom Hand Drawer (`src/ui/hand.js`).
  *
  * Touch-friendly, no hover-only info:
- * - Sorted by Action (green), Homestead (yellow), Song Tale (red).
+ * - Sorted by Action (green), Homestead (yellow), Rune Song (red).
  * - Clear Summer vs. Knot visual badges.
  * - Tapping a card raises it and displays full readable text + explicit "Play" button
  *   (prevents accidental mis-taps on mobile screens).

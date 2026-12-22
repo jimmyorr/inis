@@ -1,9 +1,9 @@
 /**
- * Complete Summer card resolver for all 17 Action, 16 Homestead, and 30 Song Tale cards.
+ * Complete Summer card resolver for all 17 Action, 16 Homestead, and 30 Rune Song cards.
  *
  * Implements:
  * - Card Optimization Rule (resolve as much of a card's effect as legally possible).
- * - Movement batching with Fells entry tolls resolved BEFORE Feudes begin.
+ * - Movement batching with Fells entry tolls resolved BEFORE Feuds begin.
  * - River of Tuonela placement & trigger handling.
  * - Human-readable declaration summaries (shown during Binding Spell / Ukko the Thunderer counter windows).
  */
@@ -54,7 +54,7 @@ export function canPlayCardAsSummer(state, player, cardId) {
   if (!hasSummerHalf(cardId)) return false;
 
   if (cardId === 'action.sage') {
-    // Druid CANNOT be played as your last Action card
+    // Sage CANNOT be played as your last Village card
     return getActionCardsInHand(player).length > 1;
   }
   if (cardId === 'song.maiden_of_pohjola') {
@@ -432,7 +432,7 @@ export function resolveSummerCardPlay(state, player, cardId, payload = {}, event
 
 /**
  * Executes a batch of settler movements from `player`, resolving any Fells entry tolls BEFORE
- * triggering feudes in destination territories.
+ * triggering feuds in destination territories.
  */
 export function startMovementBatch(state, player, moves, startFeudFlag, afterAllMoves, events = null) {
   const validMoves = moves.filter((m) => m.amount > 0 && m.fromTerritoryId !== m.toTerritoryId);
@@ -497,7 +497,7 @@ export function continueMovementBatch(state, batch, events = null) {
     }
   }
 
-  // All moves & Fells tolls finished -> trigger feudes if applicable
+  // All moves & Fells tolls finished -> trigger feuds if applicable
   if (batch.startFeud) {
     const feudTargets = batch.touchedDestinations.filter((tid) => {
       const t = getTerritory(state, tid);
@@ -546,7 +546,7 @@ export function resolveLouhiFeud(state, player, payload, events = null) {
 
 /**
  * Triggers the River of Tuonela territory effect:
- * Each player present in River of Tuonela removes 1 settler from it and draws 1 Song Tale card (if able),
+ * Each player present in River of Tuonela removes 1 settler from it and draws 1 Rune Song card (if able),
  * respecting the River of Tuonela Homestead & Hay Field Homestead Knots.
  */
 export function triggerGatesOfTirNaNog(
@@ -1044,7 +1044,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    // ===================== SONG TALE CARDS (Summer) =====================
+    // ===================== RUNE SONG CARDS (Summer) =====================
 
     case 'song.mielikkis_blessing': {
       let placed = 0;

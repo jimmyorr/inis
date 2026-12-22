@@ -56,7 +56,7 @@ def long_press(page, locator, hold_ms=550):
 
 
 def step_human_through_gameplay(page, label, max_actions=60):
-    """Drives the human player cleanly through Setup, Draft, Summer plays, and Feudes."""
+    """Drives the human player cleanly through Setup, Draft, Summer plays, and Feuds."""
     saw_draft = False
     saw_summer = False
     saw_inspector = False

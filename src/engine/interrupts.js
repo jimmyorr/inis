@@ -16,7 +16,7 @@ import {
   deltaSettlersIn,
   discardCardToZone,
   drawRawSongCard,
-  gainDeed,
+  gainVerse,
   getActionCardsInHand,
   getAdjacentTerritories,
   getSettlersIn,
@@ -441,7 +441,7 @@ export function handleFellsEntry(state, mover, territory, movedAmount, resume, e
 }
 
 /**
- * Draws 1 Song Tale for `player`, offering Hay Field (or River of Tuonela) Knot if held, then resumes `resume`.
+ * Draws 1 Rune Song for `player`, offering Hay Field (or River of Tuonela) Knot if held, then resumes `resume`.
  */
 export function drawSongWithModifiers(state, player, resume, events = null, source = 'NORMAL') {
   openReactionWindow(
@@ -707,7 +707,7 @@ function applyWindowKnotEffect(state, player, cardId, payload, w, events) {
           cardId: w.subjectCardId,
         });
       }
-      gainDeed(state, player, events);
+      gainVerse(state, player, events);
       return false;
     }
 
@@ -734,7 +734,7 @@ function applyWindowKnotEffect(state, player, cardId, payload, w, events) {
 
     case 'song.lemminkainens_boast':
     case 'action.kantele_player': {
-      gainDeed(state, player, events);
+      gainVerse(state, player, events);
       return false;
     }
 

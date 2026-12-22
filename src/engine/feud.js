@@ -9,7 +9,7 @@
  * 5. Resolution Start reaction window (Esker Homestead).
  * 6. Maneuver loop (Strike, Retreat, Feud Knot, Propose Peace).
  * 7. After every maneuver/strike/reaction, check Last Exposed Settler rule (<= 1 exposed player -> end feud!).
- * 8. End Feud: Lemminkäinen’s Mother returns up to 3 settlers; process queued feudes (e.g. Slash and Burn); else finish Summer turn.
+ * 8. End Feud: Lemminkäinen’s Mother returns up to 3 settlers; process queued feuds (e.g. Slash and Burn); else finish Summer turn.
  */
 
 import { getCardDef } from '../data/cards.js';
@@ -810,7 +810,7 @@ function resolveStrikeOutcome(state, target, payload, events) {
 }
 
 /**
- * Ends the active feud, resolves Lemminkäinen’s Mother, launches any queued feudes, or finishes the Summer turn.
+ * Ends the active feud, resolves Lemminkäinen’s Mother, launches any queued feuds, or finishes the Summer turn.
  */
 export function endFeud(state, events = null) {
   const feud = state.feud;
@@ -843,7 +843,7 @@ export function endFeud(state, events = null) {
   pushEvent(events, 'FEUD_ENDED', { territoryId: territory.id });
   state.feud = null;
 
-  // Resolve any queued feudes (e.g. from Slash and Burn spreading into multiple enemy territories).
+  // Resolve any queued feuds (e.g. from Slash and Burn spreading into multiple enemy territories).
   // The rest of the queue travels with the new feud, so if it ends instantly its own endFeud
   // carries on with the remaining territories before the turn finishes.
   while (queued.length > 0) {

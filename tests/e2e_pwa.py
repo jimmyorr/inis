@@ -158,10 +158,21 @@ def main():
                 page.screenshot(path=os.path.join(SCREENSHOT_DIR, "mobile_pwa_menu.png"))
             print("[PWA] Install App prompt CTA OK")
 
-            # 6. Verify FULL OFFLINE reload (both root and ?room=ABCD)
+            # 6. Verify legacy inis-pwa-* caches are cleaned up and SW updates do not leave a stuck banner
+            page.evaluate("""async () => {
+              const legacy = await caches.open('inis-pwa-v3');
+              await legacy.put('./index.html', new Response('stale inis'));
+            }""")
+            # Reload online: confirm update banner is NOT stuck on normal loads
+            page.reload(wait_until="networkidle")
+            assert not page.locator("#update-banner").is_visible(), "Update banner must not appear on normal reload"
+
+            # 7. Verify FULL OFFLINE reload (both root and ?room=ABCD)
             context.set_offline(True)
             page.reload(wait_until="domcontentloaded")
             page.wait_for_selector("[data-testid='menu-modal']", timeout=5000)
+            # Confirm offline reload served Finnish (not the stale inis-pwa-v3 cache!)
+            assert "Finnish" in page.title(), f"Expected Finnish title offline, got {page.title()}"
             # Play a Solo game completely offline!
             page.locator("[data-start-game]").click()
             page.wait_for_selector("g.hex-tile", timeout=5000)
@@ -175,7 +186,7 @@ def main():
             # Check zero horizontal overflow offline too
             dims = page.evaluate("() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })")
             assert dims["sw"] <= dims["iw"], f"Horizontal overflow: {dims}"
-            print("[PWA] Offline reload + offline solo game start + offline ?room=ABCD deep link OK")
+            print("[PWA] Offline reload + legacy cache isolation + offline solo game start + ?room=ABCD OK")
 
             assert len(console_errors) == 0, f"Console errors: {console_errors}"
             assert len(page_errors) == 0, f"Page errors: {page_errors}"

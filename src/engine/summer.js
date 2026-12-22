@@ -4,10 +4,10 @@
  * Handles:
  * - Zero-Settlers Recovery Rule at start of turn (discard 1 Verse if any, place 2 settlers anywhere, no feud)
  * - Playing a Summer card (declaration -> CounterPlay Binding Spell / Ukko the Thunderer -> resolve -> Feud -> TURN_END Knots)
- * - Free Knot action: Pine Heath Homestead (look at opponent's Song Tales without ending turn)
+ * - Free Knot action: Pine Heath Homestead (look at opponent's Rune Songs without ending turn)
  * - Claiming a Seeker token (entire turn action; persists until next Winter)
  * - Passing (does NOT eliminate player; round ends only when all players pass consecutively; Elder must open)
- * - End of Summer cleanup (discard Action cards, keep Song Tales, return Homestead cards if no longer Leader,
+ * - End of Summer cleanup (discard Action cards, keep Rune Songs, return Homestead cards if no longer Leader,
  *   remove Juhannus marker, advance round -> Winter Phase)
  */
 
@@ -271,7 +271,7 @@ function resolveHeathFreeAction(state, player, payload, events) {
 }
 
 /**
- * Called ONLY after a Summer turn's action has completely resolved (including all Feudes!).
+ * Called ONLY after a Summer turn's action has completely resolved (including all Feuds!).
  * Opens the TURN_END reaction window ("After you play a Summer card...", Ilmarinen the Smith, Joukahainen’s Challenge).
  */
 export function finishSummerTurn(state, events = null) {
@@ -328,7 +328,7 @@ export function completeSummerTurn(state, nextTurnPlayerId = null, events = null
 /**
  * End-of-Summer cleanup:
  * - Discard all remaining Action cards facedown
- * - Keep all Song Tale cards
+ * - Keep all Rune Song cards
  * - Return any Homestead card in hand to face-up table pool if player is no longer Leader of its territory
  * - Remove Juhannus marker from board
  * - Increment round and begin Winter Phase

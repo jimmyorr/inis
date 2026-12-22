@@ -2,7 +2,7 @@
  * Complete card definitions (63 playable cards):
  *  - 17 Action cards (13 for 2–3 players; +4 for 4 players)
  *  - 16 Territory Homestead cards
- *  - 30 Song Tale cards
+ *  - 30 Rune Song cards
  * Pure data module — zero DOM or runtime dependencies.
  */
 
