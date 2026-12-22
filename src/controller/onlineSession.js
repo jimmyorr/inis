@@ -223,7 +223,7 @@ export class OnlineSession {
     return this._conn.send({ type: 'start' });
   }
 
-  /** Ask for (or withdraw from) a rematch; it starts once every connected player is ready. */
+  /** Ask for (or retreat from) a rematch; it starts once every connected player is ready. */
   rematch(ready = true) {
     if (!this._conn) return false;
     return this._conn.send({ type: 'rematch', ready });

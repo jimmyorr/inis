@@ -1,65 +1,65 @@
 /**
- * Complete Season card resolver for all 17 Action, 16 Advantage, and 30 Epic Tale cards.
+ * Complete Summer card resolver for all 17 Action, 16 Homestead, and 30 Song Tale cards.
  *
  * Implements:
  * - Card Optimization Rule (resolve as much of a card's effect as legally possible).
- * - Movement batching with Fells entry tolls resolved BEFORE Clashes begin.
+ * - Movement batching with Fells entry tolls resolved BEFORE Feudes begin.
  * - River of Tuonela placement & trigger handling.
  * - Human-readable declaration summaries (shown during Binding Spell / Ukko the Thunderer counter windows).
  */
 
-import { CARD_TYPE, getCardDef, hasSeasonHalf, worstCard } from '../data/cards.js';
+import { CARD_TYPE, getCardDef, hasSummerHalf, worstCard } from '../data/cards.js';
 import { getTerritoryDef } from '../data/territories.js';
 import { nextInt } from './prng.js';
 import {
   addLog,
-  buildCitadel,
-  buildSanctuary,
-  deltaClansIn,
+  buildHillfort,
+  buildGrove,
+  deltaSettlersIn,
   discardCardToZone,
-  drawRawEpicCard,
+  drawRawSongCard,
   getActionCardsInHand,
   getAdjacentTerritories,
-  getClansIn,
-  getEpicCardsInHand,
+  getSettlersIn,
+  getSongCardsInHand,
   getPlayer,
   getPresentTerritories,
   getTerritory,
   getTerritoryByDef,
-  getTotalCitadels,
+  getTotalHillforts,
   getTurnOrderIds,
   getValidExploreHexes,
   hasOpponentsIn,
-  placeClans,
+  placeSettlers,
   placeHexTerritory,
   pushEvent,
   removeCardFromHand,
-  removeClan,
+  removeSettler,
 } from './gameState.js';
-import { getChieftainColor } from './victory.js';
-import { startClash } from './clash.js';
+import { getLeaderColor } from './victory.js';
+import { startFeud } from './feud.js';
 import {
   continueReactionOrResume,
-  drawEpicWithModifiers,
-  handleMountainsEntry,
+  drawSongWithModifiers,
+  handleFellsEntry,
 } from './interrupts.js';
-import { finishSeasonTurn } from './season.js';
-import { continueAssemblyAfterFlock } from './assembly.js';
+import { finishSummerTurn } from './summer.js';
+import { continueWinterAfterCranes } from './winter.js';
 
 /**
- * Returns true if `player` is legally permitted to play `cardId` as a Season turn action right now.
+ * Returns true if `player` is legally permitted to play `cardId` as a Summer turn action right now.
  */
-export function canPlayCardAsSeason(state, player, cardId) {
+export function canPlayCardAsSummer(state, player, cardId) {
   if (!player || !player.hand.includes(cardId)) return false;
-  if (!hasSeasonHalf(cardId)) return false;
+  if (!hasSummerHalf(cardId)) return false;
 
   if (cardId === 'action.sage') {
     // Druid CANNOT be played as your last Action card
     return getActionCardsInHand(player).length > 1;
   }
-  if (cardId === 'epic.maiden_of_pohjola') {
-    // Requires removing 1 of your own clans
-    return Object.values(state.territories).some((t) => getClansIn(t, player.color) > 0);
+  if (cardId === 'song.maiden_of_pohjola') {
+    // Requires removing 1 of your own settlers
+    return Object.values(state.territories).some((t) => getSettlersIn(t, player.color) > 0);
   }
   return true;
 }
@@ -76,7 +76,7 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
     if (!t) throw new Error(`Unknown ${label} territory: ${id}`);
     return t;
   };
-  const mine = (t) => getClansIn(t, color) > 0;
+  const mine = (t) => getSettlersIn(t, color) > 0;
   const fail = (msg) => {
     throw new Error(msg);
   };
@@ -133,15 +133,15 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
       if (fromId) checkMovesOutOf(terr(fromId, 'Slash and Burn source'));
       break;
     }
-    case 'advantage.open_fields': {
-      const plains = getTerritoryByDef(state, 'territory.open_fields');
-      if (plains) checkMovesOutOf(plains);
+    case 'homestead.open_fields': {
+      const fields = getTerritoryByDef(state, 'territory.open_fields');
+      if (fields) checkMovesOutOf(fields);
       break;
     }
     case 'action.wedding_guests': {
       if (has('targetColor') && payload.mode !== 'PLACE' && has('territoryId')) {
         const t = terr(payload.territoryId, 'Wedding Guests');
-        if (payload.targetColor === color || getClansIn(t, payload.targetColor) < 2) {
+        if (payload.targetColor === color || getSettlersIn(t, payload.targetColor) < 2) {
           fail('Wedding Guests can only replace a settler of an opponent with 2+ settlers there.');
         }
       }
@@ -178,16 +178,16 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
         fail('Forge Hand must discard a card from your hand.');
       }
       break;
-    case 'advantage.foggy_lake':
+    case 'homestead.foggy_lake':
       if (Array.isArray(payload.cardIds)) {
         const acts = getActionCardsInHand(player);
         if (payload.cardIds.some((cid) => !acts.includes(cid))) fail('Foggy Lake can only discard your Village cards.');
       }
       break;
-    case 'advantage.pine_heath':
+    case 'homestead.pine_heath':
       checkTargetPlayer();
       break;
-    case 'epic.the_copper_boat': {
+    case 'song.the_copper_boat': {
       if (has('fromTerritoryId') && !mine(terr(payload.fromTerritoryId, "The Copper Boat source"))) {
         fail("The Copper Boat must move your own settlers.");
       }
@@ -198,60 +198,60 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
       }
       break;
     }
-    case 'epic.louhis_plague': {
+    case 'song.louhis_plague': {
       if (has('territoryId')) {
         const t = terr(payload.territoryId, "Louhi’s Plague");
-        if (Object.keys(t.clans).length === 0) fail("Louhi’s Plague needs a territory with settlers.");
-        if (has('targetColor') && getClansIn(t, payload.targetColor) <= 0) fail('That color has no settlers there.');
+        if (Object.keys(t.settlers).length === 0) fail("Louhi’s Plague needs a territory with settlers.");
+        if (has('targetColor') && getSettlersIn(t, payload.targetColor) <= 0) fail('That color has no settlers there.');
       }
       break;
     }
-    case 'epic.sampsa_sows_the_land':
+    case 'song.sampsa_sows_the_land':
       if (has('territoryId')) terr(payload.territoryId, 'Sampsa Sows the Land');
       break;
-    case 'epic.tapios_grove':
+    case 'song.tapios_grove':
       if (has('territoryId')) {
         const t = terr(payload.territoryId, "Tapio’s Grove");
-        if (!mine(t) || t.sanctuaries > 0) fail('Choose a territory where you are present that has no Sacred Grove.');
+        if (!mine(t) || t.groves > 0) fail('Choose a territory where you are present that has no Sacred Grove.');
       }
       break;
-    case 'epic.the_sampo':
+    case 'song.the_magic_mill':
       if (has('territoryId')) {
-        const t = terr(payload.territoryId, 'The Sampo');
-        if (!mine(t) || t.sanctuaries <= 0) fail('Choose a territory where you are present that has a Sacred Grove.');
-        if (has('targetColor') && (payload.targetColor === color || getClansIn(t, payload.targetColor) <= 0)) {
+        const t = terr(payload.territoryId, 'The Magic Mill');
+        if (!mine(t) || t.groves <= 0) fail('Choose a territory where you are present that has a Sacred Grove.');
+        if (has('targetColor') && (payload.targetColor === color || getSettlersIn(t, payload.targetColor) <= 0)) {
           fail('That opponent has no settlers there.');
         }
       }
       break;
-    case 'epic.vainamoinens_kantele':
-    case 'epic.maiden_of_pohjola':
+    case 'song.vainamoinens_kantele':
+    case 'song.maiden_of_pohjola':
       if (has('territoryId') && !mine(terr(payload.territoryId, 'target'))) {
         fail('Choose a territory where you are present.');
       }
       break;
-    case 'epic.louhi_of_the_north':
-      if (has('territoryId') && !payload.skipClash) {
+    case 'song.louhi_of_the_north':
+      if (has('territoryId') && !payload.skipFeud) {
         const t = terr(payload.territoryId, 'Louhi of the North');
-        if (Object.keys(t.clans).length < 2) fail('Louhi of the North needs a territory with 2+ players present.');
+        if (Object.keys(t.settlers).length < 2) fail('Louhi of the North needs a territory with 2+ players present.');
         if (has('instigatorId')) {
           const inst = getPlayer(state, payload.instigatorId);
-          if (!inst || getClansIn(t, inst.color) <= 0) fail('The aggressor must be present there.');
+          if (!inst || getSettlersIn(t, inst.color) <= 0) fail('The aggressor must be present there.');
         }
       }
       break;
-    case 'epic.the_great_oak':
+    case 'song.the_great_oak':
       if (has('amount') && (payload.amount < 1 || payload.amount > 2)) fail('The Great Oak places 1 or 2 settlers.');
       break;
-    case 'epic.the_world_egg':
+    case 'song.the_world_egg':
       checkExploreHex();
       break;
-    case 'epic.hiisis_elk': {
+    case 'song.hiisis_elk': {
       const fromId = payload.fromTerritoryId || payload.territoryId;
       if (fromId) {
         const f = terr(fromId, "Hiisi’s Elk source");
         if (!mine(f) || !hasOpponentsIn(f, color)) fail('Choose a territory where you and an opponent are present.');
-        if (has('targetColor') && (payload.targetColor === color || getClansIn(f, payload.targetColor) <= 0)) {
+        if (has('targetColor') && (payload.targetColor === color || getSettlersIn(f, payload.targetColor) <= 0)) {
           fail('That opponent has no settlers there.');
         }
         if (has('toTerritoryId') && !f.adjacent.includes(payload.toTerritoryId)) {
@@ -283,10 +283,10 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
     case 'action.build_hillfort': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
-        if (!t || getClansIn(t, player.color) <= 0) {
+        if (!t || getSettlersIn(t, player.color) <= 0) {
           throw new Error('Build a Hillfort must target a territory where you are present.');
         }
-        if (!getTerritoryDef(t.defId)?.canBuildCitadel) {
+        if (!getTerritoryDef(t.defId)?.canBuildHillfort) {
           throw new Error('Cannot build a Hillfort in the Mire.');
         }
         return `${player.name} declares Build a Hillfort in ${tName(t.id)}.`;
@@ -296,7 +296,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
     case 'action.hallow_grove': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
-        if (!t || getClansIn(t, player.color) <= 0) {
+        if (!t || getSettlersIn(t, player.color) <= 0) {
           throw new Error('Hallow a Grove must target a territory where you are present.');
         }
         return `${player.name} declares Hallow a Grove in ${tName(t.id)}.`;
@@ -306,7 +306,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
     case 'action.juhannus': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
-        if (!t || getClansIn(t, player.color) <= 0 || t.sanctuaries <= 0) {
+        if (!t || getSettlersIn(t, player.color) <= 0 || t.groves <= 0) {
           throw new Error('Juhannus must target a territory where you are present with a Sacred Grove.');
         }
         return `${player.name} declares Juhannus in ${tName(t.id)}.`;
@@ -326,7 +326,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       const from = payload.fromTerritoryId || payload.territoryId;
       if (from) {
         const t = getTerritory(state, from);
-        if (!t || getClansIn(t, player.color) <= 0) {
+        if (!t || getSettlersIn(t, player.color) <= 0) {
           throw new Error('Slash and Burn must start from a territory where you have settlers.');
         }
         const destTxt = payload.toTerritoryId ? ` → ${tName(payload.toTerritoryId)}` : '';
@@ -342,7 +342,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
         : [];
       for (const id of ids) {
         const t = getTerritory(state, id);
-        if (!t || getClansIn(t, player.color) <= 0) {
+        if (!t || getSettlersIn(t, player.color) <= 0) {
           throw new Error('New Settlers must place settlers in territories where you are present.');
         }
       }
@@ -352,7 +352,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
     case 'action.wedding_guests': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
-        if (!t || getClansIn(t, player.color) <= 0) {
+        if (!t || getSettlersIn(t, player.color) <= 0) {
           throw new Error('Wedding Guests must target a territory where you are present.');
         }
         return `${player.name} declares Wedding Guests in ${tName(t.id)}.`;
@@ -368,7 +368,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
     case 'action.sword_bearer': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
-        if (!t || getClansIn(t, player.color) <= 0 || !hasOpponentsIn(t, player.color)) {
+        if (!t || getSettlersIn(t, player.color) <= 0 || !hasOpponentsIn(t, player.color)) {
           throw new Error('Sword Bearer must target a contested territory where you are present.');
         }
         return `${player.name} declares Sword Bearer in ${tName(t.id)}.`;
@@ -379,7 +379,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       if (payload.fromTerritoryId && payload.toTerritoryId) {
         const f = getTerritory(state, payload.fromTerritoryId);
         const to = getTerritory(state, payload.toTerritoryId);
-        if (!f || !to || getClansIn(f, player.color) <= 0 || !f.adjacent.includes(to.id)) {
+        if (!f || !to || getSettlersIn(f, player.color) <= 0 || !f.adjacent.includes(to.id)) {
           throw new Error('Ski Runner must move 1 settler to an adjacent territory.');
         }
         return `${player.name} declares Ski Runner (${tName(f.id)} → ${tName(to.id)}).`;
@@ -390,19 +390,19 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       const targetTxt = payload.targetPlayerId ? ` on ${pName(payload.targetPlayerId)}` : '';
       return `${player.name} declares Trackers${targetTxt}.`;
     }
-    case 'epic.the_copper_boat': {
+    case 'song.the_copper_boat': {
       if (payload.fromTerritoryId && payload.toTerritoryId) {
         return `${player.name} declares The Copper Boat (${tName(payload.fromTerritoryId)} → ${tName(payload.toTerritoryId)}).`;
       }
       return `${player.name} declares The Copper Boat.`;
     }
-    case 'epic.louhis_plague': {
+    case 'song.louhis_plague': {
       if (payload.territoryId) {
         return `${player.name} declares Louhi’s Plague in ${tName(payload.territoryId)}.`;
       }
       return `${player.name} declares Louhi’s Plague.`;
     }
-    case 'epic.sampsa_sows_the_land': {
+    case 'song.sampsa_sows_the_land': {
       if (payload.territoryId) {
         return `${player.name} declares Sampsa Sows the Land in ${tName(payload.territoryId)}.`;
       }
@@ -414,27 +414,27 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
 }
 
 /**
- * Resolves a Season card after it has passed the CounterPlay window uncancelled.
+ * Resolves a Summer card after it has passed the CounterPlay window uncancelled.
  */
-export function resolveSeasonCardPlay(state, player, cardId, payload = {}, events = null) {
+export function resolveSummerCardPlay(state, player, cardId, payload = {}, events = null) {
   // Discard first: many effects finish the turn themselves, and the end-of-turn reactions
   // (Ilmarinen the Smith, Rock Paintings, Forge Hand) look for the played card in the discard pile.
   discardCardToZone(state, cardId);
   state.resolvingCardId = cardId;
   const paused = executeCardEffect(state, player, cardId, payload, events);
 
-  if (paused || state.clash || state.pendingChoice || state.reaction || state.phase === 'GAME_OVER') {
+  if (paused || state.feud || state.pendingChoice || state.reaction || state.phase === 'GAME_OVER') {
     return;
   }
 
-  finishSeasonTurn(state, events);
+  finishSummerTurn(state, events);
 }
 
 /**
- * Executes a batch of clan movements from `player`, resolving any Fells entry tolls BEFORE
- * triggering clashes in destination territories.
+ * Executes a batch of settler movements from `player`, resolving any Fells entry tolls BEFORE
+ * triggering feudes in destination territories.
  */
-export function startMovementBatch(state, player, moves, startClashFlag, afterAllMoves, events = null) {
+export function startMovementBatch(state, player, moves, startFeudFlag, afterAllMoves, events = null) {
   const validMoves = moves.filter((m) => m.amount > 0 && m.fromTerritoryId !== m.toTerritoryId);
   if (validMoves.length === 0) {
     continueReactionOrResume(state, afterAllMoves, events);
@@ -445,7 +445,7 @@ export function startMovementBatch(state, player, moves, startClashFlag, afterAl
     playerId: player.id,
     remainingMoves: validMoves,
     touchedDestinations: [],
-    startClash: startClashFlag,
+    startFeud: startFeudFlag,
     afterAllMoves,
   };
   continueMovementBatch(state, batch, events);
@@ -460,19 +460,19 @@ export function continueMovementBatch(state, batch, events = null) {
     const to = getTerritory(state, mv.toTerritoryId);
     if (!from || !to || from.id === to.id) continue;
 
-    const actual = Math.min(mv.amount, getClansIn(from, player.color));
+    const actual = Math.min(mv.amount, getSettlersIn(from, player.color));
     if (actual <= 0) continue;
 
-    deltaClansIn(from, player.color, -actual);
-    deltaClansIn(to, player.color, actual);
+    deltaSettlersIn(from, player.color, -actual);
+    deltaSettlersIn(to, player.color, actual);
     const fromName = getTerritoryDef(from.defId)?.name || from.id;
     const toName = getTerritoryDef(to.defId)?.name || to.id;
     addLog(
       state,
-      'CLANS',
+      'SETTLERS',
       `${player.name} moved ${actual} settler${actual > 1 ? 's' : ''} from ${fromName} to ${toName}.`
     );
-    pushEvent(events, 'CLANS_MOVED', {
+    pushEvent(events, 'SETTLERS_MOVED', {
       playerId: player.id,
       fromTerritoryId: from.id,
       toTerritoryId: to.id,
@@ -483,9 +483,9 @@ export function continueMovementBatch(state, batch, events = null) {
       batch.touchedDestinations.push(to.id);
     }
 
-    // Fells entry toll MUST resolve before any clash in Fells!
+    // Fells entry toll MUST resolve before any feud in Fells!
     if (to.defId === 'territory.fells') {
-      handleMountainsEntry(
+      handleFellsEntry(
         state,
         player,
         to,
@@ -497,15 +497,15 @@ export function continueMovementBatch(state, batch, events = null) {
     }
   }
 
-  // All moves & Fells tolls finished -> trigger clashes if applicable
-  if (batch.startClash) {
-    const clashTargets = batch.touchedDestinations.filter((tid) => {
+  // All moves & Fells tolls finished -> trigger feudes if applicable
+  if (batch.startFeud) {
+    const feudTargets = batch.touchedDestinations.filter((tid) => {
       const t = getTerritory(state, tid);
-      return t && getClansIn(t, player.color) > 0 && hasOpponentsIn(t, player.color);
+      return t && getSettlersIn(t, player.color) > 0 && hasOpponentsIn(t, player.color);
     });
-    if (clashTargets.length > 0) {
-      // Start the first clash only; the others are queued on it and run one after another.
-      startClash(state, clashTargets[0], player.id, events, clashTargets.slice(1));
+    if (feudTargets.length > 0) {
+      // Start the first feud only; the others are queued on it and run one after another.
+      startFeud(state, feudTargets[0], player.id, events, feudTargets.slice(1));
       return;
     }
   }
@@ -514,31 +514,31 @@ export function continueMovementBatch(state, batch, events = null) {
 }
 
 /**
- * Louhi of the North's optional clash: start a clash in a contested territory with a chosen instigator.
- * Returns true if a clash started (flow paused), false otherwise.
+ * Louhi of the North's optional feud: start a feud in a contested territory with a chosen instigator.
+ * Returns true if a feud started (flow paused), false otherwise.
  */
-export function resolveMorriganClash(state, player, payload, events = null) {
+export function resolveLouhiFeud(state, player, payload, events = null) {
   const color = player.color;
-  if (payload.skipClash) return false;
+  if (payload.skipFeud) return false;
   const contested = Object.values(state.territories).filter(
-    (t) => Object.keys(t.clans).length >= 2
+    (t) => Object.keys(t.settlers).length >= 2
   );
   const t =
     (payload.territoryId && contested.find((x) => x.id === payload.territoryId)) ||
     contested.sort(
       (a, b) =>
-        (getClansIn(b, color) > 0 ? 1 : 0) - (getClansIn(a, color) > 0 ? 1 : 0) ||
-        getClansIn(b, color) - getClansIn(a, color)
+        (getSettlersIn(b, color) > 0 ? 1 : 0) - (getSettlersIn(a, color) > 0 ? 1 : 0) ||
+        getSettlersIn(b, color) - getSettlersIn(a, color)
     )[0];
   if (!t) return false;
   const instigator =
     (payload.instigatorId &&
       getPlayer(state, payload.instigatorId) &&
-      getClansIn(t, getPlayer(state, payload.instigatorId).color) > 0 &&
+      getSettlersIn(t, getPlayer(state, payload.instigatorId).color) > 0 &&
       getPlayer(state, payload.instigatorId)) ||
-    (getClansIn(t, color) > 0 ? player : state.players.find((p) => getClansIn(t, p.color) > 0));
+    (getSettlersIn(t, color) > 0 ? player : state.players.find((p) => getSettlersIn(t, p.color) > 0));
   if (instigator) {
-    startClash(state, t.id, instigator.id, events);
+    startFeud(state, t.id, instigator.id, events);
     return true;
   }
   return false;
@@ -546,8 +546,8 @@ export function resolveMorriganClash(state, player, payload, events = null) {
 
 /**
  * Triggers the River of Tuonela territory effect:
- * Each player present in River of Tuonela removes 1 clan from it and draws 1 Epic Tale card (if able),
- * respecting the River of Tuonela Advantage & Hay Field Advantage Triskels.
+ * Each player present in River of Tuonela removes 1 settler from it and draws 1 Song Tale card (if able),
+ * respecting the River of Tuonela Homestead & Hay Field Homestead Knots.
  */
 export function triggerGatesOfTirNaNog(
   state,
@@ -562,8 +562,8 @@ export function triggerGatesOfTirNaNog(
 
   const finishAfter = () => {
     if (!afterTirNaNog) return;
-    if (afterTirNaNog.kind === 'ASSEMBLY_CONTINUE') {
-      continueAssemblyAfterFlock(state, events);
+    if (afterTirNaNog.kind === 'WINTER_CONTINUE') {
+      continueWinterAfterCranes(state, events);
     } else {
       continueReactionOrResume(state, afterTirNaNog, events);
     }
@@ -576,10 +576,10 @@ export function triggerGatesOfTirNaNog(
 
   let queue = remainingPlayerIds;
   if (queue === null) {
-    const order = getTurnOrderIds(state, state.brennIndex);
+    const order = getTurnOrderIds(state, state.elderIndex);
     queue = order.filter((pid) => {
       const p = getPlayer(state, pid);
-      return p && getClansIn(territory, p.color) > 0;
+      return p && getSettlersIn(territory, p.color) > 0;
     });
     if (queue.length > 0) {
       addLog(
@@ -597,10 +597,10 @@ export function triggerGatesOfTirNaNog(
   while (queue.length > 0) {
     const pid = queue.shift();
     const player = getPlayer(state, pid);
-    if (!player || getClansIn(territory, player.color) <= 0) continue;
+    if (!player || getSettlersIn(territory, player.color) <= 0) continue;
 
-    removeClan(state, territory, player.color, events);
-    drawEpicWithModifiers(
+    removeSettler(state, territory, player.color, events);
+    drawSongWithModifiers(
       state,
       player,
       {
@@ -622,23 +622,23 @@ export function triggerGatesOfTirNaNog(
 // Helpers for choosing default targets when payload omits optional details
 // ---------------------------------------------------------------------------
 
-function spareClans(territory, color) {
-  const mine = getClansIn(territory, color);
+function spareSettlers(territory, color) {
+  const mine = getSettlersIn(territory, color);
   if (mine <= 1) return mine;
-  return getChieftainColor(territory) === color || !hasOpponentsIn(territory, color)
+  return getLeaderColor(territory) === color || !hasOpponentsIn(territory, color)
     ? mine - 1
     : mine;
 }
 
 function destScore(territory, color) {
-  const present = getClansIn(territory, color) > 0;
+  const present = getSettlersIn(territory, color) > 0;
   const opp = hasOpponentsIn(territory, color);
-  return (present ? 0 : 100) + (opp ? 10 : 30) + (territory.sanctuaries || 0) * 6;
+  return (present ? 0 : 100) + (opp ? 10 : 30) + (territory.groves || 0) * 6;
 }
 
 function weakestPresent(state, color) {
   return getPresentTerritories(state, color).sort(
-    (a, b) => getClansIn(a, color) - getClansIn(b, color) || a.id.localeCompare(b.id)
+    (a, b) => getSettlersIn(a, color) - getSettlersIn(b, color) || a.id.localeCompare(b.id)
   )[0] || null;
 }
 
@@ -664,7 +664,7 @@ function exploreNewTile(state, payload, events) {
 }
 
 /**
- * Executes a Season card's effect. Returns `true` if the card opened an async continuation
+ * Executes a Summer card's effect. Returns `true` if the card opened an async continuation
  * (reaction window, pending choice, or movement batch).
  */
 function executeCardEffect(state, player, cardId, payload, events) {
@@ -674,32 +674,32 @@ function executeCardEffect(state, player, cardId, payload, events) {
     // ===================== ACTION CARDS =====================
 
     case 'action.kantele_player': {
-      drawEpicWithModifiers(state, player, { kind: 'FINISH_SEASON_TURN' }, events);
+      drawSongWithModifiers(state, player, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
     }
 
     case 'action.build_hillfort': {
       const candidates = getPresentTerritories(state, color).filter(
-        (t) => getTerritoryDef(t.defId)?.canBuildCitadel
+        (t) => getTerritoryDef(t.defId)?.canBuildHillfort
       );
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
-        candidates.sort((a, b) => (a.citadels === 0 ? 0 : 1) - (b.citadels === 0 ? 0 : 1) || b.id.localeCompare(a.id))[0];
+        candidates.sort((a, b) => (a.hillforts === 0 ? 0 : 1) - (b.hillforts === 0 ? 0 : 1) || b.id.localeCompare(a.id))[0];
       if (!t) return false;
-      const built = buildCitadel(state, t, events);
+      const built = buildHillfort(state, t, events);
       if (built) {
-        const advId = getTerritoryDef(t.defId)?.advantageCardId;
-        if (advId && !state.playedAdvantages.includes(advId) && !player.hand.includes(advId)) {
+        const advId = getTerritoryDef(t.defId)?.homesteadCardId;
+        if (advId && !state.playedHomesteads.includes(advId) && !player.hand.includes(advId)) {
           for (const other of state.players) removeCardFromHand(other, advId);
-          const availIdx = state.availableAdvantages.indexOf(advId);
-          if (availIdx >= 0) state.availableAdvantages.splice(availIdx, 1);
+          const availIdx = state.availableHomesteads.indexOf(advId);
+          if (availIdx >= 0) state.availableHomesteads.splice(availIdx, 1);
           player.hand.push(advId);
           addLog(
             state,
             'CARD',
             `${player.name} claimed the ${getCardDef(advId).name} Homestead card.`
           );
-          pushEvent(events, 'ADVANTAGE_TAKEN', { playerId: player.id, cardId: advId });
+          pushEvent(events, 'HOMESTEAD_TAKEN', { playerId: player.id, cardId: advId });
         }
       }
       return false;
@@ -708,7 +708,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
     case 'action.muster': {
       const allTerritories = Object.values(state.territories);
       const reachable = allTerritories.filter((t) =>
-        getAdjacentTerritories(state, t).some((a) => getClansIn(a, color) > 0)
+        getAdjacentTerritories(state, t).some((a) => getSettlersIn(a, color) > 0)
       );
       const toId = payload.toTerritoryId || payload.territoryId;
       const to =
@@ -716,42 +716,42 @@ function executeCardEffect(state, player, cardId, payload, events) {
         reachable.sort((a, b) => destScore(b, color) - destScore(a, color) || a.id.localeCompare(b.id))[0];
       if (!to) return false;
 
-      const adjSources = getAdjacentTerritories(state, to).filter((a) => getClansIn(a, color) > 0);
+      const adjSources = getAdjacentTerritories(state, to).filter((a) => getSettlersIn(a, color) > 0);
       const moves = [];
       if (Array.isArray(payload.moves) && payload.moves.length > 0) {
         for (const mv of payload.moves) {
           const src = adjSources.find((a) => a.id === mv.fromTerritoryId);
           if (!src) continue;
-          const n = Math.min(Number(mv.amount) || 0, getClansIn(src, color));
+          const n = Math.min(Number(mv.amount) || 0, getSettlersIn(src, color));
           if (n > 0) moves.push({ fromTerritoryId: src.id, toTerritoryId: to.id, amount: n });
         }
       } else if (payload.fromTerritoryId) {
         const src = adjSources.find((a) => a.id === payload.fromTerritoryId);
         if (src) {
-          const n = payload.amount > 0 ? Math.min(Number(payload.amount), getClansIn(src, color)) : Math.max(1, spareClans(src, color));
+          const n = payload.amount > 0 ? Math.min(Number(payload.amount), getSettlersIn(src, color)) : Math.max(1, spareSettlers(src, color));
           moves.push({ fromTerritoryId: src.id, toTerritoryId: to.id, amount: n });
         }
       } else {
         for (const src of adjSources) {
-          const n = spareClans(src, color);
+          const n = spareSettlers(src, color);
           if (n > 0) moves.push({ fromTerritoryId: src.id, toTerritoryId: to.id, amount: n });
         }
         if (moves.length === 0 && adjSources.length > 0) {
-          const bestSrc = [...adjSources].sort((a, b) => getClansIn(b, color) - getClansIn(a, color))[0];
+          const bestSrc = [...adjSources].sort((a, b) => getSettlersIn(b, color) - getSettlersIn(a, color))[0];
           moves.push({ fromTerritoryId: bestSrc.id, toTerritoryId: to.id, amount: 1 });
         }
       }
 
       if (moves.length === 0) return false;
-      startMovementBatch(state, player, moves, true, { kind: 'FINISH_SEASON_TURN' }, events);
+      startMovementBatch(state, player, moves, true, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
     }
 
     case 'action.talkoot': {
       for (const t of getPresentTerritories(state, color)) {
-        const cits = getTotalCitadels(t);
-        if (cits > 0 && player.clanReserve > 0) {
-          placeClans(state, player, t, cits, events);
+        const cits = getTotalHillforts(t);
+        if (cits > 0 && player.settlerReserve > 0) {
+          placeSettlers(state, player, t, cits, events);
         }
       }
       return false;
@@ -778,27 +778,27 @@ function executeCardEffect(state, player, cardId, payload, events) {
     case 'action.into_the_wild': {
       const tile = exploreNewTile(state, payload, events);
       if (!tile) return false;
-      placeClans(state, player, tile, 1, events);
+      placeSettlers(state, player, tile, 1, events);
       return false;
     }
 
     case 'action.juhannus': {
-      const candidates = getPresentTerritories(state, color).filter((t) => t.sanctuaries > 0);
+      const candidates = getPresentTerritories(state, color).filter((t) => t.groves > 0);
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
         candidates[0];
       if (!t) return false;
       // Only 1 Juhannus marker exists on the board
       for (const other of Object.values(state.territories)) {
-        other.hasFestival = false;
-        other.festivalUsed = false;
+        other.hasJuhannus = false;
+        other.juhannusUsed = false;
       }
-      t.hasFestival = true;
-      t.festivalUsed = false;
-      placeClans(state, player, t, 1, events);
+      t.hasJuhannus = true;
+      t.juhannusUsed = false;
+      placeSettlers(state, player, t, 1, events);
       const tName = getTerritoryDef(t.defId)?.name || t.id;
       addLog(state, 'TERRITORY', `${player.name} placed the Juhannus marker in ${tName}.`);
-      pushEvent(events, 'FESTIVAL_PLACED', { playerId: player.id, territoryId: t.id });
+      pushEvent(events, 'JUHANNUS_PLACED', { playerId: player.id, territoryId: t.id });
       return false;
     }
 
@@ -814,7 +814,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         discardCardToZone(state, discardId);
         addLog(state, 'CARD', `${player.name} discarded 1 card for Forge Hand.`);
       }
-      drawEpicWithModifiers(state, player, { kind: 'FINISH_SEASON_TURN' }, events);
+      drawSongWithModifiers(state, player, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
     }
 
@@ -823,23 +823,23 @@ function executeCardEffect(state, player, cardId, payload, events) {
       const fromId = payload.fromTerritoryId || payload.territoryId;
       const from =
         (fromId && present.find((t) => t.id === fromId)) ||
-        present.sort((a, b) => spareClans(b, color) - spareClans(a, color) || getClansIn(b, color) - getClansIn(a, color))[0];
+        present.sort((a, b) => spareSettlers(b, color) - spareSettlers(a, color) || getSettlersIn(b, color) - getSettlersIn(a, color))[0];
       if (!from) return false;
       const moves = buildMoveOutMoves(state, player, from, payload);
       if (moves.length === 0) return false;
-      startMovementBatch(state, player, moves, true, { kind: 'FINISH_SEASON_TURN' }, events);
+      startMovementBatch(state, player, moves, true, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
     }
 
     case 'action.wedding_guests': {
-      if (player.clanReserve <= 0) return false;
+      if (player.settlerReserve <= 0) return false;
       const present = getPresentTerritories(state, color);
-      const canReplaceIn = (t, oppColor) => oppColor !== color && getClansIn(t, oppColor) >= 2;
+      const canReplaceIn = (t, oppColor) => oppColor !== color && getSettlersIn(t, oppColor) >= 2;
       const t =
         (payload.territoryId && present.find((x) => x.id === payload.territoryId)) ||
         present.sort((a, b) => {
-          const aRep = Object.keys(a.clans).some((c) => canReplaceIn(a, c)) ? 1 : 0;
-          const bRep = Object.keys(b.clans).some((c) => canReplaceIn(b, c)) ? 1 : 0;
+          const aRep = Object.keys(a.settlers).some((c) => canReplaceIn(a, c)) ? 1 : 0;
+          const bRep = Object.keys(b.settlers).some((c) => canReplaceIn(b, c)) ? 1 : 0;
           return bRep - aRep || a.id.localeCompare(b.id);
         })[0];
       if (!t) return false;
@@ -847,14 +847,14 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (payload.mode !== 'PLACE') {
         const victimColor =
           (payload.targetColor && canReplaceIn(t, payload.targetColor) && payload.targetColor) ||
-          Object.entries(t.clans)
+          Object.entries(t.settlers)
             .filter(([c, cnt]) => c !== color && cnt >= 2)
             .sort((a, b) => b[1] - a[1])[0]?.[0];
         if (victimColor) {
-          removeClan(state, t, victimColor, events);
+          removeSettler(state, t, victimColor, events);
         }
       }
-      placeClans(state, player, t, 1, events);
+      placeSettlers(state, player, t, 1, events);
       return false;
     }
 
@@ -867,22 +867,22 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (ids.length > 0) {
         let left = 2;
         for (const tid of ids) {
-          if (left <= 0 || player.clanReserve <= 0) break;
+          if (left <= 0 || player.settlerReserve <= 0) break;
           const t = getTerritory(state, tid);
-          if (t && getClansIn(t, color) > 0) {
-            placeClans(state, player, t, 1, events);
+          if (t && getSettlersIn(t, color) > 0) {
+            placeSettlers(state, player, t, 1, events);
             left -= 1;
           }
         }
-        if (left > 0 && ids.length === 1 && player.clanReserve > 0) {
+        if (left > 0 && ids.length === 1 && player.settlerReserve > 0) {
           const t = getTerritory(state, ids[0]);
-          if (t && getClansIn(t, color) > 0) placeClans(state, player, t, left, events);
+          if (t && getSettlersIn(t, color) > 0) placeSettlers(state, player, t, left, events);
         }
       } else {
         for (let i = 0; i < 2; i++) {
-          if (player.clanReserve <= 0) break;
+          if (player.settlerReserve <= 0) break;
           const w = weakestPresent(state, color);
-          if (w) placeClans(state, player, w, 1, events);
+          if (w) placeSettlers(state, player, w, 1, events);
         }
       }
       return false;
@@ -894,13 +894,13 @@ function executeCardEffect(state, player, cardId, payload, events) {
         (payload.territoryId && present.find((x) => x.id === payload.territoryId)) ||
         present.sort(
           (a, b) =>
-            (getChieftainColor(b) === color ? 1 : 0) - (getChieftainColor(a) === color ? 1 : 0) ||
-            a.sanctuaries - b.sanctuaries
+            (getLeaderColor(b) === color ? 1 : 0) - (getLeaderColor(a) === color ? 1 : 0) ||
+            a.groves - b.groves
         )[0];
       if (t) {
-        buildSanctuary(state, t, events);
+        buildGrove(state, t, events);
       }
-      drawEpicWithModifiers(state, player, { kind: 'FINISH_SEASON_TURN' }, events);
+      drawSongWithModifiers(state, player, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
     }
 
@@ -936,17 +936,17 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (payload.fromTerritoryId && payload.toTerritoryId) {
         const from = getTerritory(state, payload.fromTerritoryId);
         const to = getTerritory(state, payload.toTerritoryId);
-        if (from && to && from.adjacent.includes(to.id) && getClansIn(from, color) > 0) {
+        if (from && to && from.adjacent.includes(to.id) && getSettlersIn(from, color) > 0) {
           const amount =
             payload.amount > 0
-              ? Math.min(Number(payload.amount), getClansIn(from, color))
-              : Math.max(1, spareClans(from, color));
+              ? Math.min(Number(payload.amount), getSettlersIn(from, color))
+              : Math.max(1, spareSettlers(from, color));
           startMovementBatch(
             state,
             player,
             [{ fromTerritoryId: from.id, toTerritoryId: to.id, amount }],
             true,
-            { kind: 'FINISH_SEASON_TURN' },
+            { kind: 'FINISH_SUMMER_TURN' },
             events
           );
           return true;
@@ -959,19 +959,19 @@ function executeCardEffect(state, player, cardId, payload, events) {
       const candidates = getPresentTerritories(state, color).filter((t) => hasOpponentsIn(t, color));
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
-        candidates.sort((a, b) => getClansIn(b, color) - getClansIn(a, color))[0];
+        candidates.sort((a, b) => getSettlersIn(b, color) - getSettlersIn(a, color))[0];
       if (!t) return false;
-      startClash(state, t.id, player.id, events);
+      startFeud(state, t.id, player.id, events);
       return true;
     }
 
     case 'action.ski_runner': {
       let from = payload.fromTerritoryId ? getTerritory(state, payload.fromTerritoryId) : null;
       let to = payload.toTerritoryId ? getTerritory(state, payload.toTerritoryId) : null;
-      if (!from || getClansIn(from, color) <= 0) {
+      if (!from || getSettlersIn(from, color) <= 0) {
         from = getPresentTerritories(state, color)
           .filter((t) => t.adjacent.length > 0)
-          .sort((a, b) => spareClans(b, color) - spareClans(a, color))[0];
+          .sort((a, b) => spareSettlers(b, color) - spareSettlers(a, color))[0];
       }
       if (!from) return false;
       if (!to || !from.adjacent.includes(to.id)) {
@@ -985,29 +985,29 @@ function executeCardEffect(state, player, cardId, payload, events) {
         player,
         [{ fromTerritoryId: from.id, toTerritoryId: to.id, amount: 1 }],
         false,
-        { kind: 'FINISH_SEASON_TURN' },
+        { kind: 'FINISH_SUMMER_TURN' },
         events
       );
       return true;
     }
 
-    // ===================== ADVANTAGE CARDS (Season) =====================
+    // ===================== HOMESTEAD CARDS (Summer) =====================
 
-    case 'advantage.mire': {
+    case 'homestead.mire': {
       addLog(state, 'CARD', `${player.name} played Mire Homestead (no effect).`);
       return false;
     }
 
-    case 'advantage.open_fields': {
-      const plains = getTerritoryByDef(state, 'territory.open_fields');
-      if (!plains || getClansIn(plains, color) <= 0) return false;
-      const moves = buildMoveOutMoves(state, player, plains, payload);
+    case 'homestead.open_fields': {
+      const fields = getTerritoryByDef(state, 'territory.open_fields');
+      if (!fields || getSettlersIn(fields, color) <= 0) return false;
+      const moves = buildMoveOutMoves(state, player, fields, payload);
       if (moves.length === 0) return false;
-      startMovementBatch(state, player, moves, true, { kind: 'FINISH_SEASON_TURN' }, events);
+      startMovementBatch(state, player, moves, true, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
     }
 
-    case 'advantage.foggy_lake': {
+    case 'homestead.foggy_lake': {
       const myActions = getActionCardsInHand(player);
       let chosen = Array.isArray(payload.cardIds)
         ? payload.cardIds.filter((cid) => myActions.includes(cid))
@@ -1023,110 +1023,110 @@ function executeCardEffect(state, player, cardId, payload, events) {
       addLog(state, 'CARD', `${player.name} discarded ${chosen.length} Village card(s) to Foggy Lake.`);
       const drawn = [];
       for (let i = 0; i < chosen.length; i++) {
-        const c = drawRawEpicCard(state, events);
+        const c = drawRawSongCard(state, events);
         if (c) drawn.push(c);
       }
       if (drawn.length === 0) return false;
       if (drawn.length === 1) {
         player.hand.push(drawn[0]);
         addLog(state, 'CARD', `${player.name} kept 1 Rune Song from Foggy Lake.`);
-        pushEvent(events, 'DREW_EPIC', { playerId: player.id, cardId: drawn[0] });
+        pushEvent(events, 'DREW_SONG', { playerId: player.id, cardId: drawn[0] });
         return false;
       }
       state.pendingChoice = {
-        kind: 'CHOOSE_EPIC_KEEP',
+        kind: 'CHOOSE_SONG_KEEP',
         playerId: player.id,
         cards: drawn,
         sourceName: 'Foggy Lake',
-        resume: { kind: 'FINISH_SEASON_TURN' },
+        resume: { kind: 'FINISH_SUMMER_TURN' },
       };
       state.pending = { kind: 'CHOICE', playerId: player.id };
       return true;
     }
 
-    // ===================== EPIC TALE CARDS (Season) =====================
+    // ===================== SONG TALE CARDS (Summer) =====================
 
-    case 'epic.mielikkis_blessing': {
+    case 'song.mielikkis_blessing': {
       let placed = 0;
       const targets = getPresentTerritories(state, color)
-        .filter((t) => t.sanctuaries > 0)
-        .sort((a, b) => getClansIn(a, color) - getClansIn(b, color));
+        .filter((t) => t.groves > 0)
+        .sort((a, b) => getSettlersIn(a, color) - getSettlersIn(b, color));
       for (const t of targets) {
-        if (placed >= 3 || player.clanReserve <= 0) break;
-        if (placeClans(state, player, t, 1, events) > 0) placed += 1;
+        if (placed >= 3 || player.settlerReserve <= 0) break;
+        if (placeSettlers(state, player, t, 1, events) > 0) placed += 1;
       }
       return false;
     }
 
-    case 'epic.tapios_grove': {
-      const candidates = getPresentTerritories(state, color).filter((t) => t.sanctuaries === 0);
+    case 'song.tapios_grove': {
+      const candidates = getPresentTerritories(state, color).filter((t) => t.groves === 0);
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
-        candidates.sort((a, b) => (getChieftainColor(b) === color ? 1 : 0) - (getChieftainColor(a) === color ? 1 : 0))[0];
+        candidates.sort((a, b) => (getLeaderColor(b) === color ? 1 : 0) - (getLeaderColor(a) === color ? 1 : 0))[0];
       if (!t) return false;
-      placeClans(state, player, t, 1, events);
-      buildSanctuary(state, t, events);
+      placeSettlers(state, player, t, 1, events);
+      buildGrove(state, t, events);
       return false;
     }
 
-    case 'epic.the_sampo': {
-      const candidates = getPresentTerritories(state, color).filter((t) => t.sanctuaries > 0);
+    case 'song.the_magic_mill': {
+      const candidates = getPresentTerritories(state, color).filter((t) => t.groves > 0);
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
-        candidates.sort((a, b) => b.sanctuaries - a.sanctuaries)[0];
+        candidates.sort((a, b) => b.groves - a.groves)[0];
       if (!t) return false;
-      const uses = Math.min(3, t.sanctuaries);
+      const uses = Math.min(3, t.groves);
       const mode = payload.mode || 'AUTO';
       for (let i = 0; i < uses; i++) {
         if (mode === 'PLACE') {
-          placeClans(state, player, t, 1, events);
+          placeSettlers(state, player, t, 1, events);
         } else {
           let rival =
-            payload.targetColor && payload.targetColor !== color && getClansIn(t, payload.targetColor) > 0
+            payload.targetColor && payload.targetColor !== color && getSettlersIn(t, payload.targetColor) > 0
               ? payload.targetColor
-              : Object.entries(t.clans)
+              : Object.entries(t.settlers)
                   .filter(([c, cnt]) => c !== color && cnt > 0)
                   .sort((a, b) => b[1] - a[1])[0]?.[0];
           if (rival) {
-            removeClan(state, t, rival, events);
+            removeSettler(state, t, rival, events);
           } else if (mode !== 'REMOVE') {
-            placeClans(state, player, t, 1, events);
+            placeSettlers(state, player, t, 1, events);
           }
         }
       }
       return false;
     }
 
-    case 'epic.louhis_plague': {
+    case 'song.louhis_plague': {
       let t = payload.territoryId ? getTerritory(state, payload.territoryId) : null;
-      if (!t || Object.keys(t.clans).length === 0) {
+      if (!t || Object.keys(t.settlers).length === 0) {
         t = Object.values(state.territories)
           .filter((x) => hasOpponentsIn(x, color))
           .sort(
             (a, b) =>
-              (getChieftainColor(b) && getChieftainColor(b) !== color ? 1 : 0) -
-                (getChieftainColor(a) && getChieftainColor(a) !== color ? 1 : 0) ||
+              (getLeaderColor(b) && getLeaderColor(b) !== color ? 1 : 0) -
+                (getLeaderColor(a) && getLeaderColor(a) !== color ? 1 : 0) ||
               a.id.localeCompare(b.id)
           )[0];
       }
       if (!t) return false;
       const victim =
-        (payload.targetColor && getClansIn(t, payload.targetColor) > 0 && payload.targetColor) ||
-        Object.entries(t.clans)
+        (payload.targetColor && getSettlersIn(t, payload.targetColor) > 0 && payload.targetColor) ||
+        Object.entries(t.settlers)
           .filter(([c, cnt]) => c !== color && cnt > 0)
           .sort((a, b) => b[1] - a[1])[0]?.[0] ||
-        Object.keys(t.clans)[0];
-      if (victim) removeClan(state, t, victim, events);
+        Object.keys(t.settlers)[0];
+      if (victim) removeSettler(state, t, victim, events);
       return false;
     }
 
-    case 'epic.maiden_of_pohjola': {
+    case 'song.maiden_of_pohjola': {
       const revealed = [];
       for (const opp of state.players) {
         if (opp.id === player.id) continue;
-        const epics = getEpicCardsInHand(opp);
-        if (epics.length === 0) continue;
-        const pick = epics[nextInt(state, epics.length)];
+        const songs = getSongCardsInHand(opp);
+        if (songs.length === 0) continue;
+        const pick = songs[nextInt(state, songs.length)];
         removeCardFromHand(opp, pick);
         revealed.push(pick);
         addLog(
@@ -1137,12 +1137,12 @@ function executeCardEffect(state, player, cardId, payload, events) {
       }
       const removeOwn = () => {
         let own = payload.territoryId ? getTerritory(state, payload.territoryId) : null;
-        if (!own || getClansIn(own, color) <= 0) {
+        if (!own || getSettlersIn(own, color) <= 0) {
           own = getPresentTerritories(state, color).sort(
-            (a, b) => getClansIn(b, color) - getClansIn(a, color)
+            (a, b) => getSettlersIn(b, color) - getSettlersIn(a, color)
           )[0];
         }
-        if (own) removeClan(state, own, color, events);
+        if (own) removeSettler(state, own, color, events);
       };
       if (revealed.length === 0) {
         removeOwn();
@@ -1155,12 +1155,12 @@ function executeCardEffect(state, player, cardId, payload, events) {
         return false;
       }
       state.pendingChoice = {
-        kind: 'CHOOSE_EPIC_KEEP',
+        kind: 'CHOOSE_SONG_KEEP',
         playerId: player.id,
         cards: revealed,
         sourceName: "The Maiden of Pohjola",
         resume: {
-          kind: 'DEIRDRE_REMOVE_CLAN',
+          kind: 'MAIDEN_REMOVE_SETTLER',
           playerId: player.id,
           preferredTerritoryId: payload.territoryId || null,
         },
@@ -1169,46 +1169,46 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'epic.vainamoinens_kantele': {
-      const count = Math.min(3, getEpicCardsInHand(player).length);
+    case 'song.vainamoinens_kantele': {
+      const count = Math.min(3, getSongCardsInHand(player).length);
       for (let i = 0; i < count; i++) {
-        if (player.clanReserve <= 0) break;
+        if (player.settlerReserve <= 0) break;
         const t =
           (payload.territoryId &&
             getTerritory(state, payload.territoryId) &&
-            getClansIn(getTerritory(state, payload.territoryId), color) > 0 &&
+            getSettlersIn(getTerritory(state, payload.territoryId), color) > 0 &&
             getTerritory(state, payload.territoryId)) ||
           weakestPresent(state, color);
-        if (t) placeClans(state, player, t, 1, events);
+        if (t) placeSettlers(state, player, t, 1, events);
       }
       return false;
     }
 
-    case 'epic.antero_vipunen': {
+    case 'song.antero_vipunen': {
       const drawn = [];
       for (let i = 0; i < 3; i++) {
-        const c = drawRawEpicCard(state, events);
+        const c = drawRawSongCard(state, events);
         if (c) drawn.push(c);
       }
       if (drawn.length === 0) return false;
       if (drawn.length === 1) {
         player.hand.push(drawn[0]);
         addLog(state, 'CARD', `${player.name} drew 1 Rune Song with Antero Vipunen.`);
-        pushEvent(events, 'DREW_EPIC', { playerId: player.id, cardId: drawn[0] });
+        pushEvent(events, 'DREW_SONG', { playerId: player.id, cardId: drawn[0] });
         return false;
       }
       state.pendingChoice = {
-        kind: 'CHOOSE_EPIC_KEEP',
+        kind: 'CHOOSE_SONG_KEEP',
         playerId: player.id,
         cards: drawn,
         sourceName: "Antero Vipunen",
-        resume: { kind: 'FINISH_SEASON_TURN' },
+        resume: { kind: 'FINISH_SUMMER_TURN' },
       };
       state.pending = { kind: 'CHOICE', playerId: player.id };
       return true;
     }
 
-    case 'epic.louhi_of_the_north': {
+    case 'song.louhi_of_the_north': {
       if (payload.reverseOrder) {
         state.direction = state.direction === 1 ? -1 : 1;
         addLog(
@@ -1221,19 +1221,19 @@ function executeCardEffect(state, player, cardId, payload, events) {
         pushEvent(events, 'DIRECTION_REVERSED', { direction: state.direction });
         // Turn order changed direction: River of Tuonela's territory effect fires first.
         const tir = getTerritoryByDef(state, 'territory.river_of_tuonela');
-        if (tir && Object.keys(tir.clans).length > 0) {
+        if (tir && Object.keys(tir.settlers).length > 0) {
           triggerGatesOfTirNaNog(state, tir.id, events, null, {
-            kind: 'MORRIGAN_CLASH',
+            kind: 'LOUHI_FEUD',
             playerId: player.id,
             payload,
           });
           return true;
         }
       }
-      return resolveMorriganClash(state, player, payload, events);
+      return resolveLouhiFeud(state, player, payload, events);
     }
 
-    case 'epic.wedding_at_pohjola': {
+    case 'song.wedding_at_pohjola': {
       if (!state.setAsideActionCard) return false;
       const aside = state.setAsideActionCard;
       state.setAsideActionCard = null;
@@ -1243,29 +1243,29 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.the_great_oak': {
-      const cap = getTerritory(state, state.capitalTerritoryId);
+    case 'song.the_great_oak': {
+      const cap = getTerritory(state, state.hearthTerritoryId);
       if (cap) {
         const amt = payload.amount > 0 && payload.amount <= 2 ? Number(payload.amount) : 2;
-        placeClans(state, player, cap, amt, events);
+        placeSettlers(state, player, cap, amt, events);
       }
       return false;
     }
 
-    case 'epic.the_world_egg': {
+    case 'song.the_world_egg': {
       const tile = exploreNewTile(state, payload, events);
       if (!tile) return false;
-      const adjFeeders = getAdjacentTerritories(state, tile).filter((a) => getClansIn(a, color) > 0);
+      const adjFeeders = getAdjacentTerritories(state, tile).filter((a) => getSettlersIn(a, color) > 0);
       const feeder =
         (payload.fromTerritoryId && adjFeeders.find((a) => a.id === payload.fromTerritoryId)) ||
-        adjFeeders.sort((a, b) => spareClans(b, color) - spareClans(a, color))[0];
+        adjFeeders.sort((a, b) => spareSettlers(b, color) - spareSettlers(a, color))[0];
       if (feeder && !payload.skipMove) {
         startMovementBatch(
           state,
           player,
           [{ fromTerritoryId: feeder.id, toTerritoryId: tile.id, amount: 1 }],
           false,
-          { kind: 'FINISH_SEASON_TURN' },
+          { kind: 'FINISH_SUMMER_TURN' },
           events
         );
         return true;
@@ -1273,7 +1273,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.hiisis_elk': {
+    case 'song.hiisis_elk': {
       const candidates = getPresentTerritories(state, color).filter(
         (t) => hasOpponentsIn(t, color) && t.adjacent.length > 0
       );
@@ -1283,22 +1283,22 @@ function executeCardEffect(state, player, cardId, payload, events) {
         candidates[0];
       if (!from) return false;
       const victimColor =
-        (payload.targetColor && payload.targetColor !== color && getClansIn(from, payload.targetColor) > 0 && payload.targetColor) ||
-        Object.entries(from.clans)
+        (payload.targetColor && payload.targetColor !== color && getSettlersIn(from, payload.targetColor) > 0 && payload.targetColor) ||
+        Object.entries(from.settlers)
           .filter(([c, cnt]) => c !== color && cnt > 0)
           .sort((a, b) => b[1] - a[1])[0]?.[0];
       if (!victimColor) return false;
       const adj = getAdjacentTerritories(state, from);
       const to =
         (payload.toTerritoryId && adj.find((a) => a.id === payload.toTerritoryId)) ||
-        adj.sort((a, b) => (getClansIn(a, color) > 0 ? 1 : 0) - (getClansIn(b, color) > 0 ? 1 : 0))[0];
+        adj.sort((a, b) => (getSettlersIn(a, color) > 0 ? 1 : 0) - (getSettlersIn(b, color) > 0 ? 1 : 0))[0];
       if (!to) return false;
-      deltaClansIn(from, victimColor, -1);
-      deltaClansIn(to, victimColor, 1);
+      deltaSettlersIn(from, victimColor, -1);
+      deltaSettlersIn(to, victimColor, 1);
       const owner = state.players.find((p) => p.color === victimColor);
       addLog(
         state,
-        'CLANS',
+        'SETTLERS',
         `Hiisi’s Elk moved 1 settler of ${owner ? owner.name : victimColor} from ${
           getTerritoryDef(from.defId).name
         } to ${getTerritoryDef(to.defId).name} (no feud).`
@@ -1306,7 +1306,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.the_copper_boat': {
+    case 'song.the_copper_boat': {
       const present = getPresentTerritories(state, color);
       const all = Object.values(state.territories);
       let from = payload.fromTerritoryId ? present.find((t) => t.id === payload.fromTerritoryId) : null;
@@ -1316,7 +1316,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (!from) {
         from = present
           .filter((t) => !to || t.id !== to.id)
-          .sort((a, b) => spareClans(b, color) - spareClans(a, color) || getClansIn(b, color) - getClansIn(a, color))[0];
+          .sort((a, b) => spareSettlers(b, color) - spareSettlers(a, color) || getSettlersIn(b, color) - getSettlersIn(a, color))[0];
       }
       if (!from) return false;
       if (!to || to.id === from.id) {
@@ -1325,30 +1325,30 @@ function executeCardEffect(state, player, cardId, payload, events) {
           .sort((a, b) => destScore(b, color) - destScore(a, color))[0];
       }
       if (!to) return false;
-      const maxMove = Math.min(3, getClansIn(from, color));
+      const maxMove = Math.min(3, getSettlersIn(from, color));
       const amount =
-        payload.amount > 0 ? Math.min(maxMove, Number(payload.amount)) : Math.min(maxMove, Math.max(1, spareClans(from, color)));
+        payload.amount > 0 ? Math.min(maxMove, Number(payload.amount)) : Math.min(maxMove, Math.max(1, spareSettlers(from, color)));
       startMovementBatch(
         state,
         player,
         [{ fromTerritoryId: from.id, toTerritoryId: to.id, amount }],
         true,
-        { kind: 'FINISH_SEASON_TURN' },
+        { kind: 'FINISH_SUMMER_TURN' },
         events
       );
       return true;
     }
 
-    case 'epic.sampsa_sows_the_land': {
+    case 'song.sampsa_sows_the_land': {
       const all = Object.values(state.territories);
       const t =
         (payload.territoryId && all.find((x) => x.id === payload.territoryId)) ||
         all.sort((a, b) => destScore(b, color) - destScore(a, color))[0];
-      if (t) placeClans(state, player, t, 1, events);
+      if (t) placeSettlers(state, player, t, 1, events);
       return false;
     }
 
-    case 'epic.the_golden_bride': {
+    case 'song.the_golden_bride': {
       const givers = [];
       for (const opp of state.players) {
         if (opp.id === player.id) continue;
@@ -1384,18 +1384,18 @@ function executeCardEffect(state, player, cardId, payload, events) {
         playerId: player.id,
         recipientIds: givers,
         actionCardIds: myActions,
-        resume: { kind: 'FINISH_SEASON_TURN' },
+        resume: { kind: 'FINISH_SUMMER_TURN' },
       };
       state.pending = { kind: 'CHOICE', playerId: player.id };
       return true;
     }
 
-    case 'epic.vainamoinens_return': {
+    case 'song.vainamoinens_return': {
       for (const t of Object.values(state.territories)) {
-        if (getChieftainColor(t) !== color) continue;
-        const oppCount = Object.entries(t.clans).filter(([c, cnt]) => c !== color && cnt > 0).length;
-        if (oppCount > 0 && player.clanReserve > 0) {
-          placeClans(state, player, t, oppCount, events);
+        if (getLeaderColor(t) !== color) continue;
+        const oppCount = Object.entries(t.settlers).filter(([c, cnt]) => c !== color && cnt > 0).length;
+        if (oppCount > 0 && player.settlerReserve > 0) {
+          placeSettlers(state, player, t, oppCount, events);
         }
       }
       return false;
@@ -1412,7 +1412,7 @@ function buildMoveOutMoves(state, player, from, payload) {
   if (adj.length === 0) return [];
 
   if (Array.isArray(payload.moves) && payload.moves.length > 0) {
-    let available = getClansIn(from, color);
+    let available = getSettlersIn(from, color);
     const out = [];
     for (const mv of payload.moves) {
       if (available <= 0) break;
@@ -1429,8 +1429,8 @@ function buildMoveOutMoves(state, player, from, payload) {
 
   const totalToMove =
     payload.amount > 0
-      ? Math.min(Number(payload.amount), getClansIn(from, color))
-      : Math.max(1, spareClans(from, color));
+      ? Math.min(Number(payload.amount), getSettlersIn(from, color))
+      : Math.max(1, spareSettlers(from, color));
 
   if (payload.toTerritoryId) {
     const dest = adj.find((a) => a.id === payload.toTerritoryId);
@@ -1446,7 +1446,7 @@ function buildMoveOutMoves(state, player, from, payload) {
   let rem = totalToMove;
   for (const d of ranked) {
     if (rem <= 0) break;
-    if (getClansIn(d, color) === 0 && ranked.length > 1) {
+    if (getSettlersIn(d, color) === 0 && ranked.length > 1) {
       moves.push({ fromTerritoryId: from.id, toTerritoryId: d.id, amount: 1 });
       rem -= 1;
     }

@@ -18,7 +18,7 @@ import { renderEmoteHost, renderHud, renderLogDrawer } from './hud.js';
 import { renderHandDock } from './hand.js';
 import {
   computeBoardHighlights,
-  isImmediateSeasonCard,
+  isImmediateSummerCard,
   renderPrompt,
 } from './prompts.js';
 import { renderHelpOverlay, renderModalHost } from './modals.js';
@@ -32,7 +32,7 @@ import {
   triggerInstallPrompt,
 } from './pwa.js';
 
-const BASE_DOCUMENT_TITLE = 'Finnish: Race for the Sampo';
+const BASE_DOCUMENT_TITLE = 'Finnish: Race for the Foxfire';
 
 const hudEl = document.getElementById('hud-top');
 const boardViewportEl = document.getElementById('board-viewport');
@@ -61,8 +61,8 @@ const uiState = {
   selectedCardId: null,
   setupTerritoryId: null,
   targeting: null,
-  withdrawMode: false,
-  withdrawToId: null,
+  retreatMode: false,
+  retreatToId: null,
   draftSelected: [],
   peekMapDuringDraft: false,
   dismissedVictory: false,
@@ -266,8 +266,8 @@ function handleStateUpdate(view) {
     // Reset transient per-step UI selections cleanly when game advances
     uiState.targeting = null;
     uiState.setupTerritoryId = null;
-    uiState.withdrawMode = false;
-    uiState.withdrawToId = null;
+    uiState.retreatMode = false;
+    uiState.retreatToId = null;
     uiState.draftSelected = [];
     uiState.peekMapDuringDraft = false;
     if (!view || view.phase !== 'GAME_OVER') {
@@ -446,7 +446,7 @@ const board = new BoardController(boardViewportEl, boardSvgEl, {
   },
 });
 
-// Universal long-press for HUD badges, cards, draft cards, clash buttons, & player pills
+// Universal long-press for HUD badges, cards, draft cards, feud buttons, & player pills
 installGlobalLongPress({
   onHelpTopic(topic) {
     uiState.helpOverlay = { kind: 'TOPIC', content: getHelpTopic(topic, currentView) };
@@ -508,8 +508,8 @@ function handleTerritoryTap(territoryId) {
   const kind = currentView.pending?.kind;
   const isMine = currentView.legal?.isMyTurn;
 
-  // Setup or Zero-Clans Recovery
-  if (isMine && (kind === 'SETUP_CAPITAL' || kind === 'SETUP_CLAN' || (kind === 'CHOICE' && currentView.pendingChoice?.kind === 'ZERO_CLANS_RECOVERY'))) {
+  // Setup or Zero-Settlers Recovery
+  if (isMine && (kind === 'SETUP_HEARTH' || kind === 'SETUP_SETTLER' || (kind === 'CHOICE' && currentView.pendingChoice?.kind === 'ZERO_SETTLERS_RECOVERY'))) {
     const valid = computeBoardHighlights(currentView, uiState).validTerritoryIds;
     if (valid.includes(territoryId)) {
       uiState.setupTerritoryId = territoryId;
@@ -520,11 +520,11 @@ function handleTerritoryTap(territoryId) {
     return;
   }
 
-  // Clash Withdraw mode
-  if (isMine && kind === 'CLASH_MANEUVER' && uiState.withdrawMode) {
-    const valid = currentView.legal.withdrawTargets || [];
+  // Feud Retreat mode
+  if (isMine && kind === 'FEUD_MANEUVER' && uiState.retreatMode) {
+    const valid = currentView.legal.retreatTargets || [];
     if (valid.includes(territoryId)) {
-      uiState.withdrawToId = territoryId;
+      uiState.retreatToId = territoryId;
       renderAll();
     } else {
       showToast('You can only Retreat to an adjacent territory where you are Leader.', true);
@@ -533,7 +533,7 @@ function handleTerritoryTap(territoryId) {
   }
 
   // Active Card Targeting mode
-  if (isMine && kind === 'SEASON_TURN' && uiState.targeting) {
+  if (isMine && kind === 'SUMMER_TURN' && uiState.targeting) {
     handleTargetingTerritoryTap(territoryId);
     return;
   }
@@ -546,7 +546,7 @@ function handleTerritoryTap(territoryId) {
 function handleExploreHexTap(hex) {
   if (!currentView || !uiState.targeting) return;
   const cid = uiState.targeting.cardId;
-  if (cid === 'action.into_the_wild' || cid === 'epic.the_world_egg') {
+  if (cid === 'action.into_the_wild' || cid === 'song.the_world_egg') {
     uiState.targeting.exploreHex = hex;
     renderAll();
   }
@@ -587,7 +587,7 @@ function handleTargetingTerritoryTap(territoryId) {
     const destT = currentView.territories[territoryId];
     for (const adjId of destT.adjacent) {
       const a = currentView.territories[adjId];
-      const mine = (a?.clans && a.clans[me.color]) || 0;
+      const mine = (a?.settlers && a.settlers[me.color]) || 0;
       if (mine > 0) {
         tg.conquestMoves[adjId] = mine > 1 ? mine - 1 : mine;
       }
@@ -600,8 +600,8 @@ function handleTargetingTerritoryTap(territoryId) {
     cid === 'action.slash_and_burn' ||
     cid === 'action.ski_runner' ||
     cid === 'action.trackers' ||
-    cid === 'epic.the_copper_boat' ||
-    cid === 'epic.hiisis_elk'
+    cid === 'song.the_copper_boat' ||
+    cid === 'song.hiisis_elk'
   ) {
     if (!tg.fromTerritoryId) {
       if (!highlights.validTerritoryIds.includes(territoryId)) {
@@ -610,8 +610,8 @@ function handleTargetingTerritoryTap(territoryId) {
       }
       tg.fromTerritoryId = territoryId;
       tg.toTerritoryId = null;
-      const mine = (currentView.territories[territoryId]?.clans?.[me.color]) || 1;
-      tg.amount = cid === 'epic.the_copper_boat' ? Math.min(3, mine) : mine > 1 ? mine - 1 : 1;
+      const mine = (currentView.territories[territoryId]?.settlers?.[me.color]) || 1;
+      tg.amount = cid === 'song.the_copper_boat' ? Math.min(3, mine) : mine > 1 ? mine - 1 : 1;
       renderAll();
       return;
     }
@@ -631,7 +631,7 @@ function handleTargetingTerritoryTap(territoryId) {
     return;
   }
 
-  if (cid === 'advantage.open_fields') {
+  if (cid === 'homestead.open_fields') {
     if (!highlights.validTerritoryIds.includes(territoryId)) {
       showToast('Select a territory adjacent to the Open Fields.', true);
       return;
@@ -653,7 +653,7 @@ function startPlayCard(cardId) {
   if (!currentView) return;
   uiState.selectedCardId = null;
 
-  if (isImmediateSeasonCard(cardId)) {
+  if (isImmediateSummerCard(cardId)) {
     session.sendAction({ type: 'PLAY_CARD', payload: { cardId } });
     return;
   }
@@ -662,14 +662,14 @@ function startPlayCard(cardId) {
   const tg = { cardId };
 
   // Pre-populate sensible defaults for cards with fixed source or pickers
-  if (cardId === 'advantage.open_fields') {
-    const plains = Object.values(currentView.territories).find((t) => t.defId === 'territory.open_fields');
-    if (plains) {
-      tg.fromTerritoryId = plains.id;
-      const mine = plains.clans?.[me.color] || 1;
+  if (cardId === 'homestead.open_fields') {
+    const fields = Object.values(currentView.territories).find((t) => t.defId === 'territory.open_fields');
+    if (fields) {
+      tg.fromTerritoryId = fields.id;
+      const mine = fields.settlers?.[me.color] || 1;
       tg.amount = mine > 1 ? mine - 1 : 1;
     }
-  } else if (cardId === 'action.into_the_wild' || cardId === 'epic.the_world_egg') {
+  } else if (cardId === 'action.into_the_wild' || cardId === 'song.the_world_egg') {
     const hexes = currentView.validExploreHexes || [];
     if (hexes.length > 0) tg.exploreHex = { q: hexes[0].q, r: hexes[0].r };
   } else if (cardId === 'action.sage') {
@@ -678,10 +678,10 @@ function startPlayCard(cardId) {
   } else if (cardId === 'action.forge_hand') {
     const others = me.hand.filter((c) => c !== cardId);
     if (others.length > 0) tg.discardCardId = others[0];
-  } else if (cardId === 'advantage.foggy_lake') {
+  } else if (cardId === 'homestead.foggy_lake') {
     const acts = me.hand.filter((c) => c.startsWith('action.'));
     tg.cardIds = acts.length > 0 ? [acts[0]] : [];
-  } else if (cardId === 'action.trackers' || cardId === 'advantage.pine_heath') {
+  } else if (cardId === 'action.trackers' || cardId === 'homestead.pine_heath') {
     const opp = currentView.players.find((p) => p.id !== me.id);
     if (opp) tg.targetPlayerId = opp.id;
   } else if (cardId === 'action.wedding_guests') {
@@ -697,7 +697,7 @@ function confirmTargeting() {
   const tg = uiState.targeting;
   const payload = { cardId: tg.cardId };
 
-  if (tg.cardId === 'action.into_the_wild' || tg.cardId === 'epic.the_world_egg') {
+  if (tg.cardId === 'action.into_the_wild' || tg.cardId === 'song.the_world_egg') {
     if (tg.exploreHex) payload.exploreHex = tg.exploreHex;
   } else if (tg.cardId === 'action.new_settlers') {
     payload.territoryIds = tg.territoryIds;
@@ -708,10 +708,10 @@ function confirmTargeting() {
       .map(([fromTerritoryId, amount]) => ({ fromTerritoryId, amount }));
   } else if (
     tg.cardId === 'action.slash_and_burn' ||
-    tg.cardId === 'advantage.open_fields' ||
-    tg.cardId === 'epic.the_copper_boat' ||
+    tg.cardId === 'homestead.open_fields' ||
+    tg.cardId === 'song.the_copper_boat' ||
     tg.cardId === 'action.ski_runner' ||
-    tg.cardId === 'epic.hiisis_elk'
+    tg.cardId === 'song.hiisis_elk'
   ) {
     payload.fromTerritoryId = tg.fromTerritoryId;
     payload.toTerritoryId = tg.toTerritoryId;
@@ -720,7 +720,7 @@ function confirmTargeting() {
     payload.pickCardId = tg.pickCardId;
   } else if (tg.cardId === 'action.forge_hand') {
     payload.discardCardId = tg.discardCardId;
-  } else if (tg.cardId === 'advantage.foggy_lake') {
+  } else if (tg.cardId === 'homestead.foggy_lake') {
     payload.cardIds = tg.cardIds;
   } else if (tg.cardId === 'action.trackers') {
     payload.targetPlayerId = tg.targetPlayerId;
@@ -729,15 +729,15 @@ function confirmTargeting() {
       payload.toTerritoryId = tg.toTerritoryId;
       if (tg.amount) payload.amount = tg.amount;
     }
-  } else if (tg.cardId === 'advantage.pine_heath') {
+  } else if (tg.cardId === 'homestead.pine_heath') {
     payload.targetPlayerId = tg.targetPlayerId;
   } else if (tg.cardId === 'action.wedding_guests') {
     payload.territoryId = tg.territoryId;
     payload.mode = tg.mode || 'REPLACE';
-  } else if (tg.cardId === 'epic.louhi_of_the_north') {
+  } else if (tg.cardId === 'song.louhi_of_the_north') {
     payload.reverseOrder = Boolean(tg.reverseOrder);
     if (tg.territoryId) payload.territoryId = tg.territoryId;
-    else payload.skipClash = true;
+    else payload.skipFeud = true;
   } else if (tg.territoryId) {
     payload.territoryId = tg.territoryId;
   }
@@ -991,20 +991,20 @@ function renderAll() {
       uiState.peekMapDuringDraft = false;
       renderAll();
     },
-    onClaimPretender() {
-      session.sendAction({ type: 'CLAIM_PRETENDER', payload: {} });
+    onClaimSeeker() {
+      session.sendAction({ type: 'CLAIM_SEEKER', payload: {} });
     },
     onPassTurn() {
       session.sendAction({ type: 'PASS', payload: {} });
     },
-    onStartWithdrawMode(defaultDest) {
-      uiState.withdrawMode = true;
-      uiState.withdrawToId = defaultDest || null;
+    onStartRetreatMode(defaultDest) {
+      uiState.retreatMode = true;
+      uiState.retreatToId = defaultDest || null;
       renderAll();
     },
-    onExitWithdrawMode() {
-      uiState.withdrawMode = false;
-      uiState.withdrawToId = null;
+    onExitRetreatMode() {
+      uiState.retreatMode = false;
+      uiState.retreatToId = null;
       renderAll();
     },
     onCancelTargeting() {
@@ -1023,7 +1023,7 @@ function renderAll() {
     onAdjustConquest(fromId, delta) {
       if (!uiState.targeting || !currentView) return;
       const me = currentView.players.find((p) => p.id === currentView.viewerId);
-      const max = currentView.territories[fromId]?.clans?.[me.color] || 0;
+      const max = currentView.territories[fromId]?.settlers?.[me.color] || 0;
       const cur = uiState.targeting.conquestMoves?.[fromId] ?? max;
       uiState.targeting.conquestMoves = {
         ...(uiState.targeting.conquestMoves || {}),
@@ -1035,8 +1035,8 @@ function renderAll() {
       if (!uiState.targeting || !currentView) return;
       const me = currentView.players.find((p) => p.id === currentView.viewerId);
       const fromT = currentView.territories[uiState.targeting.fromTerritoryId];
-      const maxRaw = fromT?.clans?.[me.color] || 1;
-      const maxMove = uiState.targeting.cardId === 'epic.the_copper_boat' ? Math.min(3, maxRaw) : maxRaw;
+      const maxRaw = fromT?.settlers?.[me.color] || 1;
+      const maxMove = uiState.targeting.cardId === 'song.the_copper_boat' ? Math.min(3, maxRaw) : maxRaw;
       const cur = uiState.targeting.amount || 1;
       uiState.targeting.amount = Math.max(1, Math.min(maxMove, cur + delta));
       renderAll();
@@ -1053,8 +1053,8 @@ function renderAll() {
     onStartPlayCard(cid) {
       startPlayCard(cid);
     },
-    onClaimPretender() {
-      session.sendAction({ type: 'CLAIM_PRETENDER', payload: {} });
+    onClaimSeeker() {
+      session.sendAction({ type: 'CLAIM_SEEKER', payload: {} });
     },
     onPassTurn() {
       session.sendAction({ type: 'PASS', payload: {} });

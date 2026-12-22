@@ -4,8 +4,8 @@
  * Features:
  * - Axial pointy-top hex grid layout matching the engine's exact hex coordinates.
  * - Dark parchment/slate aesthetics with inline SVG terrain glyphs.
- * - Clear territory details: name, terrain icon, Capital, Citadels, Sanctuaries,
- *   Juhannus marker, color-coded Clan badges, and Chieftain crown.
+ * - Clear territory details: name, terrain icon, Hearth, Hillforts, Groves,
+ *   Juhannus marker, color-coded Settler badges, and Leader crown.
  * - Touch drag pan, pinch-to-zoom, mouse wheel zoom, plus programmatic + / - / Fit.
  * - Clean tap vs. drag detection (8px threshold) for responsive mobile interaction.
  */
@@ -376,7 +376,7 @@ export class BoardController {
 
     const validSet = new Set(validTerritoryIds);
     const selectedSet = new Set(selectedTerritoryIds);
-    const clashTid = view.clash?.territoryId || null;
+    const feudTid = view.feud?.territoryId || null;
 
     const territories = Object.values(view.territories);
     const exploreHexes = showExploreHexes ? view.validExploreHexes || [] : [];
@@ -438,7 +438,7 @@ export class BoardController {
         const classes = ['hex-tile'];
         if (validSet.has(t.id)) classes.push('is-valid');
         if (selectedSet.has(t.id)) classes.push('is-selected');
-        if (clashTid === t.id) classes.push('is-clash');
+        if (feudTid === t.id) classes.push('is-feud');
 
         const nameLines = wrapTerritoryName(def ? def.name : t.id);
         const nameMarkup =
@@ -447,28 +447,28 @@ export class BoardController {
             : `<text x="0" y="-29" text-anchor="middle" fill="#f3ebd8" font-family="Georgia,serif" font-size="10.5" font-weight="700">${escapeXml(nameLines[0])}</text>
                <text x="0" y="-18" text-anchor="middle" fill="#f3ebd8" font-family="Georgia,serif" font-size="10.5" font-weight="700">${escapeXml(nameLines[1])}</text>`;
 
-        // Chieftain crown at top vertex
-        let chieftainMarkup = '';
-        if (t.chieftainColor) {
-          const meta = COLOR_META[t.chieftainColor];
-          chieftainMarkup = `<g transform="translate(0,-54)">
+        // Leader crown at top vertex
+        let leaderMarkup = '';
+        if (t.leaderColor) {
+          const meta = COLOR_META[t.leaderColor];
+          leaderMarkup = `<g transform="translate(0,-54)">
             <circle cx="0" cy="0" r="10" fill="${meta.hex}" stroke="#f7e5b7" stroke-width="1.5"/>
             <path d="M-5,3 L-4,-4 L0,-1 L4,-4 L5,3 Z" fill="#18130a"/>
           </g>`;
         }
 
-        // Structures row (Capital, Citadels, Sanctuaries, Juhannus)
+        // Structures row (Hearth, Hillforts, Groves, Juhannus)
         const badges = [];
-        if (t.hasCapital) {
+        if (t.hasHearth) {
           badges.push({ bg: '#735619', stroke: '#f2ca74', text: '★Hth' });
         }
-        if (t.citadels > 0) {
-          badges.push({ bg: '#3e4756', stroke: '#d4dce8', text: `Fort:${t.citadels}` });
+        if (t.hillforts > 0) {
+          badges.push({ bg: '#3e4756', stroke: '#d4dce8', text: `Fort:${t.hillforts}` });
         }
-        if (t.sanctuaries > 0) {
-          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', text: `Grv:${t.sanctuaries}` });
+        if (t.groves > 0) {
+          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', text: `Grv:${t.groves}` });
         }
-        if (t.hasFestival) {
+        if (t.hasJuhannus) {
           badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: '✦Juh' });
         }
         if (t.defId === 'territory.fells') {
@@ -492,20 +492,20 @@ export class BoardController {
           })
           .join('');
 
-        // Clan tokens row at bottom of hex
-        const activeClans = view.players
+        // Settler tokens row at bottom of hex
+        const activeSettlers = view.players
           .map((p) => ({
             player: p,
-            count: (t.clans && t.clans[p.color]) || 0,
-            sheltered: clashTid === t.id ? (view.clash.sheltered[p.color] || 0) : 0,
+            count: (t.settlers && t.settlers[p.color]) || 0,
+            sheltered: feudTid === t.id ? (view.feud.sheltered[p.color] || 0) : 0,
           }))
           .filter((entry) => entry.count > 0);
 
-        const clanSpacing = 26;
-        const startCx = -((activeClans.length - 1) * clanSpacing) / 2;
-        const clansMarkup = activeClans
+        const settlerspacing = 26;
+        const startCx = -((activeSettlers.length - 1) * settlerspacing) / 2;
+        const settlersMarkup = activeSettlers
           .map((entry, idx) => {
-            const cx = startCx + idx * clanSpacing;
+            const cx = startCx + idx * settlerspacing;
             const meta = COLOR_META[entry.player.color];
             const label =
               entry.sheltered > 0 ? `${entry.count - entry.sheltered}+${entry.sheltered}` : `${entry.count}`;
@@ -519,11 +519,11 @@ export class BoardController {
         return `<g class="${classes.join(' ')}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" data-territory-id="${t.id}">
           <polygon class="hex-poly" points="${outerPts}" fill="url(#grad-${def ? def.terrain : 'Field'})" stroke="#0d1117" stroke-width="2.5"/>
           <polygon class="hex-outline" points="${innerPts}" fill="none" stroke="rgba(212,168,83,0.34)" stroke-width="1.3"/>
-          ${chieftainMarkup}
+          ${leaderMarkup}
           ${nameMarkup}
           <g transform="translate(0,-3)">${terrainGlyphSvg(t.defId, def ? def.terrain : 'Field')}</g>
           ${badgesMarkup}
-          ${clansMarkup}
+          ${settlersMarkup}
         </g>`;
       })
       .join('');

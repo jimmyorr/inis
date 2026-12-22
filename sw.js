@@ -11,8 +11,8 @@
  * Note: Only bump `CACHE_NAME` / edit `PRECACHE_URLS` when adding or removing precached files.
  */
 
-const CACHE_PREFIX = 'inis-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_PREFIX = 'finnish-pwa-';
+const CACHE_NAME = `${CACHE_PREFIX}v1`;
 
 /** How long to wait for the network before using the saved copy. */
 const NETWORK_TIMEOUT_MS = 3000;
@@ -36,14 +36,14 @@ const PRECACHE_URLS = [
   './src/controller/onlineSession.js',
   './src/data/cards.js',
   './src/data/territories.js',
-  './src/engine/assembly.js',
+  './src/engine/winter.js',
   './src/engine/cardResolver.js',
-  './src/engine/clash.js',
+  './src/engine/feud.js',
   './src/engine/gameState.js',
   './src/engine/index.js',
   './src/engine/interrupts.js',
   './src/engine/prng.js',
-  './src/engine/season.js',
+  './src/engine/summer.js',
   './src/engine/victory.js',
   './src/engine/view.js',
   './src/mp/client.js',

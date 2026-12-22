@@ -12,9 +12,9 @@ import { CLOSE_NOT_FOUND, PROTOCOL_VERSION, normalizeRoomCode } from './protocol
 
 export const DEFAULT_MP_URL = 'https://inis-mp.jimmyorr.workers.dev';
 
-const TOKEN_PREFIX = 'inis_mp_token_v1_';
-const LAST_ROOM_KEY = 'inis_mp_last_room_v1';
-const PLAYER_NAME_KEY = 'inis_player_name_v1';
+const TOKEN_PREFIX = 'finnish_mp_token_v1_';
+const LAST_ROOM_KEY = 'finnish_mp_last_room_v1';
+const PLAYER_NAME_KEY = 'finnish_player_name_v1';
 
 export function isBrowserOnline() {
   return typeof navigator === 'undefined' || navigator.onLine !== false;

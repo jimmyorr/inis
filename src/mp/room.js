@@ -14,7 +14,6 @@ import { PLAYER_COLORS } from '../engine/gameState.js';
 import { runBotTurn } from '../ai/runBot.js';
 import {
   DEFAULT_BOT_NAMES,
-  PROTOCOL_VERSION,
   MP_BOT_SPEED_DELAYS,
   hashSeedString,
   playerIdForSeat,
@@ -427,7 +426,6 @@ function startFreshGame(room, { useRoomSeed = true } = {}) {
     seed,
     gameId: `finnish-${room.code}-${room.seq + 1}`,
   });
-  room.protocolVersion = PROTOCOL_VERSION;
   room.rematchVotes = [];
   room.seq += 1;
   room.updatedAt = Date.now();
@@ -471,7 +469,7 @@ function startRematchNow(room) {
 }
 
 /**
- * A seated player asks for (or withdraws from) a rematch. The new game starts when every connected
+ * A seated player asks for (or retreats from) a rematch. The new game starts when every connected
  * human is ready. The host can pass `force` to start right away without waiting for the others.
  */
 export function rematchRoomGame(room, seat, opts = {}) {
@@ -495,7 +493,10 @@ export function rematchRoomGame(room, seat, opts = {}) {
   return null;
 }
 
-function clearGame(room) {
+export function returnRoomToLobby(room, seat) {
+  if (!isHostSeat(room, seat)) return 'Only the host can return the room to the lobby.';
+  if (!room.state) return 'Already in the lobby.';
+  if (room.state.phase !== 'GAME_OVER') return 'Finish the current game before returning to the lobby.';
   room.state = null;
   room.rematchVotes = [];
   for (const s of room.seats) {
@@ -507,23 +508,6 @@ function clearGame(room) {
   }
   room.seq += 1;
   room.updatedAt = Date.now();
-}
-
-/**
- * A stored game from an older protocol can hold card ids this version doesn't know,
- * so the room goes back to its lobby instead. Returns true if a game was dropped.
- */
-export function dropOutdatedGame(room) {
-  if (!room?.state || room.protocolVersion === PROTOCOL_VERSION) return false;
-  clearGame(room);
-  return true;
-}
-
-export function returnRoomToLobby(room, seat) {
-  if (!isHostSeat(room, seat)) return 'Only the host can return the room to the lobby.';
-  if (!room.state) return 'Already in the lobby.';
-  if (room.state.phase !== 'GAME_OVER') return 'Finish the current game before returning to the lobby.';
-  clearGame(room);
   return null;
 }
 

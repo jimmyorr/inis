@@ -2,10 +2,10 @@
  * Authoritative State Redaction (`getPlayerView`) & Legal-Options Projection.
  *
  * Security / Anti-Cheat Boundary (ready for Cloudflare Durable Objects):
- * - NEVER leaks opponents' Action or Epic Tale card IDs.
+ * - NEVER leaks opponents' Action or Song Tale card IDs.
  * - NEVER leaks face-down draft packs, leftover draft deck, or set-aside Action card ID.
- * - NEVER leaks deck order (`epicDeck`, `unexploredTerritories`) or `rngState`.
- * - NEVER leaks another player's `pendingChoice` drawn Epic Tales or private `revealedInfo`.
+ * - NEVER leaks deck order (`songDeck`, `unexploredTerritories`) or `rngState`.
+ * - NEVER leaks another player's `pendingChoice` drawn Song Tales or private `revealedInfo`.
  * - Both the UI and the heuristic AI consume EXCLUSIVELY `getPlayerView(state, playerId)`.
  */
 
@@ -13,24 +13,24 @@ import { CARD_TYPE, getCardDef } from '../data/cards.js';
 import { getTerritoryDef } from '../data/territories.js';
 import {
   getActionCardsInHand,
-  getAdjacentChieftainTerritories,
-  getAdvantageCardsInHand,
-  getClansIn,
-  getEpicCardsInHand,
+  getAdjacentLeaderTerritories,
+  getHomesteadCardsInHand,
+  getSettlersIn,
+  getSongCardsInHand,
   getPlayer,
   getTerritory,
-  getTotalCitadels,
+  getTotalHillforts,
   getValidExploreHexes,
 } from './gameState.js';
-import { getChieftainColor, getPlayerVictoryProgress, meetsAnyVictory } from './victory.js';
-import { canPlayCardAsSeason } from './cardResolver.js';
+import { getLeaderColor, getPlayerVictoryProgress, meetsAnyVictory } from './victory.js';
+import { canPlayCardAsSummer } from './cardResolver.js';
 import {
-  getDefenceTriskels,
+  getDefenceKnots,
   getExposedCount,
   getExposedPlayers,
-  getManeuverTriskels,
+  getManeuverKnots,
   getShelteredTotal,
-} from './clash.js';
+} from './feud.js';
 import { getLegalReactionCards } from './interrupts.js';
 
 /**
@@ -40,12 +40,12 @@ export function getPlayerView(state, viewerId) {
   const viewer = getPlayer(state, viewerId);
   const viewerHoldsDruid = Boolean(viewer && viewer.hand.includes('action.sage'));
 
-  // Territories with computed Chieftain and metadata
+  // Territories with computed Leader and metadata
   const territories = {};
   for (const [tid, t] of Object.entries(state.territories)) {
-    const chieftainColor = getChieftainColor(t);
-    const chieftainPlayer = chieftainColor
-      ? state.players.find((p) => p.color === chieftainColor)
+    const leaderColor = getLeaderColor(t);
+    const leaderPlayer = leaderColor
+      ? state.players.find((p) => p.color === leaderColor)
       : null;
     territories[tid] = {
       id: t.id,
@@ -53,15 +53,15 @@ export function getPlayerView(state, viewerId) {
       q: t.q,
       r: t.r,
       adjacent: [...t.adjacent],
-      hasCapital: Boolean(t.hasCapital),
-      citadels: t.citadels || 0,
-      totalCitadels: getTotalCitadels(t),
-      sanctuaries: t.sanctuaries || 0,
-      hasFestival: Boolean(t.hasFestival),
-      festivalUsed: Boolean(t.festivalUsed),
-      clans: { ...t.clans },
-      chieftainColor,
-      chieftainPlayerId: chieftainPlayer ? chieftainPlayer.id : null,
+      hasHearth: Boolean(t.hasHearth),
+      hillforts: t.hillforts || 0,
+      totalHillforts: getTotalHillforts(t),
+      groves: t.groves || 0,
+      hasJuhannus: Boolean(t.hasJuhannus),
+      juhannusUsed: Boolean(t.juhannusUsed),
+      settlers: { ...t.settlers },
+      leaderColor,
+      leaderPlayerId: leaderPlayer ? leaderPlayer.id : null,
     };
   }
 
@@ -69,8 +69,8 @@ export function getPlayerView(state, viewerId) {
   const players = state.players.map((p, idx) => {
     const isSelf = p.id === viewerId;
     const actionCount = getActionCardsInHand(p).length;
-    const epicCount = getEpicCardsInHand(p).length;
-    const advantageCards = getAdvantageCardsInHand(p);
+    const songCount = getSongCardsInHand(p).length;
+    const homesteadCards = getHomesteadCardsInHand(p);
     const progress = getPlayerVictoryProgress(state, p.id);
 
     return {
@@ -78,17 +78,17 @@ export function getPlayerView(state, viewerId) {
       name: p.name,
       color: p.color,
       isBot: Boolean(p.isBot),
-      isBrenn: idx === state.brennIndex,
+      isElder: idx === state.elderIndex,
       isCurrent: idx === state.currentPlayerIndex,
-      clanReserve: p.clanReserve,
-      deeds: p.deeds,
-      hasPretender: Boolean(p.hasPretender),
+      settlerReserve: p.settlerReserve,
+      verses: p.verses,
+      hasSeeker: Boolean(p.hasSeeker),
       hasPassed: Boolean(p.hasPassed),
       handCount: p.hand.length,
       actionCount,
-      epicCount,
-      advantageCount: advantageCards.length,
-      publicAdvantages: [...advantageCards],
+      songCount,
+      homesteadCount: homesteadCards.length,
+      publicHomesteads: [...homesteadCards],
       hand: isSelf ? [...p.hand] : [],
       revealedInfo: isSelf ? JSON.parse(JSON.stringify(p.revealedInfo || [])) : [],
       progress,
@@ -119,15 +119,15 @@ export function getPlayerView(state, viewerId) {
     };
   }
 
-  // Clash view (public battlefield state)
-  let clashView = null;
-  if (state.clash) {
-    const c = state.clash;
+  // Feud view (public battlefield state)
+  let feudView = null;
+  if (state.feud) {
+    const c = state.feud;
     const exposedByPlayer = {};
     for (const p of state.players) {
       exposedByPlayer[p.id] = getExposedCount(state, c, p.color);
     }
-    clashView = {
+    feudView = {
       territoryId: c.territoryId,
       instigatorId: c.instigatorId,
       order: [...c.order],
@@ -135,10 +135,10 @@ export function getPlayerView(state, viewerId) {
       sheltered: { ...c.sheltered },
       shelteredTotal: getShelteredTotal(c),
       agreedToEnd: [...c.agreedToEnd],
-      noTriskels: Boolean(c.noTriskels),
-      cauldronColor: c.cauldronColor,
-      cauldronCount: c.cauldronCount,
-      pendingAttack: c.pendingAttack ? { ...c.pendingAttack } : null,
+      noKnots: Boolean(c.noKnots),
+      rescueColor: c.rescueColor,
+      rescueCount: c.rescueCount,
+      pendingStrike: c.pendingStrike ? { ...c.pendingStrike } : null,
       queuedCount: c.queuedTerritories.length,
       exposedByPlayer,
       maneuversMade: c.maneuversMade,
@@ -163,7 +163,7 @@ export function getPlayerView(state, viewerId) {
     };
   }
 
-  // Pending choice view (NEVER leak another player's drawn Epic Tales or secret choices)
+  // Pending choice view (NEVER leak another player's drawn Song Tales or secret choices)
   let choiceView = null;
   if (state.pendingChoice) {
     const ch = state.pendingChoice;
@@ -208,31 +208,31 @@ export function getPlayerView(state, viewerId) {
     viewerId,
     round: state.round,
     phase: state.phase,
-    brennIndex: state.brennIndex,
-    brennId: state.players[state.brennIndex]?.id || null,
+    elderIndex: state.elderIndex,
+    elderId: state.players[state.elderIndex]?.id || null,
     direction: state.direction,
     currentPlayerIndex: state.currentPlayerIndex,
     currentPlayerId: state.players[state.currentPlayerIndex]?.id || null,
-    brennHasOpened: Boolean(state.brennHasOpened),
+    elderHasOpened: Boolean(state.elderHasOpened),
     consecutivePasses: state.consecutivePasses,
-    citadelsRemaining: state.citadelsRemaining,
-    sanctuariesRemaining: state.sanctuariesRemaining,
-    deedsRemaining: state.deedsRemaining,
-    pretendersRemaining: state.pretendersRemaining,
-    capitalTerritoryId: state.capitalTerritoryId,
+    hillfortsRemaining: state.hillfortsRemaining,
+    grovesRemaining: state.grovesRemaining,
+    versesRemaining: state.versesRemaining,
+    seekersRemaining: state.seekersRemaining,
+    hearthTerritoryId: state.hearthTerritoryId,
     territories,
     unexploredCount: state.unexploredTerritories.length,
     validExploreHexes: getValidExploreHexes(state),
-    epicDeckCount: state.epicDeck.length,
-    epicDiscard: [...state.epicDiscard],
+    songDeckCount: state.songDeck.length,
+    songDiscard: [...state.songDiscard],
     actionDiscardCount: state.actionDiscard.length,
     actionDiscard: viewerHoldsDruid ? [...state.actionDiscard] : null,
     hasSetAsideActionCard: Boolean(state.setAsideActionCard),
-    availableAdvantages: [...state.availableAdvantages],
-    playedAdvantages: [...state.playedAdvantages],
+    availableHomesteads: [...state.availableHomesteads],
+    playedHomesteads: [...state.playedHomesteads],
     players,
     draft: draftView,
-    clash: clashView,
+    feud: feudView,
     reaction: reactionView,
     pendingChoice: choiceView,
     pending: state.pending ? { ...state.pending } : null,
@@ -270,14 +270,14 @@ function computeViewerLegalSummary(state, viewer) {
   const base = { isMyTurn: true, pendingKind: kind };
 
   switch (kind) {
-    case 'SETUP_CAPITAL': {
+    case 'SETUP_HEARTH': {
       const validTerritories = Object.values(state.territories)
-        .filter((t) => getTerritoryDef(t.defId)?.canBuildCitadel)
+        .filter((t) => getTerritoryDef(t.defId)?.canBuildHillfort)
         .map((t) => t.id);
       return { ...base, validTerritories };
     }
 
-    case 'SETUP_CLAN': {
+    case 'SETUP_SETTLER': {
       return { ...base, validTerritories: Object.keys(state.territories) };
     }
 
@@ -289,75 +289,75 @@ function computeViewerLegalSummary(state, viewer) {
       };
     }
 
-    case 'SEASON_TURN': {
-      const playableSeasonCards = viewer.hand.filter((cid) => canPlayCardAsSeason(state, viewer, cid));
-      const canPlayMoor = viewer.hand.includes('advantage.pine_heath');
-      const isBrennOpening =
-        viewer.id === state.players[state.brennIndex].id && !state.brennHasOpened;
-      const mustPlaySeasonCard = isBrennOpening && playableSeasonCards.length > 0;
-      const canPass = !mustPlaySeasonCard;
-      const canClaimPretender =
-        !mustPlaySeasonCard &&
-        !viewer.hasPretender &&
-        state.pretendersRemaining > 0 &&
+    case 'SUMMER_TURN': {
+      const playableSummerCards = viewer.hand.filter((cid) => canPlayCardAsSummer(state, viewer, cid));
+      const canPlayHeath = viewer.hand.includes('homestead.pine_heath');
+      const isElderOpening =
+        viewer.id === state.players[state.elderIndex].id && !state.elderHasOpened;
+      const mustPlaySummerCard = isElderOpening && playableSummerCards.length > 0;
+      const canPass = !mustPlaySummerCard;
+      const canClaimSeeker =
+        !mustPlaySummerCard &&
+        !viewer.hasSeeker &&
+        state.seekersRemaining > 0 &&
         meetsAnyVictory(state, viewer.id);
       return {
         ...base,
-        playableSeasonCards,
-        canPlayMoor,
+        playableSummerCards,
+        canPlayHeath,
         canPass,
-        canClaimPretender,
-        mustPlaySeasonCard,
+        canClaimSeeker,
+        mustPlaySummerCard,
       };
     }
 
-    case 'CLASH_SHELTER': {
-      const clash = state.clash;
-      const t = getTerritory(state, clash.territoryId);
-      const freeCitadels = getTotalCitadels(t) - getShelteredTotal(clash);
-      const exposed = getExposedCount(state, clash, viewer.color);
+    case 'FEUD_SHELTER': {
+      const feud = state.feud;
+      const t = getTerritory(state, feud.territoryId);
+      const freeHillforts = getTotalHillforts(t) - getShelteredTotal(feud);
+      const exposed = getExposedCount(state, feud, viewer.color);
       return {
         ...base,
         territoryId: t.id,
-        maxShelter: Math.min(freeCitadels, exposed),
+        maxShelter: Math.min(freeHillforts, exposed),
       };
     }
 
-    case 'CLASH_MANEUVER': {
-      const clash = state.clash;
-      const t = getTerritory(state, clash.territoryId);
-      const attackTargets = getExposedPlayers(state, clash)
+    case 'FEUD_MANEUVER': {
+      const feud = state.feud;
+      const t = getTerritory(state, feud.territoryId);
+      const strikeTargets = getExposedPlayers(state, feud)
         .filter((p) => p.id !== viewer.id)
         .map((p) => p.id);
-      const canUseIronMine = !clash.noTriskels && viewer.hand.includes('advantage.bog_iron_works');
-      const withdrawTargets = getAdjacentChieftainTerritories(state, viewer, t).map((x) => x.id);
-      const triskelCards = getManeuverTriskels(state, viewer, clash);
+      const canUseBogIron = !feud.noKnots && viewer.hand.includes('homestead.bog_iron_works');
+      const retreatTargets = getAdjacentLeaderTerritories(state, viewer, t).map((x) => x.id);
+      const knotCards = getManeuverKnots(state, viewer, feud);
       return {
         ...base,
         territoryId: t.id,
-        myExposed: getExposedCount(state, clash, viewer.color),
-        attackTargets,
-        canUseIronMine,
-        withdrawTargets,
-        triskelCards,
+        myExposed: getExposedCount(state, feud, viewer.color),
+        strikeTargets,
+        canUseBogIron,
+        retreatTargets,
+        knotCards,
         canProposePeace: true,
       };
     }
 
-    case 'ATTACK_RESPONSE': {
-      const clash = state.clash;
-      const ironMine = Boolean(clash.pendingAttack?.ironMine);
+    case 'STRIKE_RESPONSE': {
+      const feud = state.feud;
+      const bogIron = Boolean(feud.pendingStrike?.bogIron);
       const actionCards = getActionCardsInHand(viewer);
-      const canDiscardAction = !ironMine && actionCards.length > 0;
-      const defenceTriskels = getDefenceTriskels(state, viewer, clash);
+      const canDiscardAction = !bogIron && actionCards.length > 0;
+      const defenceKnots = getDefenceKnots(state, viewer, feud);
       return {
         ...base,
-        territoryId: clash.territoryId,
-        ironMine,
-        canRemoveClan: true,
+        territoryId: feud.territoryId,
+        bogIron,
+        canRemoveSettler: true,
         canDiscardAction,
         actionCards,
-        defenceTriskels,
+        defenceKnots,
       };
     }
 
@@ -387,10 +387,10 @@ function computeViewerLegalSummary(state, viewer) {
 export function redactEvents(events, viewerId) {
   return (events || []).map((ev) => {
     if (
-      (ev.type === 'DREW_EPIC' ||
+      (ev.type === 'DREW_SONG' ||
         ev.type === 'TOOK_SET_ASIDE' ||
         ev.type === 'SET_ASIDE' ||
-        ev.type === 'DISCARDED_TO_ATTACK' ||
+        ev.type === 'DISCARDED_TO_STRIKE' ||
         ev.type === 'FELLS_TOLL') &&
       ev.playerId !== viewerId
     ) {

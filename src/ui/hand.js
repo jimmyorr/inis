@@ -2,8 +2,8 @@
  * Bottom Hand Drawer (`src/ui/hand.js`).
  *
  * Touch-friendly, no hover-only info:
- * - Sorted by Action (green), Advantage (yellow), Epic Tale (red).
- * - Clear Season vs. Triskel visual badges.
+ * - Sorted by Action (green), Homestead (yellow), Song Tale (red).
+ * - Clear Summer vs. Knot visual badges.
  * - Tapping a card raises it and displays full readable text + explicit "Play" button
  *   (prevents accidental mis-taps on mobile screens).
  */
@@ -12,8 +12,8 @@ import { CARD_TIMING, CARD_TYPE, getCardDef } from '../data/cards.js';
 
 const TYPE_SORT = {
   [CARD_TYPE.ACTION]: 0,
-  [CARD_TYPE.ADVANTAGE]: 1,
-  [CARD_TYPE.EPIC_TALE]: 2,
+  [CARD_TYPE.HOMESTEAD]: 1,
+  [CARD_TYPE.RUNE_SONG]: 2,
 };
 
 function esc(s) {
@@ -25,15 +25,15 @@ function esc(s) {
 }
 
 function timingBadge(timing, compact = false) {
-  if (timing === CARD_TIMING.SEASON) {
+  if (timing === CARD_TIMING.SUMMER) {
     return compact
       ? '<span class="timing-pill" title="Summer card" aria-label="Summer">☀</span>'
       : '<span class="timing-pill">☀ Summer</span>';
   }
-  if (timing === CARD_TIMING.TRISKEL) {
+  if (timing === CARD_TIMING.KNOT) {
     return compact
-      ? '<span class="timing-pill triskel" title="Knot reaction card" aria-label="Knot">⌘</span>'
-      : '<span class="timing-pill triskel">⌘ Knot</span>';
+      ? '<span class="timing-pill knot" title="Knot reaction card" aria-label="Knot">⌘</span>'
+      : '<span class="timing-pill knot">⌘ Knot</span>';
   }
   return compact
     ? '<span class="timing-pill" title="Summer or Knot card" aria-label="Summer or Knot">☀⌘</span>'
@@ -67,9 +67,9 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     );
   });
 
-  const isMySeasonTurn = view.legal?.isMyTurn && view.legal?.pendingKind === 'SEASON_TURN';
-  const playableSet = new Set(view.legal?.playableSeasonCards || []);
-  const canPlayMoor = Boolean(view.legal?.canPlayMoor);
+  const isMySummerTurn = view.legal?.isMyTurn && view.legal?.pendingKind === 'SUMMER_TURN';
+  const playableSet = new Set(view.legal?.playableSummerCards || []);
+  const canPlayHeath = Boolean(view.legal?.canPlayHeath);
   const selectedId = uiState.selectedCardId && me.hand.includes(uiState.selectedCardId)
     ? uiState.selectedCardId
     : null;
@@ -78,15 +78,15 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
   let inspectorHtml = '';
   if (selectedId) {
     const def = getCardDef(selectedId);
-    const canPlaySeason = isMySeasonTurn && playableSet.has(selectedId);
-    const isMoorFree = isMySeasonTurn && selectedId === 'advantage.pine_heath' && canPlayMoor;
+    const canPlaySummer = isMySummerTurn && playableSet.has(selectedId);
+    const isHeathFree = isMySummerTurn && selectedId === 'homestead.pine_heath' && canPlayHeath;
     let playDisabledReason = '';
-    if (isMySeasonTurn && !canPlaySeason && !isMoorFree) {
-      if (def.timing === CARD_TIMING.TRISKEL) {
+    if (isMySummerTurn && !canPlaySummer && !isHeathFree) {
+      if (def.timing === CARD_TIMING.KNOT) {
         playDisabledReason = 'Knot card — triggers automatically when its condition occurs.';
       } else if (selectedId === 'action.sage') {
         playDisabledReason = 'Sage cannot be played as your last Village card.';
-      } else if (selectedId === 'epic.maiden_of_pohjola') {
+      } else if (selectedId === 'song.maiden_of_pohjola') {
         playDisabledReason = 'Requires at least 1 settler on the board.';
       }
     }
@@ -101,13 +101,13 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
         ${playDisabledReason ? `<p class="card-inspector-text" style="color:var(--gold);font-size:12px">${esc(playDisabledReason)}</p>` : ''}
         <div class="card-inspector-actions">
           ${
-            canPlaySeason
+            canPlaySummer
               ? `<button type="button" class="btn btn-primary" data-play-card="${esc(selectedId)}">Play ${esc(def.name)}</button>`
               : ''
           }
           ${
-            isMoorFree
-              ? `<button type="button" class="btn btn-teal" data-play-card="advantage.pine_heath">Use Pine Heath (Free)</button>`
+            isHeathFree
+              ? `<button type="button" class="btn btn-teal" data-play-card="homestead.pine_heath">Use Pine Heath (Free)</button>`
               : ''
           }
           <button type="button" class="btn btn-ghost" data-close-inspector>Close</button>
@@ -115,7 +115,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
       </div>`;
   }
 
-  // Pass / Claim Pretender live only in the turn prompt above the hand (no duplicate buttons here)
+  // Pass / Claim Seeker live only in the turn prompt above the hand (no duplicate buttons here)
   const quickBtns = '';
 
   const cardsHtml =
@@ -124,7 +124,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
       : sortedHand
           .map((cid) => {
             const def = getCardDef(cid);
-            const isPlayable = isMySeasonTurn && (playableSet.has(cid) || (cid === 'advantage.pine_heath' && canPlayMoor));
+            const isPlayable = isMySummerTurn && (playableSet.has(cid) || (cid === 'homestead.pine_heath' && canPlayHeath));
             const isSel = selectedId === cid;
             const cls = [
               'card-chip',
@@ -149,8 +149,8 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     <div class="hand-header">
       <div class="hand-meta">
         <strong>Your Hand (${sortedHand.length})</strong>
-        <span data-help="reserve" style="cursor:help">Reserve: ${me.clanReserve} settlers</span>
-        <span data-help="deeds" style="cursor:help">Verses: ${me.deeds}</span>
+        <span data-help="reserve" style="cursor:help">Reserve: ${me.settlerReserve} settlers</span>
+        <span data-help="verses" style="cursor:help">Verses: ${me.verses}</span>
       </div>
       <div class="hand-quick-actions">${quickBtns}</div>
     </div>

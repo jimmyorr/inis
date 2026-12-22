@@ -6,11 +6,11 @@ import { COLOR_META } from '../engine/gameState.js';
 import { EMOTES } from '../mp/protocol.js';
 
 const PHASE_LABELS = {
-  SETUP_CAPITAL: 'First Hearth',
-  SETUP_CLANS: 'Settlers',
-  ASSEMBLY_DRAFT: 'Draft',
-  SEASON: 'Summer',
-  CLASH: 'Feud!',
+  SETUP_HEARTH: 'First Hearth',
+  SETUP_SETTLERS: 'Settlers',
+  WINTER_DRAFT: 'Draft',
+  SUMMER: 'Summer',
+  FEUD: 'Feud!',
   GAME_OVER: 'Victory',
 };
 
@@ -53,9 +53,9 @@ export function renderHud(hudEl, view, uiState, callbacks) {
 
   const phaseLabel = PHASE_LABELS[view.phase] || view.phase;
   const dirLabel = view.direction === 1 ? '↻CW' : '↺CCW';
-  const brenn = view.players[view.brennIndex];
+  const elder = view.players[view.elderIndex];
   const speedLabel = SPEED_LABELS[uiState.botSpeed] || '1x';
-  const isClash = view.phase === 'CLASH';
+  const isFeud = view.phase === 'FEUD';
   const showSpeedBtn = !isOnline || (Boolean(uiState.onlineRoom?.hasBots) && Boolean(uiState.onlineRoom?.isHost));
   const seatsByPlayerId = new Map(
     (uiState.onlineRoom?.seats || []).map((s) => [s.playerId, s])
@@ -70,13 +70,13 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       const isDisconnected = Boolean(isOnline && seat && seat.kind === 'human' && !seat.connected);
       const classes = ['player-pill'];
       if (isPendingActor) classes.push('is-active');
-      if (p.hasPretender) classes.push('has-pretender');
+      if (p.hasSeeker) classes.push('has-seeker');
       if (isDisconnected) classes.push('is-offline');
 
       const icons = [];
-      if (p.isBrenn) icons.push('<span title="Elder">♛</span>');
-      if (p.hasPretender) icons.push('<span title="Sampo Seeker Token">⚜</span>');
-      if (p.hasPassed && view.phase === 'SEASON') icons.push('<span title="Passed">⏸</span>');
+      if (p.isElder) icons.push('<span title="Elder">♛</span>');
+      if (p.hasSeeker) icons.push('<span title="Foxfire Seeker Token">⚜</span>');
+      if (p.hasPassed && view.phase === 'SUMMER') icons.push('<span title="Passed">⏸</span>');
       if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected (host can tap to let the AI play)">○</span>');
       if (isOnline && seat?.coveredByBot) icons.push('<span class="offline-flag" title="AI is playing until they reconnect">🤖</span>');
       const bubble = isOnline ? uiState.emoteBubbles?.[p.id] : null;
@@ -95,11 +95,11 @@ export function renderHud(hudEl, view, uiState, callbacks) {
         </div>
         <div class="player-pill-stats">
           <span class="tcs-group" title="Territories / Opposing Settlers / Sacred Groves (Goal: ${pr.threshold})">
-            <span class="${pr.landMet ? 'tcs-met' : ''}">T:${pr.land}</span>
-            <span class="${pr.leadershipMet ? 'tcs-met' : ''}">S:${pr.leadership}</span>
-            <span class="${pr.religionMet ? 'tcs-met' : ''}">G:${pr.religion}</span>
+            <span class="${pr.reachMet ? 'tcs-met' : ''}">T:${pr.reach}</span>
+            <span class="${pr.ruleMet ? 'tcs-met' : ''}">S:${pr.rule}</span>
+            <span class="${pr.reverenceMet ? 'tcs-met' : ''}">G:${pr.reverence}</span>
           </span>
-          ${pr.deeds > 0 ? `<span class="deed-tag" title="Verses (goal ${pr.threshold})">★${pr.deeds}</span>` : `<span style="opacity:0.6">/${pr.threshold}</span>`}
+          ${pr.verses > 0 ? `<span class="verse-tag" title="Verses (goal ${pr.threshold})">★${pr.verses}</span>` : `<span style="opacity:0.6">/${pr.threshold}</span>`}
         </div>
       </button>`;
     })
@@ -109,9 +109,9 @@ export function renderHud(hudEl, view, uiState, callbacks) {
     <div class="hud-row">
       <div class="hud-status-group">
         ${roomBadgeHtml}
-        <span class="badge ${isClash ? 'clash-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
-        <span class="badge" data-help="flock" title="Cranes turn order (${view.direction === 1 ? 'Clockwise / North' : 'Counterclockwise / South'})">${dirLabel}</span>
-        ${brenn ? `<span class="badge brenn-badge" data-help="brenn" title="Current Elder">♛ ${esc(brenn.name)}</span>` : ''}
+        <span class="badge ${isFeud ? 'feud-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
+        <span class="badge" data-help="cranes" title="Cranes turn order (${view.direction === 1 ? 'Clockwise / North' : 'Counterclockwise / South'})">${dirLabel}</span>
+        ${elder ? `<span class="badge elder-badge" data-help="elder" title="Current Elder">♛ ${esc(elder.name)}</span>` : ''}
       </div>
       <div class="hud-actions">
         ${showSpeedBtn ? `<button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>` : ''}

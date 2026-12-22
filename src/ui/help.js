@@ -52,28 +52,28 @@ const CARD_EXTRA_NOTES = {
   'action.wedding_guests': [
     'To replace an opponent’s settler, that opponent must have at least 2 settlers in that territory.',
   ],
-  'epic.ukko_the_thunderer': [
+  'song.ukko_the_thunderer': [
     'Cancels an opponent’s Rune Song (red) or Homestead (gold) card — never Village (green) cards.',
   ],
-  'epic.vainamoinens_word': [
+  'song.vainamoinens_word': [
     'Played as your maneuver during a feud: ends the feud immediately without needing anyone else’s agreement.',
   ],
-  'epic.lemminkainens_skis': [
+  'song.lemminkainens_skis': [
     'Unlike Retreat, you do NOT need to be Leader of the adjacent destination territory, and it never starts a new feud.',
   ],
-  'epic.sung_into_the_swamp': [
-    'Blocks ALL Knot cards (maneuver, defensive, and after-attack) for every player for the rest of this feud.',
+  'song.sung_into_the_swamp': [
+    'Blocks ALL Knot cards (maneuver, defensive, and after-strike) for every player for the rest of this feud.',
   ],
-  'epic.lemminkainens_mother': [
+  'song.lemminkainens_mother': [
     'Played when you lose a settler in a feud. Up to 3 settlers you lose in this feud return to the territory when the feud ends.',
   ],
-  'advantage.fells': [
+  'homestead.fells': [
     'Ignoring the Fells toll lets all your moving settlers enter safely without removing a settler or discarding a Village card.',
   ],
-  'advantage.river_of_tuonela': [
+  'homestead.river_of_tuonela': [
     'Triggers when River of Tuonela makes you draw a Rune Song (whenever turn order changes direction, e.g. the cranes turn back).',
   ],
-  'advantage.pine_heath': [
+  'homestead.pine_heath': [
     'Free Knot action on your own Summer turn — does NOT consume your turn or count as playing a Summer card.',
   ],
 };
@@ -85,12 +85,12 @@ export function getHelpTopic(topic, view) {
   switch (topic) {
     case 'phase': {
       const phaseNotes = {
-        SETUP_CAPITAL: 'The Elder chooses one starting territory (not Mire) for the First Hearth and places 1 Sacred Grove there.',
-        SETUP_CLANS: 'In turn order (set by the Cranes), each player deploys 1 starting settler at a time until everyone has 2 settlers on the map.',
-        ASSEMBLY_DRAFT: 'Winter Step 6: Pick cards to Hold and pass the rest the way the Cranes fly. In 3–4p: Hold 1 → 2 → 3. In 2p: two 3-card drafts (Hold 1 → 2 each).',
-        SEASON: 'Players take turns playing a Summer card, claiming a Sampo Seeker token, or passing. Passing does not eliminate you; the Summer ends only when everyone passes consecutively.',
-        CLASH: 'Combat! Defenders may shelter 1 settler per Hillfort first. Then players with exposed settlers take turns performing maneuvers until ≤ 1 player has exposed settlers or all agree to Peace.',
-        GAME_OVER: 'A Sampo Seeker satisfied the most Victory Conditions (or broke a tie as Elder) at Winter Step 2.',
+        SETUP_HEARTH: 'The Elder chooses one starting territory (not Mire) for the First Hearth and places 1 Sacred Grove there.',
+        SETUP_SETTLERS: 'In turn order (set by the Cranes), each player deploys 1 starting settler at a time until everyone has 2 settlers on the map.',
+        WINTER_DRAFT: 'Winter Step 6: Pick cards to Hold and pass the rest the way the Cranes fly. In 3–4p: Hold 1 → 2 → 3. In 2p: two 3-card drafts (Hold 1 → 2 each).',
+        SUMMER: 'Players take turns playing a Summer card, claiming a Foxfire Seeker token, or passing. Passing does not eliminate you; the Summer ends only when everyone passes consecutively.',
+        FEUD: 'Combat! Defenders may shelter 1 settler per Hillfort first. Then players with exposed settlers take turns performing maneuvers until ≤ 1 player has exposed settlers or all agree to Peace.',
+        GAME_OVER: 'A Foxfire Seeker satisfied the most Victory Conditions (or broke a tie as Elder) at Winter Step 2.',
       };
       return {
         title: `Round ${view?.round || 1} — Current Phase`,
@@ -98,12 +98,12 @@ export function getHelpTopic(topic, view) {
         paragraphs: [phaseNotes[view?.phase] || 'Each round consists of a Winter Phase followed by a Summer Phase.'],
         bullets: [
           'Winter runs in 6 steps: Assign Elder → Check Victory → Take Homesteads → Turn the Cranes → Deal Village Cards → Draft.',
-          'Victory is checked ONLY at Step 2 of Winter, and ONLY for players holding a Sampo Seeker token.',
+          'Victory is checked ONLY at Step 2 of Winter, and ONLY for players holding a Foxfire Seeker token.',
         ],
       };
     }
 
-    case 'flock':
+    case 'cranes':
       return {
         title: 'Cranes (Turn Order)',
         subtitle: view?.direction === -1 ? '↺ South (Counterclockwise)' : '↻ North (Clockwise)',
@@ -117,7 +117,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'brenn':
+    case 'elder':
       return {
         title: 'The Elder (♛)',
         subtitle: 'First Hearth Leader & Tiebreaker',
@@ -126,7 +126,7 @@ export function getHelpTopic(topic, view) {
         ],
         bullets: [
           'Opens the Summer Phase (must play a Summer card on turn 1 if able).',
-          'Wins ties during Victory Check if tied for the most satisfied conditions among Sampo Seekers!',
+          'Wins ties during Victory Check if tied for the most satisfied conditions among Foxfire Seekers!',
         ],
       };
 
@@ -174,17 +174,17 @@ export function getHelpTopic(topic, view) {
         paragraphs: ['Start a new 2, 3, or 4-player game, choose a deterministic seed, or return to your current match. Progress is saved automatically in your browser.'],
       };
 
-    case 'pretender':
+    case 'seeker':
       return {
-        title: 'Claim Sampo Seeker Token (⚜)',
+        title: 'Claim Foxfire Seeker Token (⚜)',
         subtitle: 'Costs Your Entire Turn',
         paragraphs: [
           'Available on your Summer turn whenever you currently meet at least 1 Victory Condition (Reach, Rule, or Reverence, adjusted by your Verses).',
         ],
         bullets: [
-          'You CANNOT win at Winter unless you hold a Sampo Seeker token.',
-          'Once claimed, you keep your Sampo Seeker token until the next Winter even if you temporarily lose your victory condition later in the Summer.',
-          'Claiming a Sampo Seeker token resets consecutive passes.',
+          'You CANNOT win at Winter unless you hold a Foxfire Seeker token.',
+          'Once claimed, you keep your Foxfire Seeker token until the next Winter even if you temporarily lose your victory condition later in the Summer.',
+          'Claiming a Foxfire Seeker token resets consecutive passes.',
         ],
       };
 
@@ -193,7 +193,7 @@ export function getHelpTopic(topic, view) {
         title: 'Pass Turn',
         subtitle: 'Stay Flexible — Not Eliminated!',
         paragraphs: [
-          'Passing lets you save your cards and react later. You are NOT out of the round if anyone else plays a card or claims a Sampo Seeker afterward.',
+          'Passing lets you save your cards and react later. You are NOT out of the round if anyone else plays a card or claims a Foxfire Seeker afterward.',
         ],
         bullets: [
           'The Summer ends only when ALL players pass consecutively.',
@@ -214,7 +214,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'deeds':
+    case 'verses':
       return {
         title: 'Verse Tokens (★)',
         subtitle: 'Wild +1 Toward One Condition',
@@ -229,7 +229,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'clash_shelter':
+    case 'feud_shelter':
       return {
         title: 'Hillfort Shelter',
         subtitle: 'Pre-Feud Protection',
@@ -243,7 +243,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'clash_attack':
+    case 'feud_strike':
       return {
         title: 'Strike Maneuver (⚔)',
         subtitle: 'Feud Maneuver',
@@ -257,7 +257,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'clash_iron_mine':
+    case 'feud_bog_iron':
       return {
         title: 'Strike + Bog Iron Works Homestead',
         subtitle: 'Knot Strike Boost',
@@ -266,7 +266,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'clash_withdraw':
+    case 'feud_retreat':
       return {
         title: 'Retreat Maneuver (↩)',
         subtitle: 'Tactical Retreat',
@@ -279,7 +279,7 @@ export function getHelpTopic(topic, view) {
         ],
       };
 
-    case 'clash_peace':
+    case 'feud_peace':
       return {
         title: 'Propose Peace (🕊)',
         subtitle: 'Mutual Ceasefire',
@@ -289,14 +289,14 @@ export function getHelpTopic(topic, view) {
         bullets: ['If anyone performs a Strike or offensive maneuver before everyone agrees, Peace proposals reset.'],
       };
 
-    case 'attack_remove':
+    case 'strike_remove':
       return {
         title: 'Remove 1 Exposed Settler',
         subtitle: 'Strike Response',
         paragraphs: ['Returns 1 of your exposed settlers in the feuding territory to your reserve. If only 1 player still has exposed settlers afterward, the feud ends immediately.'],
       };
 
-    case 'attack_discard':
+    case 'strike_discard':
       return {
         title: 'Discard 1 Village Card',
         subtitle: 'Strike Response',
@@ -330,27 +330,27 @@ export function getCardHelpTopic(cardId) {
   const typeLabel =
     def.type === CARD_TYPE.ACTION
       ? 'Village Card (Green — drafted each round, discarded at Summer end)'
-      : def.type === CARD_TYPE.ADVANTAGE
+      : def.type === CARD_TYPE.HOMESTEAD
       ? 'Territory Homestead Card (Gold — held by territory Leader)'
       : 'Rune Song Card (Red — kept across rounds until played)';
 
   const timingExplain =
-    def.timing === CARD_TIMING.SEASON
+    def.timing === CARD_TIMING.SUMMER
       ? '☀ Summer: Played as your main action on your Summer turn.'
-      : def.timing === CARD_TIMING.TRISKEL
+      : def.timing === CARD_TIMING.KNOT
       ? '⌘ Knot: Reactive card — prompts automatically when its trigger occurs.'
       : '☀/⌘ Dual Timing: Play on your turn for its Summer effect, OR react with its Knot effect when triggered.';
 
   const paragraphs = [];
-  if (def.seasonText && def.triskelText) {
-    paragraphs.push(`Summer: ${def.seasonText}`);
-    paragraphs.push(`Knot: ${def.triskelText}`);
+  if (def.summerText && def.knotText) {
+    paragraphs.push(`Summer: ${def.summerText}`);
+    paragraphs.push(`Knot: ${def.knotText}`);
   } else {
     paragraphs.push(def.text);
   }
 
   const bullets = [timingExplain];
-  if (def.canStartClash) {
+  if (def.canStartFeud) {
     bullets.push('⚔ Moving settlers into opposing settlers with this card initiates a Feud.');
   }
   if (def.fourPlayerOnly) {

@@ -14,7 +14,7 @@ Verifies:
   - Host creates a 2-player online room & gets a 4-letter code
   - Guest joins via shareable `?room=CODE` invite link
   - Both see live Lobby updates, Host starts game
-  - Both play through Setup Capital, Setup Clans, and full 2-player Assembly Draft into Season
+  - Both play through Setup Hearth, Setup Settlers, and full 2-player Winter Draft into Summer
   - Guest reloads mid-game and automatically reclaims their exact seat & hand via saved token
   - Zero console errors, zero page errors, zero horizontal overflow on desktop & mobile
 """
@@ -95,7 +95,7 @@ def step_active_player(pages):
             confirm.click()
             return label, "DRAFT"
 
-        # 2. Setup Capital / Setup Clan
+        # 2. Setup Hearth / Setup Settler
         confirm_setup = page.locator("#prompt-host [data-confirm]")
         if confirm_setup.count() > 0:
             valid = page.locator("g.hex-tile.is-valid")
@@ -207,7 +207,7 @@ def main():
             )
             host_page.locator("[data-start-online]").click()
 
-            # 5. Drive both players cleanly through Setup -> 2-player Draft -> Season phase!
+            # 5. Drive both players cleanly through Setup -> 2-player Draft -> Summer phase!
             host_page.wait_for_function(
                 "() => document.body.innerText.includes('First Hearth')",
                 timeout=8000,
@@ -218,24 +218,24 @@ def main():
             )
 
             saw_draft = False
-            reached_season = False
+            reached_summer = False
             for _ in range(40):
                 h_text = host_page.locator(".hud-top").inner_text()
                 g_text = guest_page.locator(".hud-top").inner_text()
                 if "Summer" in h_text and "Summer" in g_text:
-                    reached_season = True
+                    reached_summer = True
                     break
                 if "Draft" in h_text:
                     saw_draft = True
                 acted, kind = step_active_player([("host", host_page), ("guest", guest_page)])
                 time.sleep(0.15)
 
-            assert saw_draft, "Expected to observe Assembly Draft phase in live online game"
-            assert reached_season, "Expected both online players to reach Season phase"
-            assert_no_overflow(host_page, "host-season")
-            assert_no_overflow(guest_page, "guest-season")
+            assert saw_draft, "Expected to observe Winter Draft phase in live online game"
+            assert reached_summer, "Expected both online players to reach Summer phase"
+            assert_no_overflow(host_page, "host-summer")
+            assert_no_overflow(guest_page, "guest-summer")
 
-            # Verify both players hold 4 Action cards in Season and see distinct private hands
+            # Verify both players hold 4 Action cards in Summer and see distinct private hands
             host_cards = host_page.locator("[data-card-id]").count()
             guest_cards = guest_page.locator("[data-card-id]").count()
             assert host_cards >= 4, f"Expected host to hold >=4 cards, got {host_cards}"

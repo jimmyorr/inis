@@ -13,18 +13,18 @@ import {
   createInitialState,
   getValidExploreHexes,
 } from './gameState.js';
-import { applyDraftPick, applySetupCapital, applySetupClan, beginAssembly } from './assembly.js';
-import { applySeasonAction } from './season.js';
-import { applyAttackResponse, applyClashManeuver, applyClashShelter } from './clash.js';
+import { applyDraftPick, applySetupHearth, applySetupSettler, beginWinter } from './winter.js';
+import { applySummerAction } from './summer.js';
+import { applyStrikeResponse, applyFeudManeuver, applyFeudShelter } from './feud.js';
 import { applyPendingChoice, applyReactionAction } from './interrupts.js';
 import { triggerGatesOfTirNaNog } from './cardResolver.js';
 import { getPlayerView, redactEvents } from './view.js';
-import { evaluateAssemblyVictory, getChieftainColor, getPlayerVictoryProgress } from './victory.js';
+import { evaluateWinterVictory, getLeaderColor, getPlayerVictoryProgress } from './victory.js';
 
 export {
   computeStateHash,
-  evaluateAssemblyVictory,
-  getChieftainColor,
+  evaluateWinterVictory,
+  getLeaderColor,
   getPlayerVictoryProgress,
   getPlayerView,
   getValidExploreHexes,
@@ -81,18 +81,18 @@ export function applyAction(state, playerId, action) {
   const payload = action.payload || {};
 
   switch (next.pending.kind) {
-    case 'SETUP_CAPITAL':
-      if (action.type !== 'SETUP_CAPITAL') {
-        throw new Error(`Expected SETUP_CAPITAL, got ${action.type}.`);
+    case 'SETUP_HEARTH':
+      if (action.type !== 'SETUP_HEARTH') {
+        throw new Error(`Expected SETUP_HEARTH, got ${action.type}.`);
       }
-      applySetupCapital(next, playerId, payload, events);
+      applySetupHearth(next, playerId, payload, events);
       break;
 
-    case 'SETUP_CLAN':
-      if (action.type !== 'SETUP_CLAN') {
-        throw new Error(`Expected SETUP_CLAN, got ${action.type}.`);
+    case 'SETUP_SETTLER':
+      if (action.type !== 'SETUP_SETTLER') {
+        throw new Error(`Expected SETUP_SETTLER, got ${action.type}.`);
       }
-      applySetupClan(next, playerId, payload, events);
+      applySetupSettler(next, playerId, payload, events);
       break;
 
     case 'DRAFT':
@@ -102,26 +102,26 @@ export function applyAction(state, playerId, action) {
       applyDraftPick(next, playerId, payload, events);
       break;
 
-    case 'SEASON_TURN':
-      applySeasonAction(next, playerId, action, events);
+    case 'SUMMER_TURN':
+      applySummerAction(next, playerId, action, events);
       break;
 
-    case 'CLASH_SHELTER':
-      if (action.type !== 'CLASH_SHELTER') {
-        throw new Error(`Expected CLASH_SHELTER, got ${action.type}.`);
+    case 'FEUD_SHELTER':
+      if (action.type !== 'FEUD_SHELTER') {
+        throw new Error(`Expected FEUD_SHELTER, got ${action.type}.`);
       }
-      applyClashShelter(next, playerId, payload, events);
+      applyFeudShelter(next, playerId, payload, events);
       break;
 
-    case 'CLASH_MANEUVER':
-      applyClashManeuver(next, playerId, action, events);
+    case 'FEUD_MANEUVER':
+      applyFeudManeuver(next, playerId, action, events);
       break;
 
-    case 'ATTACK_RESPONSE':
-      if (action.type !== 'ATTACK_RESPONSE') {
-        throw new Error(`Expected ATTACK_RESPONSE, got ${action.type}.`);
+    case 'STRIKE_RESPONSE':
+      if (action.type !== 'STRIKE_RESPONSE') {
+        throw new Error(`Expected STRIKE_RESPONSE, got ${action.type}.`);
       }
-      applyAttackResponse(next, playerId, payload, events);
+      applyStrikeResponse(next, playerId, payload, events);
       break;
 
     case 'REACTION':
@@ -149,8 +149,8 @@ const COUNT_KEYS = new Set(['amount', 'count']);
 
 /**
  * Rejects any `amount` / `count` field (at any depth, e.g. `moves[].amount`) that is not a
- * non-negative whole number. Clans are indivisible: fractional amounts would let a client
- * "move" 0.001 of a clan to gain presence for free.
+ * non-negative whole number. Settlers are indivisible: fractional amounts would let a client
+ * "move" 0.001 of a settler to gain presence for free.
  */
 function assertWholeNumberCounts(value, depth = 0) {
   if (depth > 4 || value === null || typeof value !== 'object') return;
@@ -186,49 +186,49 @@ export function validateAction(state, playerId, action) {
  */
 export function checkStateInvariants(state) {
   const errors = [];
-  if (state.citadelsRemaining < 0 || state.citadelsRemaining > 10) {
-    errors.push(`citadelsRemaining out of bounds: ${state.citadelsRemaining}`);
+  if (state.hillfortsRemaining < 0 || state.hillfortsRemaining > 10) {
+    errors.push(`hillfortsRemaining out of bounds: ${state.hillfortsRemaining}`);
   }
-  if (state.sanctuariesRemaining < 0 || state.sanctuariesRemaining > 10) {
-    errors.push(`sanctuariesRemaining out of bounds: ${state.sanctuariesRemaining}`);
+  if (state.grovesRemaining < 0 || state.grovesRemaining > 10) {
+    errors.push(`grovesRemaining out of bounds: ${state.grovesRemaining}`);
   }
-  if (state.deedsRemaining < 0 || state.deedsRemaining > 8) {
-    errors.push(`deedsRemaining out of bounds: ${state.deedsRemaining}`);
+  if (state.versesRemaining < 0 || state.versesRemaining > 8) {
+    errors.push(`versesRemaining out of bounds: ${state.versesRemaining}`);
   }
 
-  let boardCitadels = 0;
-  let boardSanctuaries = 0;
-  const clansByColor = {};
+  let boardHillforts = 0;
+  let boardGroves = 0;
+  const settlersByColor = {};
   for (const t of Object.values(state.territories)) {
-    boardCitadels += (t.citadels || 0) + (t.hasCapital ? 1 : 0);
-    boardSanctuaries += t.sanctuaries || 0;
-    for (const [color, cnt] of Object.entries(t.clans || {})) {
+    boardHillforts += (t.hillforts || 0) + (t.hasHearth ? 1 : 0);
+    boardGroves += t.groves || 0;
+    for (const [color, cnt] of Object.entries(t.settlers || {})) {
       if (!Number.isInteger(cnt) || cnt < 0) errors.push(`Invalid settler count ${cnt} in ${t.id}`);
-      clansByColor[color] = (clansByColor[color] || 0) + cnt;
+      settlersByColor[color] = (settlersByColor[color] || 0) + cnt;
     }
   }
-  if (boardCitadels + state.citadelsRemaining !== 10) {
-    errors.push(`Hillfort conservation violated: board=${boardCitadels}, rem=${state.citadelsRemaining}`);
+  if (boardHillforts + state.hillfortsRemaining !== 10) {
+    errors.push(`Hillfort conservation violated: board=${boardHillforts}, rem=${state.hillfortsRemaining}`);
   }
-  if (boardSanctuaries + state.sanctuariesRemaining !== 10) {
-    errors.push(`Sacred Grove conservation violated: board=${boardSanctuaries}, rem=${state.sanctuariesRemaining}`);
+  if (boardGroves + state.grovesRemaining !== 10) {
+    errors.push(`Sacred Grove conservation violated: board=${boardGroves}, rem=${state.grovesRemaining}`);
   }
 
-  let totalDeeds = state.deedsRemaining;
+  let totalVerses = state.versesRemaining;
   for (const p of state.players) {
-    totalDeeds += p.deeds;
-    const cauldron =
-      state.clash && state.clash.cauldronColor === p.color ? state.clash.cauldronCount : 0;
-    const totalClans = (clansByColor[p.color] || 0) + p.clanReserve + cauldron;
-    if (totalClans !== 12) {
-      errors.push(`Player ${p.id} settler conservation violated: total=${totalClans}`);
+    totalVerses += p.verses;
+    const rescue =
+      state.feud && state.feud.rescueColor === p.color ? state.feud.rescueCount : 0;
+    const totalSettlers = (settlersByColor[p.color] || 0) + p.settlerReserve + rescue;
+    if (totalSettlers !== 12) {
+      errors.push(`Player ${p.id} settler conservation violated: total=${totalSettlers}`);
     }
-    if (p.clanReserve < 0 || p.clanReserve > 12) {
-      errors.push(`Player ${p.id} clanReserve out of bounds: ${p.clanReserve}`);
+    if (p.settlerReserve < 0 || p.settlerReserve > 12) {
+      errors.push(`Player ${p.id} settlerReserve out of bounds: ${p.settlerReserve}`);
     }
   }
-  if (totalDeeds !== 8) {
-    errors.push(`Verse conservation violated: total=${totalDeeds}`);
+  if (totalVerses !== 8) {
+    errors.push(`Verse conservation violated: total=${totalVerses}`);
   }
 
   // Check duplicate cards across all zones
@@ -243,10 +243,10 @@ export function checkStateInvariants(state) {
   }
   for (const c of state.actionDiscard) track(c, 'actionDiscard');
   track(state.setAsideActionCard, 'setAsideActionCard');
-  for (const c of state.epicDeck) track(c, 'epicDeck');
-  for (const c of state.epicDiscard) track(c, 'epicDiscard');
-  for (const c of state.availableAdvantages) track(c, 'availableAdvantages');
-  for (const c of state.playedAdvantages) track(c, 'playedAdvantages');
+  for (const c of state.songDeck) track(c, 'songDeck');
+  for (const c of state.songDiscard) track(c, 'songDiscard');
+  for (const c of state.availableHomesteads) track(c, 'availableHomesteads');
+  for (const c of state.playedHomesteads) track(c, 'playedHomesteads');
   if (state.draft) {
     for (const p of state.players) {
       for (const c of state.draft.hands[p.id] || []) track(c, `draft.hands:${p.id}`);
@@ -265,4 +265,4 @@ export function checkStateInvariants(state) {
   return errors;
 }
 
-export { beginAssembly };
+export { beginWinter };

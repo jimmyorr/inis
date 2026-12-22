@@ -1,11 +1,11 @@
 /**
- * Setup completion & exact 6-step Assembly Phase + Action Card Draft (2p, 3p, 4p).
+ * Setup completion & exact 6-step Winter Phase + Action Card Draft (2p, 3p, 4p).
  *
- * Exact 6-step Assembly order:
- * 1. Assign Brenn (Capital Chieftain; unchanged if tied or empty)
- * 2. Check for Victory (Pretender holders only; each Deed is a wild +1 toward one condition;
- *    tiebreaker: most conditions -> Brenn -> game continues; return all Pretender tokens)
- * 3. Take Advantage Cards (each territory's Chieftain takes its Advantage card; unclaimed stay on table)
+ * Exact 6-step Winter order:
+ * 1. Assign Elder (Hearth Leader; unchanged if tied or empty)
+ * 2. Check for Victory (Seeker holders only; each Verse is a wild +1 toward one condition;
+ *    tiebreaker: most conditions -> Elder -> game continues; return all Seeker tokens)
+ * 3. Take Homestead Cards (each territory's Leader takes its Homestead card; unclaimed stay on table)
  * 4. Flip Cranes (sets CW/CCW direction; if it changed and River of Tuonela is in play, trigger it!)
  * 5. Deal Action Cards (13 for 2–3p, 17 for 4p; set 1 aside facedown; deal 4 each in 3–4p or 3 each in 2p)
  * 6. Action Card Draft:
@@ -24,20 +24,20 @@ import {
   getTerritoryByDef,
   getTurnOrderIds,
   nextSeatIndex,
-  placeClans,
+  placeSettlers,
   pushEvent,
   removeCardFromHand,
 } from './gameState.js';
-import { evaluateAssemblyVictory, getChieftainColor } from './victory.js';
+import { evaluateWinterVictory, getLeaderColor } from './victory.js';
 import { openReactionWindow } from './interrupts.js';
 import { triggerGatesOfTirNaNog } from './cardResolver.js';
 
 // ---------------------------------------------------------------------------
-// Setup Phase Handlers (Capital + Starting Clans)
+// Setup Phase Handlers (Hearth + Starting Settlers)
 // ---------------------------------------------------------------------------
 
-export function applySetupCapital(state, playerId, payload = {}, events = null) {
-  if (state.phase !== 'SETUP_CAPITAL' || state.pending?.kind !== 'SETUP_CAPITAL') {
+export function applySetupHearth(state, playerId, payload = {}, events = null) {
+  if (state.phase !== 'SETUP_HEARTH' || state.pending?.kind !== 'SETUP_HEARTH') {
     throw new Error('Not currently choosing the First Hearth.');
   }
   if (state.pending.playerId !== playerId) {
@@ -48,38 +48,38 @@ export function applySetupCapital(state, playerId, payload = {}, events = null) 
     throw new Error('Must choose a valid starting territory for the First Hearth.');
   }
   const def = getTerritoryDef(territory.defId);
-  if (def && !def.canBuildCitadel) {
+  if (def && !def.canBuildHillfort) {
     throw new Error('The First Hearth cannot be placed in the Mire.');
   }
 
-  territory.hasCapital = true;
-  state.capitalTerritoryId = territory.id;
-  state.citadelsRemaining -= 1; // Capital is 1 of the 10 Citadels
+  territory.hasHearth = true;
+  state.hearthTerritoryId = territory.id;
+  state.hillfortsRemaining -= 1; // Hearth is 1 of the 10 Hillforts
 
-  if (state.sanctuariesRemaining > 0) {
-    territory.sanctuaries += 1;
-    state.sanctuariesRemaining -= 1;
+  if (state.grovesRemaining > 0) {
+    territory.groves += 1;
+    state.grovesRemaining -= 1;
   }
 
-  const brenn = getPlayer(state, playerId);
-  addLog(state, 'SETUP', `${brenn.name} established the First Hearth (+1 Sacred Grove) in ${def.name}.`);
-  pushEvent(events, 'CAPITAL_PLACED', { playerId, territoryId: territory.id });
+  const elder = getPlayer(state, playerId);
+  addLog(state, 'SETUP', `${elder.name} established the First Hearth (+1 Sacred Grove) in ${def.name}.`);
+  pushEvent(events, 'HEARTH_PLACED', { playerId, territoryId: territory.id });
 
-  // Move to Starting Clans placement (2 rounds of 1 clan each in Cranes order)
-  state.phase = 'SETUP_CLANS';
+  // Move to Starting Settlers placement (2 rounds of 1 settler each in Cranes order)
+  state.phase = 'SETUP_SETTLERS';
   state.setup = {
-    clanRound: 0,
-    turnOrder: getTurnOrderIds(state, state.brennIndex),
+    settlerRound: 0,
+    turnOrder: getTurnOrderIds(state, state.elderIndex),
     cursor: 0,
   };
   state.pending = {
-    kind: 'SETUP_CLAN',
+    kind: 'SETUP_SETTLER',
     playerId: state.setup.turnOrder[0],
   };
 }
 
-export function applySetupClan(state, playerId, payload = {}, events = null) {
-  if (state.phase !== 'SETUP_CLANS' || state.pending?.kind !== 'SETUP_CLAN') {
+export function applySetupSettler(state, playerId, payload = {}, events = null) {
+  if (state.phase !== 'SETUP_SETTLERS' || state.pending?.kind !== 'SETUP_SETTLER') {
     throw new Error('Not currently placing starting settlers.');
   }
   if (state.pending.playerId !== playerId) {
@@ -90,88 +90,88 @@ export function applySetupClan(state, playerId, payload = {}, events = null) {
     throw new Error('Must choose a valid territory to place a starting settler.');
   }
   const player = getPlayer(state, playerId);
-  placeClans(state, player, territory, 1, events);
+  placeSettlers(state, player, territory, 1, events);
 
   state.setup.cursor += 1;
   if (state.setup.cursor >= state.setup.turnOrder.length) {
     state.setup.cursor = 0;
-    state.setup.clanRound += 1;
+    state.setup.settlerRound += 1;
   }
 
-  if (state.setup.clanRound >= 2) {
+  if (state.setup.settlerRound >= 2) {
     state.setup = null;
-    beginAssembly(state, events);
+    beginWinter(state, events);
     return;
   }
 
   state.pending = {
-    kind: 'SETUP_CLAN',
+    kind: 'SETUP_SETTLER',
     playerId: state.setup.turnOrder[state.setup.cursor],
   };
 }
 
 // ---------------------------------------------------------------------------
-// 6-Step Assembly Phase
+// 6-Step Winter Phase
 // ---------------------------------------------------------------------------
 
-export function beginAssembly(state, events = null) {
-  state.phase = 'ASSEMBLY_DRAFT';
+export function beginWinter(state, events = null) {
+  state.phase = 'WINTER_DRAFT';
   state.consecutivePasses = 0;
-  state.brennHasOpened = false;
-  state.lastSeasonPlay = null;
+  state.elderHasOpened = false;
+  state.lastSummerPlay = null;
   for (const p of state.players) {
     p.hasPassed = false;
     p.revealedInfo = [];
   }
 
   addLog(state, 'PHASE', `— Round ${state.round}: Winter Phase —`);
-  pushEvent(events, 'ASSEMBLY_STARTED', { round: state.round });
+  pushEvent(events, 'WINTER_STARTED', { round: state.round });
 
-  // Step 1: Assign Brenn
-  step1AssignBrenn(state, events);
+  // Step 1: Assign Elder
+  step1AssignElder(state, events);
 
   // Step 2: Check for Victory
   if (step2CheckForVictory(state, events)) {
     return;
   }
 
-  // Step 3: Take Advantage Cards
-  step3TakeAdvantageCards(state, events);
+  // Step 3: Take Homestead Cards
+  step3TakeHomesteadCards(state, events);
 
   // Step 4: Flip Cranes (and trigger River of Tuonela if the direction changed)
-  const pausedForTirNaNog = step4FlipFlockOfCrows(state, events);
+  const pausedForTirNaNog = step4FlipCranes(state, events);
   if (pausedForTirNaNog) {
     return;
   }
 
-  continueAssemblyAfterFlock(state, events);
+  continueWinterAfterCranes(state, events);
 }
 
-export function continueAssemblyAfterFlock(state, events = null) {
+export function continueWinterAfterCranes(state, events = null) {
   // Step 5 & 6: Deal Action Cards & Start Draft
   step5And6DealAndStartDraft(state, events);
 }
 
-function step1AssignBrenn(state, events) {
-  const cap = getTerritory(state, state.capitalTerritoryId);
+function step1AssignElder(state, events) {
+  const cap = getTerritory(state, state.hearthTerritoryId);
   if (!cap) return;
-  const chieftainColor = getChieftainColor(cap);
-  if (!chieftainColor) {
-    addLog(state, 'ASSEMBLY', `First Hearth has no clear Leader; ${state.players[state.brennIndex].name} remains Elder.`);
+  const leaderColor = getLeaderColor(cap);
+  if (!leaderColor) {
+    addLog(state, 'WINTER', `First Hearth has no clear Leader; ${state.players[state.elderIndex].name} remains Elder.`);
     return;
   }
-  const idx = state.players.findIndex((p) => p.color === chieftainColor);
-  if (idx >= 0 && idx !== state.brennIndex) {
-    state.brennIndex = idx;
-    addLog(state, 'ASSEMBLY', `${state.players[idx].name} is Leader of the First Hearth and becomes the new Elder!`);
-    pushEvent(events, 'BRENN_CHANGED', { playerId: state.players[idx].id });
+  const idx = state.players.findIndex((p) => p.color === leaderColor);
+  if (idx >= 0 && idx !== state.elderIndex) {
+    state.elderIndex = idx;
+    addLog(state, 'WINTER', `${state.players[idx].name} is Leader of the First Hearth and becomes the new Elder!`);
+    pushEvent(events, 'ELDER_CHANGED', { playerId: state.players[idx].id });
   } else if (idx >= 0) {
-    addLog(state, 'ASSEMBLY', `${state.players[idx].name} holds the First Hearth and remains Elder.`);
+    addLog(state, 'WINTER', `${state.players[idx].name} holds the First Hearth and remains Elder.`);
   }
 }
 
 function step2CheckForVictory(state, events) {
-  const result = evaluateAssemblyVictory(state);
+  const result = evaluateWinterVictory(state);
 
   if (result.winnerId) {
     const winner = getPlayer(state, result.winnerId);
@@ -179,69 +179,69 @@ function step2CheckForVictory(state, events) {
     state.winReason = result.reason;
     state.phase = 'GAME_OVER';
     state.pending = { kind: 'GAME_OVER', playerId: winner.id };
-    addLog(state, 'VICTORY', `${winner.name} wins the Sampo! ${result.reason}.`);
+    addLog(state, 'VICTORY', `${winner.name} wins the Foxfire! ${result.reason}.`);
     pushEvent(events, 'GAME_OVER', { winnerId: winner.id, reason: result.reason });
     return true;
   }
 
-  if (result.reason === 'TIED_WITHOUT_BRENN') {
+  if (result.reason === 'TIED_WITHOUT_ELDER') {
     addLog(
       state,
-      'ASSEMBLY',
-      'Sampo Seekers tied for victory without the Elder — nobody wins the Sampo! The game continues.'
+      'WINTER',
+      'Foxfire Seekers tied for victory without the Elder — nobody wins the Foxfire! The game continues.'
     );
     pushEvent(events, 'VICTORY_TIED', { contenders: result.contenders });
   }
 
-  // Return all Pretender tokens to supply
+  // Return all Seeker tokens to supply
   for (const p of state.players) {
-    p.hasPretender = false;
+    p.hasSeeker = false;
   }
-  state.pretendersRemaining = state.players.length;
+  state.seekersRemaining = state.players.length;
   return false;
 }
 
-function step3TakeAdvantageCards(state, events) {
-  // Played advantages from last round return to the pool first
-  state.playedAdvantages = [];
-  state.availableAdvantages = [];
+function step3TakeHomesteadCards(state, events) {
+  // Played homesteads from last round return to the pool first
+  state.playedHomesteads = [];
+  state.availableHomesteads = [];
 
-  // Strip any Advantage cards currently held by players who are no longer chieftain
+  // Strip any Homestead cards currently held by players who are no longer leader
   for (const t of Object.values(state.territories)) {
     const def = getTerritoryDef(t.defId);
-    if (!def || !def.advantageCardId) continue;
-    const advId = def.advantageCardId;
-    const chieftainColor = getChieftainColor(t);
+    if (!def || !def.homesteadCardId) continue;
+    const advId = def.homesteadCardId;
+    const leaderColor = getLeaderColor(t);
 
     // Remove from any previous holder first
     for (const p of state.players) {
       removeCardFromHand(p, advId);
     }
 
-    if (chieftainColor) {
-      const chieftain = state.players.find((p) => p.color === chieftainColor);
-      if (chieftain) {
-        chieftain.hand.push(advId);
-        pushEvent(events, 'ADVANTAGE_TAKEN', { playerId: chieftain.id, cardId: advId });
+    if (leaderColor) {
+      const leader = state.players.find((p) => p.color === leaderColor);
+      if (leader) {
+        leader.hand.push(advId);
+        pushEvent(events, 'HOMESTEAD_TAKEN', { playerId: leader.id, cardId: advId });
         continue;
       }
     }
-    state.availableAdvantages.push(advId);
+    state.availableHomesteads.push(advId);
   }
 }
 
-function step4FlipFlockOfCrows(state, events) {
+function step4FlipCranes(state, events) {
   const previousDirection = state.direction;
   state.direction = nextInt(state, 2) === 0 ? 1 : -1;
   const label = state.direction === 1 ? 'Clockwise (North)' : 'Counterclockwise (South)';
-  addLog(state, 'ASSEMBLY', `The cranes set off: ${label}.`);
-  pushEvent(events, 'FLOCK_FLIPPED', { direction: state.direction });
+  addLog(state, 'WINTER', `The cranes set off: ${label}.`);
+  pushEvent(events, 'CRANES_FLIPPED', { direction: state.direction });
 
   // River of Tuonela territory effect triggers whenever turn order changes direction
   if (state.direction !== previousDirection) {
     const tir = getTerritoryByDef(state, 'territory.river_of_tuonela');
-    if (tir && Object.keys(tir.clans).length > 0) {
-      triggerGatesOfTirNaNog(state, tir.id, events, null, { kind: 'ASSEMBLY_CONTINUE' });
+    if (tir && Object.keys(tir.settlers).length > 0) {
+      triggerGatesOfTirNaNog(state, tir.id, events, null, { kind: 'WINTER_CONTINUE' });
       return true;
     }
   }
@@ -278,7 +278,7 @@ function step5And6DealAndStartDraft(state, events) {
     }
   }
 
-  const order = getTurnOrderIds(state, state.brennIndex);
+  const order = getTurnOrderIds(state, state.elderIndex);
   state.draft = {
     subDraft: 0,
     subDraftCount,
@@ -295,7 +295,7 @@ function step5And6DealAndStartDraft(state, events) {
 
   addLog(
     state,
-    'ASSEMBLY',
+    'WINTER',
     `Village cards dealt (1 set aside facedown). Beginning ${
       isTwoPlayer ? '2-player Draft (Set 1 of 2)' : 'Village Card Draft'
     }.`
@@ -427,7 +427,7 @@ function rotateDraftHands(state, events) {
     draft.step = 0;
     draft.pickerCursor = 0;
     draft.picked = [];
-    addLog(state, 'ASSEMBLY', 'Beginning 2-player Draft (Set 2 of 2).');
+    addLog(state, 'WINTER', 'Beginning 2-player Draft (Set 2 of 2).');
     pushEvent(events, 'DRAFT_STARTED', { round: state.round, subDraft: draft.subDraft });
     state.pending = { kind: 'DRAFT', playerId: nextDraftPicker(state) };
     return;
@@ -438,15 +438,15 @@ function rotateDraftHands(state, events) {
     p.hand.push(...draft.accumulated[p.id]);
   }
   state.draft = null;
-  addLog(state, 'ASSEMBLY', 'Village Card Draft complete.');
+  addLog(state, 'WINTER', 'Village Card Draft complete.');
   pushEvent(events, 'DRAFT_COMPLETED', { round: state.round });
 
-  // Open DRAFT_END reaction window (The Bleeding Brush) before starting Season
+  // Open DRAFT_END reaction window (The Bleeding Brush) before starting Summer
   openReactionWindow(
     state,
     {
       trigger: 'DRAFT_END',
-      queue: getTurnOrderIds(state, state.brennIndex),
+      queue: getTurnOrderIds(state, state.elderIndex),
     },
     events
   );

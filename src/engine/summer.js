@@ -1,14 +1,14 @@
 /**
- * Finnish Season Phase state machine.
+ * Finnish Summer Phase state machine.
  *
  * Handles:
- * - Zero-Clans Recovery Rule at start of turn (discard 1 Deed if any, place 2 clans anywhere, no clash)
- * - Playing a Season card (declaration -> CounterPlay Binding Spell / Ukko the Thunderer -> resolve -> Clash -> TURN_END Triskels)
- * - Free Triskel action: Moor Advantage (look at opponent's Epic Tales without ending turn)
- * - Claiming a Pretender token (entire turn action; persists until next Assembly)
- * - Passing (does NOT eliminate player; round ends only when all players pass consecutively; Brenn must open)
- * - End of Season cleanup (discard Action cards, keep Epic Tales, return Advantage cards if no longer Chieftain,
- *   remove Juhannus marker, advance round -> Assembly Phase)
+ * - Zero-Settlers Recovery Rule at start of turn (discard 1 Verse if any, place 2 settlers anywhere, no feud)
+ * - Playing a Summer card (declaration -> CounterPlay Binding Spell / Ukko the Thunderer -> resolve -> Feud -> TURN_END Knots)
+ * - Free Knot action: Pine Heath Homestead (look at opponent's Song Tales without ending turn)
+ * - Claiming a Seeker token (entire turn action; persists until next Winter)
+ * - Passing (does NOT eliminate player; round ends only when all players pass consecutively; Elder must open)
+ * - End of Summer cleanup (discard Action cards, keep Song Tales, return Homestead cards if no longer Leader,
+ *   remove Juhannus marker, advance round -> Winter Phase)
  */
 
 import { CARD_TYPE, getCardDef } from '../data/cards.js';
@@ -16,59 +16,59 @@ import { getTerritoryDef } from '../data/territories.js';
 import {
   addLog,
   discardCardToZone,
-  getEpicCardsInHand,
+  getSongCardsInHand,
   getPlayer,
   getPlayerIndex,
-  getPlayerTotalBoardClans,
+  getPlayerTotalBoardSettlers,
   getTerritoryByDef,
   getTurnOrderIds,
   nextSeatIndex,
   pushEvent,
   removeCardFromHand,
 } from './gameState.js';
-import { getChieftainColor, meetsAnyVictory } from './victory.js';
+import { getLeaderColor, meetsAnyVictory } from './victory.js';
 import {
-  canPlayCardAsSeason,
-  resolveSeasonCardPlay,
+  canPlayCardAsSummer,
+  resolveSummerCardPlay,
   validateAndSummarizeDeclaration,
 } from './cardResolver.js';
 import { openReactionWindow } from './interrupts.js';
-import { beginAssembly } from './assembly.js';
+import { beginWinter } from './winter.js';
 
-export function beginSeason(state, events = null) {
-  state.phase = 'SEASON';
+export function beginSummer(state, events = null) {
+  state.phase = 'SUMMER';
   state.consecutivePasses = 0;
-  state.brennHasOpened = false;
-  state.currentPlayerIndex = state.brennIndex;
+  state.elderHasOpened = false;
+  state.currentPlayerIndex = state.elderIndex;
   for (const p of state.players) {
     p.hasPassed = false;
   }
 
-  const brenn = state.players[state.brennIndex];
-  addLog(state, 'PHASE', `— Round ${state.round}: Summer Phase (${brenn.name} opens as Elder) —`);
-  pushEvent(events, 'SEASON_STARTED', { round: state.round, brennId: brenn.id });
+  const elder = state.players[state.elderIndex];
+  addLog(state, 'PHASE', `— Round ${state.round}: Summer Phase (${elder.name} opens as Elder) —`);
+  pushEvent(events, 'SUMMER_STARTED', { round: state.round, elderId: elder.id });
 
-  startSeasonTurn(state, events);
+  startSummerTurn(state, events);
 }
 
 /**
- * Starts the active player's Season turn, enforcing the Zero-Clans Recovery Rule first if needed.
+ * Starts the active player's Summer turn, enforcing the Zero-Settlers Recovery Rule first if needed.
  */
-export function startSeasonTurn(state, events = null) {
+export function startSummerTurn(state, events = null) {
   const player = state.players[state.currentPlayerIndex];
-  const boardClans = getPlayerTotalBoardClans(state, player.color);
+  const boardSettlers = getPlayerTotalBoardSettlers(state, player.color);
 
-  if (boardClans === 0 && player.clanReserve > 0) {
-    // Zero-Clans Recovery Rule: MUST discard 1 Deed (if any), then place up to 2 clans anywhere (no clash)
-    if (player.deeds > 0) {
-      player.deeds -= 1;
-      state.deedsRemaining += 1;
+  if (boardSettlers === 0 && player.settlerReserve > 0) {
+    // Zero-Settlers Recovery Rule: MUST discard 1 Verse (if any), then place up to 2 settlers anywhere (no feud)
+    if (player.verses > 0) {
+      player.verses -= 1;
+      state.versesRemaining += 1;
       addLog(
         state,
         'SYSTEM',
         `${player.name} has 0 settlers on the board: discarded 1 Verse and must place 2 recovery settlers.`
       );
-      pushEvent(events, 'DEED_LOST', { playerId: player.id, reason: 'ZERO_CLANS' });
+      pushEvent(events, 'VERSE_LOST', { playerId: player.id, reason: 'ZERO_SETTLERS' });
     } else {
       addLog(
         state,
@@ -77,28 +77,28 @@ export function startSeasonTurn(state, events = null) {
       );
     }
 
-    const toPlace = Math.min(2, player.clanReserve);
+    const toPlace = Math.min(2, player.settlerReserve);
     state.pendingChoice = {
-      kind: 'ZERO_CLANS_RECOVERY',
+      kind: 'ZERO_SETTLERS_RECOVERY',
       playerId: player.id,
       remaining: toPlace,
-      resume: { kind: 'START_SEASON_TURN' },
+      resume: { kind: 'START_SUMMER_TURN' },
     };
     state.pending = { kind: 'CHOICE', playerId: player.id };
     return;
   }
 
-  state.pending = { kind: 'SEASON_TURN', playerId: player.id };
+  state.pending = { kind: 'SUMMER_TURN', playerId: player.id };
 }
 
 /**
- * Handles Season turn actions:
+ * Handles Summer turn actions:
  * - `PASS`
- * - `CLAIM_PRETENDER`
- * - `PLAY_CARD` (Season card OR free Moor Advantage)
+ * - `CLAIM_SEEKER`
+ * - `PLAY_CARD` (Summer card OR free Pine Heath Homestead)
  */
-export function applySeasonAction(state, playerId, action, events = null) {
-  if (state.phase !== 'SEASON' || state.pending?.kind !== 'SEASON_TURN') {
+export function applySummerAction(state, playerId, action, events = null) {
+  if (state.phase !== 'SUMMER' || state.pending?.kind !== 'SUMMER_TURN') {
     throw new Error('Not currently waiting for a Summer turn action.');
   }
   if (state.pending.playerId !== playerId) {
@@ -106,54 +106,54 @@ export function applySeasonAction(state, playerId, action, events = null) {
   }
 
   const player = getPlayer(state, playerId);
-  const brenn = state.players[state.brennIndex];
+  const elder = state.players[state.elderIndex];
   const payload = action.payload || {};
 
   switch (action.type) {
     case 'PASS': {
-      if (player.id === brenn.id && !state.brennHasOpened) {
-        // Only forbid passing if the Brenn actually has a playable Season card!
-        const hasAnySeasonCard = player.hand.some((cid) => canPlayCardAsSeason(state, player, cid));
-        if (hasAnySeasonCard) {
+      if (player.id === elder.id && !state.elderHasOpened) {
+        // Only forbid passing if the Elder actually has a playable Summer card!
+        const hasAnySummerCard = player.hand.some((cid) => canPlayCardAsSummer(state, player, cid));
+        if (hasAnySummerCard) {
           throw new Error('The Elder cannot pass on the opening turn of the Summer.');
         }
       }
       player.hasPassed = true;
       state.consecutivePasses += 1;
-      state.lastSeasonPlay = null;
-      addLog(state, 'SEASON', `${player.name} passed.`);
+      state.lastSummerPlay = null;
+      addLog(state, 'SUMMER', `${player.name} passed.`);
       pushEvent(events, 'PLAYER_PASSED', { playerId });
-      finishSeasonTurn(state, events);
+      finishSummerTurn(state, events);
       return;
     }
 
-    case 'CLAIM_PRETENDER': {
-      if (player.id === brenn.id && !state.brennHasOpened) {
-        const hasAnySeasonCard = player.hand.some((cid) => canPlayCardAsSeason(state, player, cid));
-        if (hasAnySeasonCard) {
+    case 'CLAIM_SEEKER': {
+      if (player.id === elder.id && !state.elderHasOpened) {
+        const hasAnySummerCard = player.hand.some((cid) => canPlayCardAsSummer(state, player, cid));
+        if (hasAnySummerCard) {
           throw new Error('The Elder must play a Summer card to open the Summer.');
         }
       }
-      if (player.hasPretender) {
-        throw new Error('You already hold a Sampo Seeker token.');
+      if (player.hasSeeker) {
+        throw new Error('You already hold a Foxfire Seeker token.');
       }
-      if (state.pretendersRemaining <= 0) {
-        throw new Error('No Sampo Seeker tokens remain.');
+      if (state.seekersRemaining <= 0) {
+        throw new Error('No Foxfire Seeker tokens remain.');
       }
       if (!meetsAnyVictory(state, player.id)) {
         throw new Error('You do not currently satisfy any victory condition.');
       }
 
-      player.hasPretender = true;
-      state.pretendersRemaining -= 1;
+      player.hasSeeker = true;
+      state.seekersRemaining -= 1;
       state.consecutivePasses = 0;
-      state.brennHasOpened = true;
-      state.lastSeasonPlay = null;
+      state.elderHasOpened = true;
+      state.lastSummerPlay = null;
       for (const p of state.players) p.hasPassed = false;
 
-      addLog(state, 'VICTORY', `${player.name} claimed a Sampo Seeker token!`);
-      pushEvent(events, 'PRETENDER_CLAIMED', { playerId });
-      finishSeasonTurn(state, events);
+      addLog(state, 'VICTORY', `${player.name} claimed a Foxfire Seeker token!`);
+      pushEvent(events, 'SEEKER_CLAIMED', { playerId });
+      finishSummerTurn(state, events);
       return;
     }
 
@@ -163,13 +163,13 @@ export function applySeasonAction(state, playerId, action, events = null) {
         throw new Error(`Card ${cardId} is not in ${player.name}'s hand.`);
       }
 
-      // Special case: Moor Advantage is a FREE Triskel action on your own turn
-      if (cardId === 'advantage.pine_heath') {
-        resolveMoorFreeAction(state, player, payload, events);
+      // Special case: Pine Heath Homestead is a FREE Knot action on your own turn
+      if (cardId === 'homestead.pine_heath') {
+        resolveHeathFreeAction(state, player, payload, events);
         return;
       }
 
-      if (!canPlayCardAsSeason(state, player, cardId)) {
+      if (!canPlayCardAsSummer(state, player, cardId)) {
         throw new Error(`Card ${getCardDef(cardId)?.name || cardId} cannot be played as a Summer card now.`);
       }
 
@@ -177,11 +177,11 @@ export function applySeasonAction(state, playerId, action, events = null) {
       const declaredSummary = validateAndSummarizeDeclaration(state, player, cardId, payload);
 
       state.consecutivePasses = 0;
-      state.brennHasOpened = true;
+      state.elderHasOpened = true;
       for (const p of state.players) p.hasPassed = false;
 
       removeCardFromHand(player, cardId);
-      state.lastSeasonPlay = {
+      state.lastSummerPlay = {
         playerId: player.id,
         cardId,
         countered: false,
@@ -195,14 +195,14 @@ export function applySeasonAction(state, playerId, action, events = null) {
         summary: declaredSummary,
       });
 
-      // Open CounterPlay window for opponents in Cranes order (Binding Spell for Action, Ukko the Thunderer for Epic/Advantage)
+      // Open CounterPlay window for opponents in Cranes order (Binding Spell for Action, Ukko the Thunderer for Song/Homestead)
       const seat = getPlayerIndex(state, player.id);
       const opponentsInOrder = getTurnOrderIds(state, seat).slice(1);
       const hasPotentialCounter = opponentsInOrder.some((oppId) => {
         const opp = getPlayer(state, oppId);
         if (cardDef.type === CARD_TYPE.ACTION) return opp.hand.includes('action.binding_spell');
-        if (cardDef.type === CARD_TYPE.EPIC_TALE || cardDef.type === CARD_TYPE.ADVANTAGE) {
-          return opp.hand.includes('epic.ukko_the_thunderer');
+        if (cardDef.type === CARD_TYPE.RUNE_SONG || cardDef.type === CARD_TYPE.HOMESTEAD) {
+          return opp.hand.includes('song.ukko_the_thunderer');
         }
         return false;
       });
@@ -223,7 +223,7 @@ export function applySeasonAction(state, playerId, action, events = null) {
         return;
       }
 
-      resolveSeasonCardPlay(state, player, cardId, payload, events);
+      resolveSummerCardPlay(state, player, cardId, payload, events);
       return;
     }
 
@@ -232,23 +232,23 @@ export function applySeasonAction(state, playerId, action, events = null) {
   }
 }
 
-function resolveMoorFreeAction(state, player, payload, events) {
+function resolveHeathFreeAction(state, player, payload, events) {
   const opponents = state.players.filter((o) => o.id !== player.id);
   const target =
     (payload.targetPlayerId && opponents.find((o) => o.id === payload.targetPlayerId)) ||
-    opponents.sort((a, b) => getEpicCardsInHand(b).length - getEpicCardsInHand(a).length)[0];
+    opponents.sort((a, b) => getSongCardsInHand(b).length - getSongCardsInHand(a).length)[0];
 
-  removeCardFromHand(player, 'advantage.pine_heath');
-  discardCardToZone(state, 'advantage.pine_heath');
+  removeCardFromHand(player, 'homestead.pine_heath');
+  discardCardToZone(state, 'homestead.pine_heath');
 
   if (target) {
-    const revealedIds = getEpicCardsInHand(target);
+    const revealedIds = getSongCardsInHand(target);
     const names = revealedIds.map((cid) => getCardDef(cid).name);
     player.revealedInfo.push({
       round: state.round,
-      source: 'Moor',
+      source: 'Pine Heath',
       targetPlayerId: target.id,
-      cardType: CARD_TYPE.EPIC_TALE,
+      cardType: CARD_TYPE.RUNE_SONG,
       cardIds: revealedIds,
     });
     addLog(state, 'CARD', `${player.name} used Pine Heath Homestead to inspect ${target.name}'s Rune Songs.`);
@@ -261,29 +261,29 @@ function resolveMoorFreeAction(state, player, payload, events) {
     pushEvent(events, 'REVEALED_HAND', {
       viewerId: player.id,
       targetPlayerId: target.id,
-      cardType: CARD_TYPE.EPIC_TALE,
+      cardType: CARD_TYPE.RUNE_SONG,
       cardIds: revealedIds,
     });
   }
 
   // Turn continues!
-  state.pending = { kind: 'SEASON_TURN', playerId: player.id };
+  state.pending = { kind: 'SUMMER_TURN', playerId: player.id };
 }
 
 /**
- * Called ONLY after a Season turn's action has completely resolved (including all Clashes!).
- * Opens the TURN_END reaction window ("After you play a Season card...", Ilmarinen the Smith, Joukahainen’s Challenge).
+ * Called ONLY after a Summer turn's action has completely resolved (including all Feudes!).
+ * Opens the TURN_END reaction window ("After you play a Summer card...", Ilmarinen the Smith, Joukahainen’s Challenge).
  */
-export function finishSeasonTurn(state, events = null) {
+export function finishSummerTurn(state, events = null) {
   if (state.phase === 'GAME_OVER') return;
   state.resolvingCardId = null;
   const current = state.players[state.currentPlayerIndex];
   const order = getTurnOrderIds(state, state.currentPlayerIndex);
-  const validSeasonPlay =
-    state.lastSeasonPlay &&
-    !state.lastSeasonPlay.countered &&
-    state.lastSeasonPlay.playerId === current.id
-      ? state.lastSeasonPlay.cardId
+  const validSummerPlay =
+    state.lastSummerPlay &&
+    !state.lastSummerPlay.countered &&
+    state.lastSummerPlay.playerId === current.id
+      ? state.lastSummerPlay.cardId
       : null;
 
   openReactionWindow(
@@ -292,7 +292,7 @@ export function finishSeasonTurn(state, events = null) {
       trigger: 'TURN_END',
       queue: order,
       subjectPlayerId: current.id,
-      subjectCardId: validSeasonPlay,
+      subjectCardId: validSummerPlay,
     },
     events
   );
@@ -300,10 +300,10 @@ export function finishSeasonTurn(state, events = null) {
 
 /**
  * Called when the TURN_END reaction window closes. Advances to next player (or Joukahainen’s Challenge player)
- * or ends the Season if all players passed consecutively.
+ * or ends the Summer if all players passed consecutively.
  */
-export function completeSeasonTurn(state, nextTurnPlayerId = null, events = null) {
-  state.lastSeasonPlay = null;
+export function completeSummerTurn(state, nextTurnPlayerId = null, events = null) {
+  state.lastSummerPlay = null;
   state.turnCount += 1;
 
   if (nextTurnPlayerId) {
@@ -311,31 +311,31 @@ export function completeSeasonTurn(state, nextTurnPlayerId = null, events = null
     if (idx >= 0) {
       state.consecutivePasses = 0;
       state.currentPlayerIndex = idx;
-      startSeasonTurn(state, events);
+      startSummerTurn(state, events);
       return;
     }
   }
 
   if (state.consecutivePasses >= state.players.length) {
-    endSeason(state, events);
+    endSummer(state, events);
     return;
   }
 
   state.currentPlayerIndex = nextSeatIndex(state, state.currentPlayerIndex);
-  startSeasonTurn(state, events);
+  startSummerTurn(state, events);
 }
 
 /**
- * End-of-Season cleanup:
+ * End-of-Summer cleanup:
  * - Discard all remaining Action cards facedown
- * - Keep all Epic Tale cards
- * - Return any Advantage card in hand to face-up table pool if player is no longer Chieftain of its territory
+ * - Keep all Song Tale cards
+ * - Return any Homestead card in hand to face-up table pool if player is no longer Leader of its territory
  * - Remove Juhannus marker from board
- * - Increment round and begin Assembly Phase
+ * - Increment round and begin Winter Phase
  */
-export function endSeason(state, events = null) {
+export function endSummer(state, events = null) {
   addLog(state, 'PHASE', `All players passed consecutively. Round ${state.round} Summer ends.`);
-  pushEvent(events, 'SEASON_ENDED', { round: state.round });
+  pushEvent(events, 'SUMMER_ENDED', { round: state.round });
 
   for (const p of state.players) {
     const kept = [];
@@ -344,26 +344,26 @@ export function endSeason(state, events = null) {
       if (!def) continue;
       if (def.type === CARD_TYPE.ACTION) {
         discardCardToZone(state, cid);
-      } else if (def.type === CARD_TYPE.EPIC_TALE) {
+      } else if (def.type === CARD_TYPE.RUNE_SONG) {
         kept.push(cid);
-      } else if (def.type === CARD_TYPE.ADVANTAGE) {
+      } else if (def.type === CARD_TYPE.HOMESTEAD) {
         const terr = getTerritoryByDef(state, def.territoryId);
-        if (terr && getChieftainColor(terr) === p.color) {
+        if (terr && getLeaderColor(terr) === p.color) {
           kept.push(cid);
-        } else if (!state.availableAdvantages.includes(cid)) {
-          state.availableAdvantages.push(cid);
+        } else if (!state.availableHomesteads.includes(cid)) {
+          state.availableHomesteads.push(cid);
         }
       }
     }
     p.hand = kept;
   }
 
-  // Remove Juhannus marker from the board at end of Season
+  // Remove Juhannus marker from the board at end of Summer
   for (const t of Object.values(state.territories)) {
-    t.hasFestival = false;
-    t.festivalUsed = false;
+    t.hasJuhannus = false;
+    t.juhannusUsed = false;
   }
 
   state.round += 1;
-  beginAssembly(state, events);
+  beginWinter(state, events);
 }

@@ -4,7 +4,7 @@
  * Runs 60 complete games (20 each of 2p, 3p, and 4p) verifying:
  * - Zero uncaught exceptions or NaN/undefined corruption
  * - Zero infinite loops or deadlocks (every game terminates cleanly with a legal winner)
- * - Zero component invariant violations (clans <= 12, Citadels = 10, Sanctuaries = 10, Deeds = 8, no duplicate cards)
+ * - Zero component invariant violations (settlers <= 12, Hillforts = 10, Groves = 10, Verses = 8, no duplicate cards)
  * - Clean JSON round-trip serialization throughout
  */
 
@@ -26,7 +26,7 @@ for (const playerCount of [2, 3, 4]) {
   test(`Headless soak: ${GAMES_PER_COUNT} complete ${playerCount}-player AI-vs-AI games`, () => {
     let totalRounds = 0;
     let totalSteps = 0;
-    let totalClashes = 0;
+    let totalFeudes = 0;
     const winsByPlayer = {};
 
     for (let g = 0; g < GAMES_PER_COUNT; g++) {
@@ -44,7 +44,7 @@ for (const playerCount of [2, 3, 4]) {
         const { state: nextState, events } = applyAction(state, pid, action);
         state = nextState;
 
-        if (events.some((e) => e.type === 'CLASH_STARTED')) totalClashes++;
+        if (events.some((e) => e.type === 'FEUD_STARTED')) totalFeudes++;
 
         // Verify invariants every step
         const violations = checkStateInvariants(state);
@@ -78,7 +78,7 @@ for (const playerCount of [2, 3, 4]) {
     const avgRounds = (totalRounds / GAMES_PER_COUNT).toFixed(1);
     const avgSteps = (totalSteps / GAMES_PER_COUNT).toFixed(0);
     console.log(
-      `[Soak ${playerCount}p] ${GAMES_PER_COUNT}/${GAMES_PER_COUNT} finished | avg ${avgRounds} rounds, ${avgSteps} steps | clashes=${totalClashes} | wins=${JSON.stringify(winsByPlayer)}`
+      `[Soak ${playerCount}p] ${GAMES_PER_COUNT}/${GAMES_PER_COUNT} finished | avg ${avgRounds} rounds, ${avgSteps} steps | feudes=${totalFeudes} | wins=${JSON.stringify(winsByPlayer)}`
     );
   });
 }

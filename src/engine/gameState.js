@@ -4,9 +4,9 @@
  */
 
 import { TERRITORIES, getTerritoryDef } from '../data/territories.js';
-import { CARD_TYPE, getCardDef, getEpicDeckIds } from '../data/cards.js';
+import { CARD_TYPE, getCardDef, getSongDeckIds } from '../data/cards.js';
 import { normalizeSeed, nextInt, shuffleInPlace } from './prng.js';
-import { getChieftainColor } from './victory.js';
+import { getLeaderColor } from './victory.js';
 
 export const PLAYER_COLORS = Object.freeze(['crimson', 'cobalt', 'ochre', 'emerald']);
 
@@ -83,7 +83,7 @@ export function getValidExploreHexes(state, anchorId = null) {
 
 /**
  * Places a territory tile with `defId` at axial hex `(q, r)` and links all adjacent neighbors.
- * Also reveals its matching Advantage card into `availableAdvantages`.
+ * Also reveals its matching Homestead card into `availableHomesteads`.
  */
 export function placeHexTerritory(state, defId, q, r) {
   const existing = Object.values(state.territories);
@@ -95,12 +95,12 @@ export function placeHexTerritory(state, defId, q, r) {
     q,
     r,
     adjacent: [],
-    hasCapital: false,
-    citadels: 0,
-    sanctuaries: 0,
-    hasFestival: false,
-    festivalUsed: false,
-    clans: {},
+    hasHearth: false,
+    hillforts: 0,
+    groves: 0,
+    hasJuhannus: false,
+    juhannusUsed: false,
+    settlers: {},
   };
 
   for (const other of existing) {
@@ -115,20 +115,20 @@ export function placeHexTerritory(state, defId, q, r) {
   territory.adjacent.sort();
   state.territories[id] = territory;
 
-  if (def && def.advantageCardId) {
+  if (def && def.homesteadCardId) {
     if (
-      !state.availableAdvantages.includes(def.advantageCardId) &&
-      !state.playedAdvantages.includes(def.advantageCardId) &&
-      !state.players.some((p) => p.hand.includes(def.advantageCardId))
+      !state.availableHomesteads.includes(def.homesteadCardId) &&
+      !state.playedHomesteads.includes(def.homesteadCardId) &&
+      !state.players.some((p) => p.hand.includes(def.homesteadCardId))
     ) {
-      state.availableAdvantages.push(def.advantageCardId);
+      state.availableHomesteads.push(def.homesteadCardId);
     }
   }
 
-  // River of Tuonela begins with 1 Sanctuary (if any remain in supply)
-  if (def && def.startsWithSanctuary && state.sanctuariesRemaining > 0) {
-    territory.sanctuaries += 1;
-    state.sanctuariesRemaining -= 1;
+  // River of Tuonela begins with 1 Grove (if any remain in supply)
+  if (def && def.startsWithGrove && state.grovesRemaining > 0) {
+    territory.groves += 1;
+    state.grovesRemaining -= 1;
   }
 
   return territory;
@@ -170,9 +170,9 @@ export function createInitialState({
       name,
       color: PLAYER_COLORS[i],
       isBot,
-      clanReserve: 12,
-      deeds: 0,
-      hasPretender: false,
+      settlerReserve: 12,
+      verses: 0,
+      hasSeeker: false,
       hasPassed: false,
       hand: [],
       revealedInfo: [],
@@ -186,35 +186,35 @@ export function createInitialState({
     seed: normalizedSeed,
     rngState: normalizedSeed,
     round: 1,
-    phase: 'SETUP_CAPITAL',
+    phase: 'SETUP_HEARTH',
     setup: {
-      clanRound: 0,
+      settlerRound: 0,
       turnOrder: [],
       cursor: 0,
     },
     players,
-    brennIndex: 0,
+    elderIndex: 0,
     direction: 1,
     currentPlayerIndex: 0,
-    brennHasOpened: false,
+    elderHasOpened: false,
     consecutivePasses: 0,
-    citadelsRemaining: 10,
-    sanctuariesRemaining: 10,
-    deedsRemaining: 8,
-    pretendersRemaining: playerCount,
+    hillfortsRemaining: 10,
+    grovesRemaining: 10,
+    versesRemaining: 8,
+    seekersRemaining: playerCount,
     territories: {},
-    capitalTerritoryId: null,
+    hearthTerritoryId: null,
     unexploredTerritories: [],
     actionDiscard: [],
     setAsideActionCard: null,
-    epicDeck: [],
-    epicDiscard: [],
-    playedAdvantages: [],
-    availableAdvantages: [],
+    songDeck: [],
+    songDiscard: [],
+    playedHomesteads: [],
+    availableHomesteads: [],
     draft: null,
-    lastSeasonPlay: null,
+    lastSummerPlay: null,
     resolvingCardId: null,
-    clash: null,
+    feud: null,
     reaction: null,
     reactionStack: [],
     pendingChoice: null,
@@ -226,8 +226,8 @@ export function createInitialState({
     turnCount: 0,
   };
 
-  // Shuffle Epic Tale deck
-  state.epicDeck = shuffleInPlace(state, getEpicDeckIds());
+  // Shuffle Song Tale deck
+  state.songDeck = shuffleInPlace(state, getSongDeckIds());
 
   // Shuffle Territory tiles and place 1 per player
   const tilePool = shuffleInPlace(
@@ -243,21 +243,21 @@ export function createInitialState({
   }
   state.unexploredTerritories = tilePool;
 
-  // Assign random Brenn & flip Cranes for setup clan placement
-  state.brennIndex = nextInt(state, playerCount);
+  // Assign random Elder & flip Cranes for setup settler placement
+  state.elderIndex = nextInt(state, playerCount);
   state.direction = nextInt(state, 2) === 0 ? 1 : -1;
-  state.currentPlayerIndex = state.brennIndex;
+  state.currentPlayerIndex = state.elderIndex;
 
-  const brenn = state.players[state.brennIndex];
+  const elder = state.players[state.elderIndex];
   addLog(
     state,
     'SYSTEM',
-    `A new ${playerCount}-player game begins. ${brenn.name} is chosen as the first Elder.`
+    `A new ${playerCount}-player game begins. ${elder.name} is chosen as the first Elder.`
   );
 
   state.pending = {
-    kind: 'SETUP_CAPITAL',
-    playerId: brenn.id,
+    kind: 'SETUP_HEARTH',
+    playerId: elder.id,
   };
 
   return state;
@@ -291,36 +291,36 @@ export function getTerritoryByDef(state, defId) {
   return Object.values(state.territories).find((t) => t.defId === defId) || null;
 }
 
-export function getTotalCitadels(territory) {
-  return (territory.citadels || 0) + (territory.hasCapital ? 1 : 0);
+export function getTotalHillforts(territory) {
+  return (territory.hillforts || 0) + (territory.hasHearth ? 1 : 0);
 }
 
-export function getClansIn(territory, color) {
-  return (territory.clans && territory.clans[color]) || 0;
+export function getSettlersIn(territory, color) {
+  return (territory.settlers && territory.settlers[color]) || 0;
 }
 
-export function getTotalClansIn(territory) {
+export function getTotalSettlersIn(territory) {
   let sum = 0;
-  for (const cnt of Object.values(territory.clans || {})) {
+  for (const cnt of Object.values(territory.settlers || {})) {
     if (cnt > 0) sum += cnt;
   }
   return sum;
 }
 
-export function getPlayerTotalBoardClans(state, color) {
+export function getPlayerTotalBoardSettlers(state, color) {
   let sum = 0;
   for (const t of Object.values(state.territories)) {
-    sum += getClansIn(t, color);
+    sum += getSettlersIn(t, color);
   }
   return sum;
 }
 
 export function getOpponentsIn(state, territory, color) {
-  return state.players.filter((p) => p.color !== color && getClansIn(territory, p.color) > 0);
+  return state.players.filter((p) => p.color !== color && getSettlersIn(territory, p.color) > 0);
 }
 
 export function hasOpponentsIn(territory, color) {
-  for (const [c, cnt] of Object.entries(territory.clans || {})) {
+  for (const [c, cnt] of Object.entries(territory.settlers || {})) {
     if (c !== color && cnt > 0) return true;
   }
   return false;
@@ -328,7 +328,7 @@ export function hasOpponentsIn(territory, color) {
 
 export function getPresentTerritories(state, color) {
   return Object.values(state.territories)
-    .filter((t) => getClansIn(t, color) > 0)
+    .filter((t) => getSettlersIn(t, color) > 0)
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -339,9 +339,9 @@ export function getAdjacentTerritories(state, territory) {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export function getAdjacentChieftainTerritories(state, player, fromTerritory) {
+export function getAdjacentLeaderTerritories(state, player, fromTerritory) {
   return getAdjacentTerritories(state, fromTerritory).filter(
-    (t) => getChieftainColor(t) === player.color
+    (t) => getLeaderColor(t) === player.color
   );
 }
 
@@ -353,7 +353,7 @@ export function nextSeatIndex(state, seatIndex) {
   return mod(seatIndex + state.direction, state.players.length);
 }
 
-export function getTurnOrderIndices(state, startIndex = state.brennIndex) {
+export function getTurnOrderIndices(state, startIndex = state.elderIndex) {
   const n = state.players.length;
   const order = [];
   let idx = startIndex;
@@ -364,7 +364,7 @@ export function getTurnOrderIndices(state, startIndex = state.brennIndex) {
   return order;
 }
 
-export function getTurnOrderIds(state, startIndex = state.brennIndex) {
+export function getTurnOrderIds(state, startIndex = state.elderIndex) {
   return getTurnOrderIndices(state, startIndex).map((i) => state.players[i].id);
 }
 
@@ -372,12 +372,12 @@ export function getActionCardsInHand(player) {
   return player.hand.filter((cid) => getCardDef(cid)?.type === CARD_TYPE.ACTION);
 }
 
-export function getEpicCardsInHand(player) {
-  return player.hand.filter((cid) => getCardDef(cid)?.type === CARD_TYPE.EPIC_TALE);
+export function getSongCardsInHand(player) {
+  return player.hand.filter((cid) => getCardDef(cid)?.type === CARD_TYPE.RUNE_SONG);
 }
 
-export function getAdvantageCardsInHand(player) {
-  return player.hand.filter((cid) => getCardDef(cid)?.type === CARD_TYPE.ADVANTAGE);
+export function getHomesteadCardsInHand(player) {
+  return player.hand.filter((cid) => getCardDef(cid)?.type === CARD_TYPE.HOMESTEAD);
 }
 
 export function addLog(state, type, text, visibleTo = null) {
@@ -399,31 +399,31 @@ export function pushEvent(events, type, payload = {}) {
   }
 }
 
-export function setClansIn(territory, color, count) {
+export function setSettlersIn(territory, color, count) {
   if (count <= 0) {
-    delete territory.clans[color];
+    delete territory.settlers[color];
   } else {
-    territory.clans[color] = count;
+    territory.settlers[color] = count;
   }
 }
 
-export function deltaClansIn(territory, color, delta) {
-  const next = getClansIn(territory, color) + delta;
-  setClansIn(territory, color, next);
+export function deltaSettlersIn(territory, color, delta) {
+  const next = getSettlersIn(territory, color) + delta;
+  setSettlersIn(territory, color, next);
 }
 
 /**
- * Places up to `amount` clans from player's reserve onto `territory`.
- * Placing NEVER triggers Fells toll or Clashes.
+ * Places up to `amount` settlers from player's reserve onto `territory`.
+ * Placing NEVER triggers Fells toll or Feudes.
  */
-export function placeClans(state, player, territory, amount, events = null) {
-  const actual = Math.min(amount, player.clanReserve);
+export function placeSettlers(state, player, territory, amount, events = null) {
+  const actual = Math.min(amount, player.settlerReserve);
   if (actual <= 0) return 0;
-  deltaClansIn(territory, player.color, actual);
-  player.clanReserve -= actual;
+  deltaSettlersIn(territory, player.color, actual);
+  player.settlerReserve -= actual;
   const tName = getTerritoryDef(territory.defId)?.name || territory.id;
-  addLog(state, 'CLANS', `${player.name} placed ${actual} settler${actual > 1 ? 's' : ''} in ${tName}.`);
-  pushEvent(events, 'CLANS_PLACED', {
+  addLog(state, 'SETTLERS', `${player.name} placed ${actual} settler${actual > 1 ? 's' : ''} in ${tName}.`);
+  pushEvent(events, 'SETTLERS_PLACED', {
     playerId: player.id,
     territoryId: territory.id,
     amount: actual,
@@ -432,73 +432,73 @@ export function placeClans(state, player, territory, amount, events = null) {
 }
 
 /**
- * Removes 1 clan of `color` from `territory`, honoring Lemminkäinen’s Mother if active in a clash.
+ * Removes 1 settler of `color` from `territory`, honoring Lemminkäinen’s Mother if active in a feud.
  */
-export function removeClan(state, territory, color, events = null) {
-  if (getClansIn(territory, color) <= 0) return false;
-  deltaClansIn(territory, color, -1);
+export function removeSettler(state, territory, color, events = null) {
+  if (getSettlersIn(territory, color) <= 0) return false;
+  deltaSettlersIn(territory, color, -1);
   const owner = getPlayerByColor(state, color);
   const tName = getTerritoryDef(territory.defId)?.name || territory.id;
 
-  // Adjust sheltered clans if necessary
-  if (state.clash && state.clash.territoryId === territory.id) {
-    const remaining = getClansIn(territory, color);
-    if ((state.clash.sheltered[color] || 0) > remaining) {
-      state.clash.sheltered[color] = remaining;
+  // Adjust sheltered settlers if necessary
+  if (state.feud && state.feud.territoryId === territory.id) {
+    const remaining = getSettlersIn(territory, color);
+    if ((state.feud.sheltered[color] || 0) > remaining) {
+      state.feud.sheltered[color] = remaining;
     }
-    if (state.clash.cauldronColor === color) {
-      state.clash.cauldronCount += 1;
+    if (state.feud.rescueColor === color) {
+      state.feud.rescueCount += 1;
       addLog(
         state,
-        'CLASH',
+        'FEUD',
         `${owner ? owner.name : color}'s settler in ${tName} was saved by Lemminkäinen’s Mother.`
       );
-      pushEvent(events, 'CLAN_REMOVED', {
+      pushEvent(events, 'SETTLER_REMOVED', {
         playerId: owner?.id || null,
         territoryId: territory.id,
-        cauldron: true,
+        rescue: true,
       });
       return true;
     }
   }
 
   if (owner) {
-    owner.clanReserve += 1;
+    owner.settlerReserve += 1;
   }
-  addLog(state, 'CLANS', `${owner ? owner.name : color} lost 1 settler in ${tName}.`);
-  pushEvent(events, 'CLAN_REMOVED', {
+  addLog(state, 'SETTLERS', `${owner ? owner.name : color} lost 1 settler in ${tName}.`);
+  pushEvent(events, 'SETTLER_REMOVED', {
     playerId: owner?.id || null,
     territoryId: territory.id,
   });
   return true;
 }
 
-export function buildCitadel(state, territory, events = null) {
+export function buildHillfort(state, territory, events = null) {
   const def = getTerritoryDef(territory.defId);
-  if (state.citadelsRemaining <= 0 || (def && !def.canBuildCitadel)) return false;
-  territory.citadels += 1;
-  state.citadelsRemaining -= 1;
+  if (state.hillfortsRemaining <= 0 || (def && !def.canBuildHillfort)) return false;
+  territory.hillforts += 1;
+  state.hillfortsRemaining -= 1;
   addLog(state, 'BUILD', `A Hillfort was built in ${def ? def.name : territory.id}.`);
-  pushEvent(events, 'CITADEL_BUILT', { territoryId: territory.id });
+  pushEvent(events, 'HILLFORT_BUILT', { territoryId: territory.id });
   return true;
 }
 
-export function buildSanctuary(state, territory, events = null) {
-  if (state.sanctuariesRemaining <= 0) return false;
+export function buildGrove(state, territory, events = null) {
+  if (state.grovesRemaining <= 0) return false;
   const def = getTerritoryDef(territory.defId);
-  territory.sanctuaries += 1;
-  state.sanctuariesRemaining -= 1;
+  territory.groves += 1;
+  state.grovesRemaining -= 1;
   addLog(state, 'BUILD', `A Sacred Grove was built in ${def ? def.name : territory.id}.`);
-  pushEvent(events, 'SANCTUARY_BUILT', { territoryId: territory.id });
+  pushEvent(events, 'GROVE_BUILT', { territoryId: territory.id });
   return true;
 }
 
 export function gainDeed(state, player, events = null) {
-  if (state.deedsRemaining <= 0) return false;
-  player.deeds += 1;
-  state.deedsRemaining -= 1;
-  addLog(state, 'DEED', `${player.name} gained a Verse (${player.deeds} total).`);
-  pushEvent(events, 'DEED_GAINED', { playerId: player.id, deeds: player.deeds });
+  if (state.versesRemaining <= 0) return false;
+  player.verses += 1;
+  state.versesRemaining -= 1;
+  addLog(state, 'VERSE', `${player.name} gained a Verse (${player.verses} total).`);
+  pushEvent(events, 'VERSE_GAINED', { playerId: player.id, verses: player.verses });
   return true;
 }
 
@@ -507,10 +507,10 @@ export function discardCardToZone(state, cardId) {
   if (!def) return;
   if (def.type === CARD_TYPE.ACTION) {
     if (!state.actionDiscard.includes(cardId)) state.actionDiscard.push(cardId);
-  } else if (def.type === CARD_TYPE.EPIC_TALE) {
-    if (!state.epicDiscard.includes(cardId)) state.epicDiscard.push(cardId);
-  } else if (def.type === CARD_TYPE.ADVANTAGE) {
-    if (!state.playedAdvantages.includes(cardId)) state.playedAdvantages.push(cardId);
+  } else if (def.type === CARD_TYPE.RUNE_SONG) {
+    if (!state.songDiscard.includes(cardId)) state.songDiscard.push(cardId);
+  } else if (def.type === CARD_TYPE.HOMESTEAD) {
+    if (!state.playedHomesteads.includes(cardId)) state.playedHomesteads.push(cardId);
   }
 }
 
@@ -522,20 +522,20 @@ export function removeCardFromHand(player, cardId) {
 }
 
 /**
- * Draws 1 raw Epic Tale card ID from `epicDeck` (reshuffling `epicDiscard` if empty).
+ * Draws 1 raw Song Tale card ID from `songDeck` (reshuffling `songDiscard` if empty).
  * A card whose effect is still resolving stays in the discard pile, so it can never draw itself.
  */
-export function drawRawEpicCard(state, events = null) {
-  if (state.epicDeck.length === 0) {
-    const held = state.epicDiscard.filter((cid) => cid === state.resolvingCardId);
-    const pool = state.epicDiscard.filter((cid) => cid !== state.resolvingCardId);
+export function drawRawSongCard(state, events = null) {
+  if (state.songDeck.length === 0) {
+    const held = state.songDiscard.filter((cid) => cid === state.resolvingCardId);
+    const pool = state.songDiscard.filter((cid) => cid !== state.resolvingCardId);
     if (pool.length === 0) return null;
-    state.epicDeck = shuffleInPlace(state, pool);
-    state.epicDiscard = held;
+    state.songDeck = shuffleInPlace(state, pool);
+    state.songDiscard = held;
     addLog(state, 'SYSTEM', 'Rune Song discard pile reshuffled into a new deck.');
-    pushEvent(events, 'EPIC_DECK_RESHUFFLED', {});
+    pushEvent(events, 'SONG_DECK_RESHUFFLED', {});
   }
-  return state.epicDeck.shift() || null;
+  return state.songDeck.shift() || null;
 }
 
 /**

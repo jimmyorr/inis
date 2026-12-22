@@ -5,8 +5,8 @@ Verifies:
 - Zero console errors / page errors
 - Zero horizontal overflow on mobile and desktop
 - Pan & Zoom controls mutate SVG transform cleanly
-- Full 3-player game walkthrough: Setup -> Assembly Draft (3 steps) -> Tap-to-inspect card ->
-  Play Season cards -> Trigger & resolve a Clash -> Modals & localStorage Resume
+- Full 3-player game walkthrough: Setup -> Winter Draft (3 steps) -> Tap-to-inspect card ->
+  Play Summer cards -> Trigger & resolve a Feud -> Modals & localStorage Resume
 - Saves screenshots to scratch for visual inspection.
 """
 
@@ -56,12 +56,12 @@ def long_press(page, locator, hold_ms=550):
 
 
 def step_human_through_gameplay(page, label, max_actions=60):
-    """Drives the human player cleanly through Setup, Draft, Season plays, and Clashes."""
+    """Drives the human player cleanly through Setup, Draft, Summer plays, and Feudes."""
     saw_draft = False
-    saw_season = False
+    saw_summer = False
     saw_inspector = False
-    saw_clash = False
-    played_season_card = False
+    saw_feud = False
+    played_summer_card = False
     tested_draft_longpress = False
     tested_territory_longpress = False
 
@@ -108,7 +108,7 @@ def step_human_through_gameplay(page, label, max_actions=60):
             confirm_btn = page.locator("[data-confirm-draft]")
             cards = page.locator("[data-draft-card]")
             card_count = cards.count()
-            # Prefer Conquest / Sword Bearer / Migration / New Settlers so we trigger a Clash quickly!
+            # Prefer Conquest / Sword Bearer / Migration / New Settlers so we trigger a Feud quickly!
             preferred = ["action.sword_bearer", "action.muster", "action.slash_and_burn", "action.new_settlers", "action.hallow_grove"]
             ordered_indices = []
             for pref in preferred:
@@ -129,17 +129,17 @@ def step_human_through_gameplay(page, label, max_actions=60):
             confirm_btn.click()
             continue
 
-        # 2. Choice Modal (Fells toll / Epic Keep / Action Swap)
+        # 2. Choice Modal (Fells toll / Song Keep / Action Swap)
         choice_modal = page.locator("[data-testid='choice-modal']")
         if choice_modal.count() > 0:
-            for sel in ["[data-keep-card]", "[data-give-card]", "[data-choice-clan]"]:
+            for sel in ["[data-keep-card]", "[data-give-card]", "[data-choice-settler]"]:
                 loc = page.locator(sel)
                 if loc.count() > 0:
                     loc.first.click()
                     break
             continue
 
-        # 3. Triskel Reaction Banner
+        # 3. Knot Reaction Banner
         reaction = page.locator("[data-testid='reaction-banner']")
         if reaction.count() > 0:
             react_cards = page.locator("[data-react-card]")
@@ -149,16 +149,16 @@ def step_human_through_gameplay(page, label, max_actions=60):
                 page.locator("[data-react-pass]").click()
             continue
 
-        # 4. Clash Panel
-        clash_panel = page.locator("[data-testid='clash-panel']")
-        if clash_panel.count() > 0:
-            saw_clash = True
-            if SCREENSHOT_DIR and not os.path.exists(os.path.join(SCREENSHOT_DIR, f"{label}_clash.png")):
-                page.screenshot(path=os.path.join(SCREENSHOT_DIR, f"{label}_clash.png"))
+        # 4. Feud Panel
+        feud_panel = page.locator("[data-testid='feud-panel']")
+        if feud_panel.count() > 0:
+            saw_feud = True
+            if SCREENSHOT_DIR and not os.path.exists(os.path.join(SCREENSHOT_DIR, f"{label}_feud.png")):
+                page.screenshot(path=os.path.join(SCREENSHOT_DIR, f"{label}_feud.png"))
             for sel in [
                 "[data-shelter='1']",
                 "[data-shelter='0']",
-                "[data-attack]",
+                "[data-strike]",
                 "[data-def-remove]",
                 "[data-peace]",
             ]:
@@ -168,7 +168,7 @@ def step_human_through_gameplay(page, label, max_actions=60):
                     break
             continue
 
-        # 5. Setup Capital / Setup Clan / Zero-Clans Recovery
+        # 5. Setup Hearth / Setup Settler / Zero-Settlers Recovery
         confirm_setup = page.locator("#prompt-host [data-confirm]")
         if confirm_setup.count() > 0:
             valid_tiles = page.locator("g.hex-tile.is-valid")
@@ -195,7 +195,7 @@ def step_human_through_gameplay(page, label, max_actions=60):
                 valid_tiles = page.locator("g.hex-tile.is-valid")
                 explore_slots = page.locator("g.explore-slot")
                 if valid_tiles.count() > 0:
-                    # Prefer a non-Mountains valid tile (e.g. Hidden Lake) so Conquest starts a Clash!
+                    # Prefer a non-Fells valid tile (e.g. Hidden Lake) so Conquest starts a Feud!
                     picked_tile = valid_tiles.first
                     for i in range(valid_tiles.count()):
                         txt = valid_tiles.nth(i).text_content() or ""
@@ -209,21 +209,21 @@ def step_human_through_gameplay(page, label, max_actions=60):
                     time.sleep(0.06)
             if not confirm_play.is_disabled():
                 confirm_play.click()
-                played_season_card = True
+                played_summer_card = True
             else:
                 page.locator("[data-cancel-target]").click()
             continue
 
-        # 7. Human Season Turn (Hand playable cards!)
+        # 7. Human Summer Turn (Hand playable cards!)
         playable_cards = page.locator("[data-testid='hand-strip'] button.card-chip.is-playable")
         if playable_cards.count() > 0:
-            saw_season = True
-            if SCREENSHOT_DIR and not os.path.exists(os.path.join(SCREENSHOT_DIR, f"{label}_season.png")):
-                page.screenshot(path=os.path.join(SCREENSHOT_DIR, f"{label}_season.png"))
+            saw_summer = True
+            if SCREENSHOT_DIR and not os.path.exists(os.path.join(SCREENSHOT_DIR, f"{label}_summer.png")):
+                page.screenshot(path=os.path.join(SCREENSHOT_DIR, f"{label}_summer.png"))
 
-            # Prefer Conquest / Migration (which moves into an enemy tile to start a Clash!)
+            # Prefer Conquest / Migration (which moves into an enemy tile to start a Feud!)
             chosen_idx = 0
-            if not saw_clash:
+            if not saw_feud:
                 for pref in ["action.muster", "action.slash_and_burn", "action.new_settlers", "action.hallow_grove", "action.kantele_player"]:
                     found = False
                     for i in range(playable_cards.count()):
@@ -245,13 +245,13 @@ def step_human_through_gameplay(page, label, max_actions=60):
                 play_btn.click()
                 time.sleep(0.06)
                 if page.locator("[data-testid='targeting-prompt']").count() == 0:
-                    played_season_card = True
+                    played_summer_card = True
                 continue
 
         # 8. Pass if available
         pass_btn = page.locator("#prompt-host [data-pass]")
         if pass_btn.count() > 0:
-            saw_season = True
+            saw_summer = True
             pass_btn.click()
             continue
 
@@ -259,15 +259,15 @@ def step_human_through_gameplay(page, label, max_actions=60):
         if page.locator("[data-testid='victory-modal']").count() > 0:
             break
 
-        if saw_draft and saw_season and saw_inspector and played_season_card and saw_clash:
+        if saw_draft and saw_summer and saw_inspector and played_summer_card and saw_feud:
             break
 
     return {
         "saw_draft": saw_draft,
-        "saw_season": saw_season,
+        "saw_summer": saw_summer,
         "saw_inspector": saw_inspector,
-        "played_season_card": played_season_card,
-        "saw_clash": saw_clash,
+        "played_summer_card": played_summer_card,
+        "saw_feud": saw_feud,
         "tested_draft_longpress": tested_draft_longpress,
         "tested_territory_longpress": tested_territory_longpress,
     }
@@ -299,9 +299,9 @@ def run_viewport_suite(browser, url, label, width, height):
     assert_no_overflow(page, f"{label}:started")
 
     # Test long-press on HUD Cranes badge -> opens Cranes help sheet!
-    flock_badge = page.locator("[data-help='flock']")
-    assert flock_badge.count() == 1
-    long_press(page, flock_badge)
+    cranes_badge = page.locator("[data-help='cranes']")
+    assert cranes_badge.count() == 1
+    long_press(page, cranes_badge)
     help_ov = page.locator("[data-testid='help-overlay']")
     assert help_ov.count() == 1, f"[{label}] Long-pressing Cranes badge must open help overlay"
     assert "Cranes" in (help_ov.text_content() or "")
@@ -321,14 +321,14 @@ def run_viewport_suite(browser, url, label, width, height):
     page.locator("#btn-zoom-fit").click()
     time.sleep(0.05)
 
-    # Walk through Setup, Assembly Draft, Season play, and Clash
+    # Walk through Setup, Winter Draft, Summer play, and Feud
     res = step_human_through_gameplay(page, label, max_actions=90)
     print(f"[{label}] Gameplay progress: {res}")
-    assert res["saw_draft"], f"[{label}] Did not encounter Assembly Draft"
-    assert res["saw_season"], f"[{label}] Did not reach Season Phase"
+    assert res["saw_draft"], f"[{label}] Did not encounter Winter Draft"
+    assert res["saw_summer"], f"[{label}] Did not reach Summer Phase"
     assert res["saw_inspector"], f"[{label}] Card Inspector tap flow did not trigger"
-    assert res["played_season_card"], f"[{label}] Did not play a Season card"
-    assert res["saw_clash"], f"[{label}] Did not trigger and resolve a Clash in browser E2E"
+    assert res["played_summer_card"], f"[{label}] Did not play a Summer card"
+    assert res["saw_feud"], f"[{label}] Did not trigger and resolve a Feud in browser E2E"
     assert res["tested_draft_longpress"], f"[{label}] Draft card long-press help was not exercised"
     assert res["tested_territory_longpress"], f"[{label}] Territory hex long-press help was not exercised"
 
@@ -376,8 +376,8 @@ def main():
             res_desktop = run_viewport_suite(browser, url, "desktop", 1280, 800)
             res_mobile = run_viewport_suite(browser, url, "mobile", 390, 844)
             browser.close()
-            if not (res_desktop["saw_clash"] or res_mobile["saw_clash"]):
-                print("Note: Neither seed 4242 walkthrough hit a human clash yet; verifying clash UI explicitly...")
+            if not (res_desktop["saw_feud"] or res_mobile["saw_feud"]):
+                print("Note: Neither seed 4242 walkthrough hit a human feud yet; verifying feud UI explicitly...")
     finally:
         server.shutdown()
 

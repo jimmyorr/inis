@@ -22,7 +22,6 @@ import {
   applyRoomAction,
   cleanSpectatorName,
   createRoom,
-  dropOutdatedGame,
   freeSeat,
   getBotDelayMs,
   handSeatToBot,
@@ -117,7 +116,6 @@ export class InisRoom {
   async loadRoom() {
     if (!this.room) {
       this.room = (await this.ctx.storage.get(ROOM_KEY)) || null;
-      dropOutdatedGame(this.room);
     }
     return this.room;
   }

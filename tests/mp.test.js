@@ -36,7 +36,6 @@ import {
   stepRoomBot,
   toPlayerPayload,
   updateConfig,
-  dropOutdatedGame,
 } from '../src/mp/room.js';
 import { chooseBotAction } from '../src/ai/bot.js';
 import workerDefault, { InisRoom } from '../worker/src/index.js';
@@ -314,7 +313,7 @@ test('Lobby permissions, seat claiming, spectator overflow, and zero hidden-info
   // Play setup until Draft phase so both players have private packs!
   const socketsByPid = { p0: ws0, p1: ws1 };
   let guard = 0;
-  while (ws0.lastMsg().view.phase !== 'ASSEMBLY_DRAFT' && guard < 30) {
+  while (ws0.lastMsg().view.phase !== 'WINTER_DRAFT' && guard < 30) {
     const pendingPid = ws0.lastMsg().view.pending.playerId;
     const actorWs = socketsByPid[pendingPid];
     const actorView = actorWs.lastMsg().view;
@@ -322,7 +321,7 @@ test('Lobby permissions, seat claiming, spectator overflow, and zero hidden-info
     await entry.instance.webSocketMessage(actorWs, JSON.stringify({ type: 'action', action }));
     guard += 1;
   }
-  assert.equal(ws0.lastMsg().view.phase, 'ASSEMBLY_DRAFT');
+  assert.equal(ws0.lastMsg().view.phase, 'WINTER_DRAFT');
 
   // Strict hidden-info audit during Draft:
   const v0 = ws0.lastMsg().view;
@@ -344,11 +343,11 @@ test('Lobby permissions, seat claiming, spectator overflow, and zero hidden-info
     assert.ok(!rawV1.includes(cid), `p1 view leaked p0 draft card ${cid}`);
     assert.ok(!rawSpec.includes(cid), `Spectator view leaked p0 draft card ${cid}`);
   }
-  assert.ok(!('epicDeck' in v0), 'epicDeck order must never appear in view');
+  assert.ok(!('songDeck' in v0), 'songDeck order must never appear in view');
   assert.ok(!('rngState' in v0), 'rngState must never appear in view');
   assert.ok(!('setAsideActionCard' in v0), 'setAsideActionCard must never appear in view');
   assert.ok(!('unexploredTerritories' in v0), 'unexploredTerritories order must never appear in view');
-  assert.ok(!('epicDeck' in vSpec), 'epicDeck order must never appear in spectator view');
+  assert.ok(!('songDeck' in vSpec), 'songDeck order must never appear in spectator view');
 
   // Out-of-turn action is rejected cleanly
   const activePid = v0.pending.playerId;
@@ -392,16 +391,16 @@ test('Reconnection with saved token and Durable Object hibernation/eviction pres
 
   await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
 
-  // Advance into Season phase so both players hold private hands
+  // Advance into Summer phase so both players hold private hands
   const byPid = { p0: ws0, p1: ws1 };
   let guard = 0;
-  while (ws0.lastMsg().view.phase !== 'SEASON' && guard < 40) {
+  while (ws0.lastMsg().view.phase !== 'SUMMER' && guard < 40) {
     const pid = ws0.lastMsg().view.pending.playerId;
     const act = chooseBotAction(byPid[pid].lastMsg().view);
     await entry.instance.webSocketMessage(byPid[pid], JSON.stringify({ type: 'action', action: act }));
     guard += 1;
   }
-  assert.equal(ws0.lastMsg().view.phase, 'SEASON');
+  assert.equal(ws0.lastMsg().view.phase, 'SUMMER');
   const p1HandBefore = [...ws1.lastMsg().view.players.find((p) => p.id === 'p1').hand];
   assert.ok(p1HandBefore.length >= 4);
 
@@ -462,10 +461,10 @@ test('Mixed Human + AI Bot online room executes bot turns via Durable Object Ala
 
   await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'start' }));
 
-  // Drive a full mix of human actions and DO alarm() bot turns into Season phase
+  // Drive a full mix of human actions and DO alarm() bot turns into Summer phase
   let botAlarmsRun = 0;
   let guard = 0;
-  while (ws0.lastMsg().view.phase !== 'SEASON' && guard < 80) {
+  while (ws0.lastMsg().view.phase !== 'SUMMER' && guard < 80) {
     const view = ws0.lastMsg().view;
     if (view.pending.playerId === 'p0') {
       const action = chooseBotAction(view);
@@ -478,7 +477,7 @@ test('Mixed Human + AI Bot online room executes bot turns via Durable Object Ala
     guard += 1;
   }
 
-  assert.equal(ws0.lastMsg().view.phase, 'SEASON');
+  assert.equal(ws0.lastMsg().view.phase, 'SUMMER');
   assert.ok(botAlarmsRun >= 4, `Expected multiple server-side bot alarm steps, ran ${botAlarmsRun}`);
 });
 
@@ -511,7 +510,7 @@ test('Full 2-player online game completion, Rematch, and Return to Lobby', () =>
   assert.equal(room.state.phase, 'GAME_OVER', 'One vote of two does not start the rematch');
   assert.deepEqual(toPlayerPayload(room, 0).room.rematchVotes, [1]);
   assert.equal(rematchRoomGame(room, 0), null);
-  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.equal(room.state.phase, 'SETUP_HEARTH');
   assert.notEqual(room.state.gameId, firstGameId);
 
   // Cannot return to lobby mid-game
@@ -616,7 +615,7 @@ test('Host can let the AI play a disconnected seat, and the player can take it b
   assert.equal(ws0.lastMsg().room.seats[1].coveredByBot, true);
 
   // Drive the game: host acts on their turns, alarm runs the AI seat
-  for (let i = 0; i < 60 && room.state.phase !== 'SEASON'; i++) {
+  for (let i = 0; i < 60 && room.state.phase !== 'SUMMER'; i++) {
     room = await entry.instance.loadRoom();
     if (room.state.pending.playerId === 'p0') {
       const act = chooseBotAction(ws0.lastMsg().view);
@@ -626,7 +625,7 @@ test('Host can let the AI play a disconnected seat, and the player can take it b
     }
     room = await entry.instance.loadRoom();
   }
-  assert.equal(room.state.phase, 'SEASON', 'The game keeps moving with the AI covering the seat');
+  assert.equal(room.state.phase, 'SUMMER', 'The game keeps moving with the AI covering the seat');
 
   // Guest returns with their token and gets the seat back as a human
   const { ws: back } = await connectSocket(code);
@@ -686,7 +685,7 @@ test('Rematch waits for every connected player, and a player who drops out does 
   await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch' }));
   assert.deepEqual(a.ws.lastMsg().room.rematchVotes, [1]);
   assert.deepEqual(a.ws.lastMsg().room.rematchVoters, [0, 1, 2]);
-  // Changing your mind withdraws the vote
+  // Changing your mind retreats the vote
   await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch', ready: false }));
   assert.deepEqual(a.ws.lastMsg().room.rematchVotes, []);
   await entry.instance.webSocketMessage(b.ws, JSON.stringify({ type: 'rematch' }));
@@ -700,7 +699,7 @@ test('Rematch waits for every connected player, and a player who drops out does 
   await dropSocket(entry, c.ws);
   room = await entry.instance.loadRoom();
   assert.notEqual(room.state.gameId, firstGame);
-  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.equal(room.state.phase, 'SETUP_HEARTH');
   assert.deepEqual(a.ws.lastMsg().room.rematchVotes, []);
 
   // Host can force a rematch without waiting
@@ -708,7 +707,7 @@ test('Rematch waits for every connected player, and a player who drops out does 
   await entry.instance.saveRoom(room);
   await entry.instance.webSocketMessage(a.ws, JSON.stringify({ type: 'rematch', force: true }));
   room = await entry.instance.loadRoom();
-  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.equal(room.state.phase, 'SETUP_HEARTH');
 });
 
 test('Spectators can watch on purpose, are listed by name, and can take an open seat', async () => {
@@ -863,7 +862,7 @@ test('A rematch or new game lets the AI cover players who have left', async () =
   await say(a.ws, { type: 'rematch' });
   await say(b.ws, { type: 'rematch' });
   room = await entry.instance.loadRoom();
-  assert.equal(room.state.phase, 'SETUP_CAPITAL');
+  assert.equal(room.state.phase, 'SETUP_HEARTH');
   assert.equal(room.seats[2].coveredForHuman, true);
   assert.equal(room.state.players[2].isBot, true);
 
@@ -914,20 +913,4 @@ test('A malformed seat list is refused instead of throwing', () => {
   joinSeat(room, { name: 'Host' });
   assert.equal(updateConfig(room, 0, { seats: [{ kind: 'human' }, null] }), 'Invalid seat list.');
   assert.equal(room.seats.length, 3);
-});
-
-test('A stored game from an older protocol goes back to the lobby instead of breaking', () => {
-  const room = createRoom('OLDG', { playerCount: 2 });
-  joinSeat(room, { name: 'Host' });
-  updateConfig(room, 0, { seats: [{ kind: 'human' }, { kind: 'bot' }] });
-  assert.equal(startRoomGame(room, 0), null);
-  assert.equal(dropOutdatedGame(room), false, 'Current games are kept');
-  assert.ok(room.state);
-
-  delete room.protocolVersion; // rooms saved before versions were recorded
-  room.seats[1].coveredForHuman = true;
-  assert.equal(dropOutdatedGame(room), true);
-  assert.equal(room.state, null);
-  assert.equal(room.seats[1].kind, 'human', 'A seat the AI was covering opens up again');
-  assert.equal(startRoomGame(room, 0), 'Waiting for all human seats to be filled.');
 });

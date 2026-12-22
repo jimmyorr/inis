@@ -1,9 +1,9 @@
 /**
- * Triskel Reaction Window & Pending Choice Queue Manager.
+ * Knot Reaction Window & Pending Choice Queue Manager.
  *
  * Guarantees:
- * - Players are ONLY prompted when they hold a genuinely legal Triskel trigger; everyone else auto-passes silently.
- * - Multiple Triskel cards may respond to the same trigger in Cranes order.
+ * - Players are ONLY prompted when they hold a genuinely legal Knot trigger; everyone else auto-passes silently.
+ * - Multiple Knot cards may respond to the same trigger in Cranes order.
  * - All continuations (`resume`) are plain JSON objects stored inside `state` so the entire engine
  *   survives JSON serialization (localStorage & Cloudflare Durable Objects) mid-interrupt.
  */
@@ -13,42 +13,42 @@ import { getTerritoryDef } from '../data/territories.js';
 import { nextInt } from './prng.js';
 import {
   addLog,
-  deltaClansIn,
+  deltaSettlersIn,
   discardCardToZone,
-  drawRawEpicCard,
+  drawRawSongCard,
   gainDeed,
   getActionCardsInHand,
   getAdjacentTerritories,
-  getClansIn,
+  getSettlersIn,
   getPlayer,
   getPlayerByColor,
   getPlayerIndex,
   getTerritory,
   getTerritoryByDef,
   nextSeatIndex,
-  placeClans,
+  placeSettlers,
   pushEvent,
   removeCardFromHand,
-  removeClan,
+  removeSettler,
 } from './gameState.js';
 import {
   afterManeuver,
-  beginClashResolution,
+  beginFeudResolution,
   getExposedCount,
   getShelteredTotal,
   promptNextManeuver,
-  startClash,
-} from './clash.js';
+  startFeud,
+} from './feud.js';
 import {
-  resolveSeasonCardPlay,
-  resolveMorriganClash,
+  resolveSummerCardPlay,
+  resolveLouhiFeud,
   triggerGatesOfTirNaNog,
   continueMovementBatch,
 } from './cardResolver.js';
-import { beginSeason, completeSeasonTurn, finishSeasonTurn } from './season.js';
+import { beginSummer, completeSummerTurn, finishSummerTurn } from './summer.js';
 
 /**
- * Returns the legal Triskel card IDs that `player` may play in the currently open `state.reaction` window.
+ * Returns the legal Knot card IDs that `player` may play in the currently open `state.reaction` window.
  */
 export function getLegalReactionCards(state, player) {
   const w = state.reaction;
@@ -71,82 +71,82 @@ export function getLegalReactionCards(state, player) {
         if (subjectDef.type === CARD_TYPE.ACTION) {
           offer('action.binding_spell', true);
         } else if (
-          subjectDef.type === CARD_TYPE.EPIC_TALE ||
-          subjectDef.type === CARD_TYPE.ADVANTAGE
+          subjectDef.type === CARD_TYPE.RUNE_SONG ||
+          subjectDef.type === CARD_TYPE.HOMESTEAD
         ) {
-          offer('epic.ukko_the_thunderer', true);
+          offer('song.ukko_the_thunderer', true);
         }
       }
       break;
     }
 
     case 'TURN_END': {
-      // Only fire "After you play a Season card..." if player played an uncountered Season card!
+      // Only fire "After you play a Summer card..." if player played an uncountered Summer card!
       if (player.id === w.subjectPlayerId && subjectCard && subjectDef) {
         offer(
-          'advantage.rapids',
-          player.clanReserve > 0 &&
-            Object.values(state.territories).some((t) => getClansIn(t, player.color) > 0)
+          'homestead.rapids',
+          player.settlerReserve > 0 &&
+            Object.values(state.territories).some((t) => getSettlersIn(t, player.color) > 0)
         );
-        offer('advantage.archipelago', Boolean(state.setAsideActionCard));
+        offer('homestead.archipelago', Boolean(state.setAsideActionCard));
         offer(
-          'advantage.tar_kiln',
+          'homestead.tar_kiln',
           state.players.some((o) => o.id !== player.id && getActionCardsInHand(o).length > 0)
         );
-        offer('advantage.hidden_lake', findLostValeSources(state).length > 0);
+        offer('homestead.hidden_lake', findHiddenLakeSources(state).length > 0);
 
-        if (subjectDef.type === CARD_TYPE.EPIC_TALE) {
-          offer('advantage.spruce_wood', true);
-          const inDiscard = state.epicDiscard.includes(subjectCard);
+        if (subjectDef.type === CARD_TYPE.RUNE_SONG) {
+          offer('homestead.spruce_wood', true);
+          const inDiscard = state.songDiscard.includes(subjectCard);
           const sc = getTerritoryByDef(state, 'territory.rock_paintings');
-          offer('advantage.rock_paintings', inDiscard && Boolean(sc && getClansIn(sc, player.color) > 0));
+          offer('homestead.rock_paintings', inDiscard && Boolean(sc && getSettlersIn(sc, player.color) > 0));
           offer('action.forge_hand', inDiscard);
         }
       }
       if (player.id !== w.subjectPlayerId) {
         offer(
-          'epic.ilmarinen_the_smith',
+          'song.ilmarinen_the_smith',
           Boolean(
             subjectDef &&
               subjectDef.type === CARD_TYPE.ACTION &&
               state.actionDiscard.includes(subjectCard)
           )
         );
-        offer('epic.joukahainens_challenge', !w.nextTurnPlayerId);
+        offer('song.joukahainens_challenge', !w.nextTurnPlayerId);
       }
       break;
     }
 
-    case 'AFTER_ATTACK': {
-      if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        offer('epic.lemminkainens_boast', state.deedsRemaining > 0);
+    case 'AFTER_STRIKE': {
+      if (player.id === w.subjectPlayerId && !(state.feud && state.feud.noKnots)) {
+        offer('song.lemminkainens_boast', state.versesRemaining > 0);
         offer('action.ambush', Boolean(w.targetPlayerId));
-        offer('action.kantele_player', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
+        offer('action.kantele_player', Boolean(w.removedOpposing) && state.versesRemaining > 0);
       }
       break;
     }
 
     case 'AFTER_DUEL': {
-      if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        offer('action.kantele_player', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
+      if (player.id === w.subjectPlayerId && !(state.feud && state.feud.noKnots)) {
+        offer('action.kantele_player', Boolean(w.removedOpposing) && state.versesRemaining > 0);
       }
       break;
     }
 
-    case 'CITADELS_END': {
-      const c = state.clash;
-      if (c && !c.noTriskels && getShelteredTotal(c) > 0) {
+    case 'HILLFORTS_END': {
+      const c = state.feud;
+      if (c && !c.noKnots && getShelteredTotal(c) > 0) {
         const t = getTerritory(state, c.territoryId);
-        offer('epic.kullervos_rage', Boolean(t) && getClansIn(t, player.color) > 0);
+        offer('song.kullervos_rage', Boolean(t) && getSettlersIn(t, player.color) > 0);
       }
       break;
     }
 
     case 'RESOLUTION_START': {
-      if (state.clash && !state.clash.noTriskels) {
-        const t = getTerritory(state, state.clash.territoryId);
+      if (state.feud && !state.feud.noKnots) {
+        const t = getTerritory(state, state.feud.territoryId);
         if (t && t.defId === 'territory.esker') {
-          offer('advantage.esker', true);
+          offer('homestead.esker', true);
         }
       }
       break;
@@ -154,25 +154,25 @@ export function getLegalReactionCards(state, player) {
 
     case 'DRAFT_END': {
       offer(
-        'epic.the_bleeding_brush',
+        'song.the_bleeding_brush',
         Boolean(state.setAsideActionCard) && getActionCardsInHand(player).length > 0
       );
       break;
     }
 
     case 'FELLS_ENTRY': {
-      if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        offer('advantage.fells', true);
+      if (player.id === w.subjectPlayerId && !(state.feud && state.feud.noKnots)) {
+        offer('homestead.fells', true);
       }
       break;
     }
 
-    case 'EPIC_DRAW_MODIFIER': {
-      if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
+    case 'SONG_DRAW_MODIFIER': {
+      if (player.id === w.subjectPlayerId && !(state.feud && state.feud.noKnots)) {
         if (w.context?.source === 'RIVER_OF_TUONELA') {
-          offer('advantage.river_of_tuonela', true);
+          offer('homestead.river_of_tuonela', true);
         }
-        offer('advantage.hay_field', true);
+        offer('homestead.hay_field', true);
       }
       break;
     }
@@ -181,12 +181,12 @@ export function getLegalReactionCards(state, player) {
   return list;
 }
 
-export function findLostValeSources(state) {
+export function findHiddenLakeSources(state) {
   const vale = getTerritoryByDef(state, 'territory.hidden_lake');
   if (!vale) return [];
   const results = [];
   for (const adj of getAdjacentTerritories(state, vale)) {
-    for (const [color, cnt] of Object.entries(adj.clans || {})) {
+    for (const [color, cnt] of Object.entries(adj.settlers || {})) {
       if (cnt > 0) results.push({ fromTerritoryId: adj.id, color });
     }
   }
@@ -245,28 +245,28 @@ export function continueReactionOrResume(state, resume, events = null) {
     case 'CONTINUE_REACTION':
       continueReaction(state, events);
       return;
-    case 'FINISH_SEASON_TURN':
-      if (state.clash) return;
-      finishSeasonTurn(state, events);
+    case 'FINISH_SUMMER_TURN':
+      if (state.feud) return;
+      finishSummerTurn(state, events);
       return;
-    case 'AFTER_CLASH_MANEUVER':
+    case 'AFTER_FEUD_MANEUVER':
       afterManeuver(state, events);
       return;
     case 'CONTINUE_MOVE_BATCH':
       continueMovementBatch(state, resume.batch, events);
       return;
-    case 'DEIRDRE_REMOVE_CLAN': {
+    case 'MAIDEN_REMOVE_SETTLER': {
       const player = getPlayer(state, resume.playerId);
       if (player) {
         let own = resume.preferredTerritoryId ? getTerritory(state, resume.preferredTerritoryId) : null;
-        if (!own || getClansIn(own, player.color) <= 0) {
+        if (!own || getSettlersIn(own, player.color) <= 0) {
           own = Object.values(state.territories)
-            .filter((t) => getClansIn(t, player.color) > 0)
-            .sort((a, b) => getClansIn(b, player.color) - getClansIn(a, player.color))[0];
+            .filter((t) => getSettlersIn(t, player.color) > 0)
+            .sort((a, b) => getSettlersIn(b, player.color) - getSettlersIn(a, player.color))[0];
         }
-        if (own) removeClan(state, own, player.color, events);
+        if (own) removeSettler(state, own, player.color, events);
       }
-      finishSeasonTurn(state, events);
+      finishSummerTurn(state, events);
       return;
     }
     case 'CONTINUE_TIR_NA_NOG':
@@ -278,16 +278,16 @@ export function continueReactionOrResume(state, resume, events = null) {
         resume.afterTirNaNog
       );
       return;
-    case 'MORRIGAN_CLASH': {
+    case 'LOUHI_FEUD': {
       const p = getPlayer(state, resume.playerId);
-      if (!p || !resolveMorriganClash(state, p, resume.payload || {}, events)) {
-        finishSeasonTurn(state, events);
+      if (!p || !resolveLouhiFeud(state, p, resume.payload || {}, events)) {
+        finishSummerTurn(state, events);
       }
       return;
     }
-    case 'START_SEASON_TURN': {
+    case 'START_SUMMER_TURN': {
       const current = state.players[state.currentPlayerIndex];
-      state.pending = { kind: 'SEASON_TURN', playerId: current.id };
+      state.pending = { kind: 'SUMMER_TURN', playerId: current.id };
       return;
     }
     default:
@@ -302,8 +302,8 @@ function closeReactionWindow(state, w, events) {
       const cardDef = getCardDef(w.subjectCardId);
       if (w.countered) {
         discardCardToZone(state, w.subjectCardId);
-        if (state.lastSeasonPlay) {
-          state.lastSeasonPlay.countered = true;
+        if (state.lastSummerPlay) {
+          state.lastSummerPlay.countered = true;
         }
         addLog(
           state,
@@ -314,26 +314,26 @@ function closeReactionWindow(state, w, events) {
           playerId: subject.id,
           cardId: w.subjectCardId,
         });
-        finishSeasonTurn(state, events);
+        finishSummerTurn(state, events);
       } else {
-        resolveSeasonCardPlay(state, subject, w.subjectCardId, w.heldPlay?.payload || {}, events);
+        resolveSummerCardPlay(state, subject, w.subjectCardId, w.heldPlay?.payload || {}, events);
       }
       return;
     }
 
     case 'TURN_END': {
-      completeSeasonTurn(state, w.nextTurnPlayerId, events);
+      completeSummerTurn(state, w.nextTurnPlayerId, events);
       return;
     }
 
-    case 'AFTER_ATTACK':
+    case 'AFTER_STRIKE':
     case 'AFTER_DUEL': {
       afterManeuver(state, events);
       return;
     }
 
-    case 'CITADELS_END': {
-      if (state.clash) beginClashResolution(state, events);
+    case 'HILLFORTS_END': {
+      if (state.feud) beginFeudResolution(state, events);
       return;
     }
 
@@ -343,7 +343,7 @@ function closeReactionWindow(state, w, events) {
     }
 
     case 'DRAFT_END': {
-      beginSeason(state, events);
+      beginSummer(state, events);
       return;
     }
 
@@ -352,20 +352,20 @@ function closeReactionWindow(state, w, events) {
       const mover = getPlayer(state, ctx.moverId);
       const territory = getTerritory(state, ctx.territoryId);
       if (w.countered) {
-        // Ignored via Fells Advantage!
+        // Ignored via Fells Homestead!
         addLog(state, 'CARD', `${mover.name} ignored the Fells entry penalty.`);
         continueReactionOrResume(state, ctx.resume, events);
         return;
       }
-      // Must pay Fells toll: discard 1 Action card OR remove 1 moving clan
+      // Must pay Fells toll: discard 1 Action card OR remove 1 moving settler
       const actions = getActionCardsInHand(mover);
       if (actions.length === 0) {
         addLog(state, 'TERRITORY', `Fells toll: ${mover.name} removes 1 moving settler.`);
-        removeClan(state, territory, mover.color, events);
+        removeSettler(state, territory, mover.color, events);
         pushEvent(events, 'FELLS_TOLL', {
           playerId: mover.id,
           territoryId: territory.id,
-          paid: 'CLAN',
+          paid: 'SETTLER',
         });
         continueReactionOrResume(state, ctx.resume, events);
         return;
@@ -381,13 +381,13 @@ function closeReactionWindow(state, w, events) {
       return;
     }
 
-    case 'EPIC_DRAW_MODIFIER': {
+    case 'SONG_DRAW_MODIFIER': {
       const ctx = w.context;
       const player = getPlayer(state, ctx.playerId);
       const extraDraws = ctx.extraDraws || 0;
       const drawn = [];
       for (let i = 0; i < 1 + extraDraws; i++) {
-        const c = drawRawEpicCard(state, events);
+        const c = drawRawSongCard(state, events);
         if (c) drawn.push(c);
       }
       if (drawn.length === 0) {
@@ -397,13 +397,13 @@ function closeReactionWindow(state, w, events) {
       if (drawn.length === 1) {
         player.hand.push(drawn[0]);
         addLog(state, 'CARD', `${player.name} drew a Rune Song card.`);
-        pushEvent(events, 'DREW_EPIC', { playerId: player.id, cardId: drawn[0] });
+        pushEvent(events, 'DREW_SONG', { playerId: player.id, cardId: drawn[0] });
         continueReactionOrResume(state, ctx.resume, events);
         return;
       }
-      // Multiple drawn via Hay Field / River of Tuonela Advantage -> prompt player to keep 1
+      // Multiple drawn via Hay Field / River of Tuonela Homestead -> prompt player to keep 1
       state.pendingChoice = {
-        kind: 'CHOOSE_EPIC_KEEP',
+        kind: 'CHOOSE_SONG_KEEP',
         playerId: player.id,
         cards: drawn,
         sourceName: ctx.source === 'RIVER_OF_TUONELA' ? 'River of Tuonela' : 'Hay Field',
@@ -416,9 +416,9 @@ function closeReactionWindow(state, w, events) {
 }
 
 /**
- * Initiates a Fells entry check (Advantage Triskel -> Choice -> Resume).
+ * Initiates a Fells entry check (Homestead Knot -> Choice -> Resume).
  */
-export function handleMountainsEntry(state, mover, territory, movedAmount, resume, events = null) {
+export function handleFellsEntry(state, mover, territory, movedAmount, resume, events = null) {
   if (!territory || territory.defId !== 'territory.fells' || movedAmount <= 0) {
     continueReactionOrResume(state, resume, events);
     return;
@@ -441,13 +441,13 @@ export function handleMountainsEntry(state, mover, territory, movedAmount, resum
 }
 
 /**
- * Draws 1 Epic Tale for `player`, offering Hay Field (or River of Tuonela) Triskel if held, then resumes `resume`.
+ * Draws 1 Song Tale for `player`, offering Hay Field (or River of Tuonela) Knot if held, then resumes `resume`.
  */
-export function drawEpicWithModifiers(state, player, resume, events = null, source = 'NORMAL') {
+export function drawSongWithModifiers(state, player, resume, events = null, source = 'NORMAL') {
   openReactionWindow(
     state,
     {
-      trigger: 'EPIC_DRAW_MODIFIER',
+      trigger: 'SONG_DRAW_MODIFIER',
       queue: [player.id],
       subjectPlayerId: player.id,
       context: {
@@ -491,9 +491,9 @@ export function applyReactionAction(state, playerId, payload = {}, events = null
   removeCardFromHand(player, cardId);
   w.usedCards.push(cardId);
   addLog(state, 'CARD', `${player.name} reacted with ${def.name} (Knot)!`);
-  pushEvent(events, 'CARD_PLAYED', { playerId, cardId, triskel: true });
+  pushEvent(events, 'CARD_PLAYED', { playerId, cardId, knot: true });
 
-  const pausedForChoice = applyWindowTriskelEffect(state, player, cardId, payload, w, events);
+  const pausedForChoice = applyWindowKnotEffect(state, player, cardId, payload, w, events);
   discardCardToZone(state, cardId);
 
   if (w.trigger === 'COUNTER_PLAY') {
@@ -510,40 +510,40 @@ export function applyReactionAction(state, playerId, payload = {}, events = null
 }
 
 /**
- * Executes a Triskel effect inside a reaction window. Returns true if a sub-choice/nested reaction paused flow.
+ * Executes a Knot effect inside a reaction window. Returns true if a sub-choice/nested reaction paused flow.
  */
-function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
+function applyWindowKnotEffect(state, player, cardId, payload, w, events) {
   switch (cardId) {
     case 'action.binding_spell':
-    case 'epic.ukko_the_thunderer': {
+    case 'song.ukko_the_thunderer': {
       w.countered = true;
       return false;
     }
 
-    case 'advantage.fells': {
+    case 'homestead.fells': {
       w.countered = true;
       return false;
     }
 
-    case 'advantage.hay_field':
-    case 'advantage.river_of_tuonela': {
+    case 'homestead.hay_field':
+    case 'homestead.river_of_tuonela': {
       w.context.extraDraws = (w.context.extraDraws || 0) + 1;
       return false;
     }
 
-    case 'advantage.rapids': {
+    case 'homestead.rapids': {
       let target = payload.territoryId ? getTerritory(state, payload.territoryId) : null;
-      if (!target || getClansIn(target, player.color) <= 0) {
+      if (!target || getSettlersIn(target, player.color) <= 0) {
         target = Object.values(state.territories)
-          .filter((t) => getClansIn(t, player.color) > 0)
-          .sort((a, b) => getClansIn(a, player.color) - getClansIn(b, player.color) || a.id.localeCompare(b.id))[0];
+          .filter((t) => getSettlersIn(t, player.color) > 0)
+          .sort((a, b) => getSettlersIn(a, player.color) - getSettlersIn(b, player.color) || a.id.localeCompare(b.id))[0];
       }
-      if (target) placeClans(state, player, target, 1, events);
+      if (target) placeSettlers(state, player, target, 1, events);
       return false;
     }
 
-    case 'advantage.archipelago':
-    case 'epic.the_bleeding_brush': {
+    case 'homestead.archipelago':
+    case 'song.the_bleeding_brush': {
       if (!state.setAsideActionCard) return false;
       const aside = state.setAsideActionCard;
       state.setAsideActionCard = null;
@@ -579,7 +579,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.tar_kiln': {
+    case 'homestead.tar_kiln': {
       const candidates = state.players.filter(
         (o) => o.id !== player.id && getActionCardsInHand(o).length > 0
       );
@@ -627,10 +627,10 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.hidden_lake': {
+    case 'homestead.hidden_lake': {
       const vale = getTerritoryByDef(state, 'territory.hidden_lake');
       if (!vale) return false;
-      const sources = findLostValeSources(state);
+      const sources = findHiddenLakeSources(state);
       if (sources.length === 0) return false;
 
       let chosen = null;
@@ -646,15 +646,15 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
           sources.find((s) => s.color === player.color) || sources[0];
       }
       const fromT = getTerritory(state, chosen.fromTerritoryId);
-      deltaClansIn(fromT, chosen.color, -1);
-      deltaClansIn(vale, chosen.color, 1);
+      deltaSettlersIn(fromT, chosen.color, -1);
+      deltaSettlersIn(vale, chosen.color, 1);
       const owner = getPlayerByColor(state, chosen.color);
       addLog(
         state,
-        'CLANS',
+        'SETTLERS',
         `Hidden Lake pulled 1 settler of ${owner ? owner.name : chosen.color} into Hidden Lake (no feud).`
       );
-      pushEvent(events, 'CLANS_MOVED', {
+      pushEvent(events, 'SETTLERS_MOVED', {
         playerId: owner?.id || null,
         fromTerritoryId: fromT.id,
         toTerritoryId: vale.id,
@@ -663,18 +663,18 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.spruce_wood': {
-      drawEpicWithModifiers(state, player, { kind: 'CONTINUE_REACTION' }, events);
+    case 'homestead.spruce_wood': {
+      drawSongWithModifiers(state, player, { kind: 'CONTINUE_REACTION' }, events);
       return true;
     }
 
-    case 'advantage.rock_paintings': {
+    case 'homestead.rock_paintings': {
       const sc = getTerritoryByDef(state, 'territory.rock_paintings');
-      if (sc && getClansIn(sc, player.color) > 0) {
-        removeClan(state, sc, player.color, events);
-        const idx = state.epicDiscard.indexOf(w.subjectCardId);
+      if (sc && getSettlersIn(sc, player.color) > 0) {
+        removeSettler(state, sc, player.color, events);
+        const idx = state.songDiscard.indexOf(w.subjectCardId);
         if (idx >= 0) {
-          state.epicDiscard.splice(idx, 1);
+          state.songDiscard.splice(idx, 1);
           player.hand.push(w.subjectCardId);
           addLog(
             state,
@@ -688,9 +688,9 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
     }
 
     case 'action.forge_hand': {
-      const idx = state.epicDiscard.indexOf(w.subjectCardId);
+      const idx = state.songDiscard.indexOf(w.subjectCardId);
       if (idx >= 0) {
-        state.epicDiscard.splice(idx, 1);
+        state.songDiscard.splice(idx, 1);
         const recipient =
           (payload.targetPlayerId &&
             state.players.find((o) => o.id === payload.targetPlayerId && o.id !== player.id)) ||
@@ -711,7 +711,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'epic.ilmarinen_the_smith': {
+    case 'song.ilmarinen_the_smith': {
       const idx = state.actionDiscard.indexOf(w.subjectCardId);
       if (idx >= 0) {
         state.actionDiscard.splice(idx, 1);
@@ -726,13 +726,13 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'epic.joukahainens_challenge': {
+    case 'song.joukahainens_challenge': {
       w.nextTurnPlayerId = player.id;
       addLog(state, 'CARD', `${player.name} will take the next turn via Joukahainen’s Challenge!`);
       return false;
     }
 
-    case 'epic.lemminkainens_boast':
+    case 'song.lemminkainens_boast':
     case 'action.kantele_player': {
       gainDeed(state, player, events);
       return false;
@@ -752,37 +752,37 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
           fromPlayerId: victim.id,
           cardId: stolen,
         });
-      } else if (state.clash && getExposedCount(state, state.clash, victim.color) > 0) {
-        const t = getTerritory(state, state.clash.territoryId);
-        removeClan(state, t, victim.color, events);
+      } else if (state.feud && getExposedCount(state, state.feud, victim.color) > 0) {
+        const t = getTerritory(state, state.feud.territoryId);
+        removeSettler(state, t, victim.color, events);
       }
       return false;
     }
 
-    case 'epic.kullervos_rage': {
-      const clash = state.clash;
-      if (!clash) return false;
-      clash.sheltered = {};
-      addLog(state, 'CLASH', 'Kullervo’s Rage forces all sheltered settlers out of Hillforts!');
-      pushEvent(events, 'SHELTER_BROKEN', { territoryId: clash.territoryId });
+    case 'song.kullervos_rage': {
+      const feud = state.feud;
+      if (!feud) return false;
+      feud.sheltered = {};
+      addLog(state, 'FEUD', 'Kullervo’s Rage forces all sheltered settlers out of Hillforts!');
+      pushEvent(events, 'SHELTER_BROKEN', { territoryId: feud.territoryId });
       w.queue = [];
       return false;
     }
 
-    case 'advantage.esker': {
-      const clash = state.clash;
-      if (!clash) return false;
+    case 'homestead.esker': {
+      const feud = state.feud;
+      if (!feud) return false;
       const chosen =
         (payload.targetPlayerId &&
           state.players.find(
-            (o) => o.id === payload.targetPlayerId && getExposedCount(state, clash, o.color) > 0
+            (o) => o.id === payload.targetPlayerId && getExposedCount(state, feud, o.color) > 0
           )) ||
-        (getExposedCount(state, clash, player.color) > 0
+        (getExposedCount(state, feud, player.color) > 0
           ? player
-          : state.players.find((o) => getExposedCount(state, clash, o.color) > 0));
+          : state.players.find((o) => getExposedCount(state, feud, o.color) > 0));
       if (chosen) {
-        clash.nextManeuverPlayerId = chosen.id;
-        addLog(state, 'CLASH', `Esker Homestead: ${chosen.name} makes the first maneuver.`);
+        feud.nextManeuverPlayerId = chosen.id;
+        addLog(state, 'FEUD', `Esker Homestead: ${chosen.name} makes the first maneuver.`);
       }
       return false;
     }
@@ -809,7 +809,7 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
   switch (choice.kind) {
     case 'FELLS_TOLL': {
       const territory = getTerritory(state, choice.territoryId);
-      const mode = payload.choice || 'REMOVE_CLAN';
+      const mode = payload.choice || 'REMOVE_SETTLER';
       if (mode === 'DISCARD_ACTION') {
         const cid = payload.cardId;
         const actions = getActionCardsInHand(player);
@@ -825,13 +825,13 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
           paid: 'ACTION',
           cardId: cid,
         });
-      } else if (mode === 'REMOVE_CLAN') {
-        removeClan(state, territory, player.color, events);
+      } else if (mode === 'REMOVE_SETTLER') {
+        removeSettler(state, territory, player.color, events);
         addLog(state, 'TERRITORY', `Fells toll: ${player.name} removed 1 moving settler.`);
         pushEvent(events, 'FELLS_TOLL', {
           playerId,
           territoryId: territory.id,
-          paid: 'CLAN',
+          paid: 'SETTLER',
         });
       } else {
         throw new Error(`Invalid Fells toll choice: ${mode}`);
@@ -842,7 +842,7 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
       return;
     }
 
-    case 'CHOOSE_EPIC_KEEP': {
+    case 'CHOOSE_SONG_KEEP': {
       const cid = payload.cardId;
       if (!cid || !choice.cards.includes(cid)) {
         throw new Error(`Must choose one of the drawn Rune Song cards to keep.`);
@@ -858,7 +858,7 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
         'CARD',
         `${player.name} kept 1 Rune Song (${choice.sourceName}) and discarded ${choice.cards.length - 1}.`
       );
-      pushEvent(events, 'DREW_EPIC', { playerId, cardId: cid });
+      pushEvent(events, 'DREW_SONG', { playerId, cardId: cid });
       const resume = choice.resume;
       state.pendingChoice = null;
       continueReactionOrResume(state, resume, events);
@@ -929,14 +929,14 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
       return;
     }
 
-    case 'ZERO_CLANS_RECOVERY': {
+    case 'ZERO_SETTLERS_RECOVERY': {
       const territory = getTerritory(state, payload.territoryId);
       if (!territory) {
         throw new Error('Must choose a valid territory to place your recovery settler.');
       }
-      placeClans(state, player, territory, 1, events);
+      placeSettlers(state, player, territory, 1, events);
       const rem = choice.remaining - 1;
-      if (rem > 0 && player.clanReserve > 0) {
+      if (rem > 0 && player.settlerReserve > 0) {
         state.pendingChoice = {
           ...choice,
           remaining: rem,

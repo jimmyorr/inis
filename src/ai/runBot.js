@@ -19,8 +19,8 @@ export function getFallbackBotActions(view) {
   const out = [];
 
   switch (kind) {
-    case 'SETUP_CAPITAL':
-    case 'SETUP_CLAN':
+    case 'SETUP_HEARTH':
+    case 'SETUP_SETTLER':
       for (const tid of legal.validTerritories || territoryIds) out.push({ type: kind, payload: { territoryId: tid } });
       break;
     case 'DRAFT': {
@@ -29,23 +29,23 @@ export function getFallbackBotActions(view) {
       out.push({ type: 'DRAFT_PICK', payload: { cardIds: pack.slice(0, n) } });
       break;
     }
-    case 'SEASON_TURN':
+    case 'SUMMER_TURN':
       out.push({ type: 'PASS', payload: {} });
-      for (const cid of legal.playableSeasonCards || []) out.push({ type: 'PLAY_CARD', payload: { cardId: cid } });
+      for (const cid of legal.playableSummerCards || []) out.push({ type: 'PLAY_CARD', payload: { cardId: cid } });
       break;
-    case 'CLASH_SHELTER':
-      out.push({ type: 'CLASH_SHELTER', payload: { shelter: false } });
+    case 'FEUD_SHELTER':
+      out.push({ type: 'FEUD_SHELTER', payload: { shelter: false } });
       break;
-    case 'CLASH_MANEUVER':
-      out.push({ type: 'CLASH_PEACE', payload: {} });
-      for (const pid of legal.attackTargets || []) {
-        out.push({ type: 'CLASH_ATTACK', payload: { targetPlayerId: pid } });
+    case 'FEUD_MANEUVER':
+      out.push({ type: 'FEUD_PEACE', payload: {} });
+      for (const pid of legal.strikeTargets || []) {
+        out.push({ type: 'FEUD_STRIKE', payload: { targetPlayerId: pid } });
       }
       break;
-    case 'ATTACK_RESPONSE':
-      out.push({ type: 'ATTACK_RESPONSE', payload: { choice: 'REMOVE_CLAN' } });
+    case 'STRIKE_RESPONSE':
+      out.push({ type: 'STRIKE_RESPONSE', payload: { choice: 'REMOVE_SETTLER' } });
       for (const cid of legal.actionCards || []) {
-        out.push({ type: 'ATTACK_RESPONSE', payload: { choice: 'DISCARD_ACTION', cardId: cid } });
+        out.push({ type: 'STRIKE_RESPONSE', payload: { choice: 'DISCARD_ACTION', cardId: cid } });
       }
       break;
     case 'REACTION':
@@ -53,7 +53,7 @@ export function getFallbackBotActions(view) {
       break;
     case 'CHOICE': {
       const ch = view.pendingChoice || {};
-      out.push({ type: 'RESOLVE_CHOICE', payload: { choice: 'REMOVE_CLAN' } });
+      out.push({ type: 'RESOLVE_CHOICE', payload: { choice: 'REMOVE_SETTLER' } });
       for (const cid of [...(ch.cards || []), ...(ch.actionCardIds || [])]) {
         out.push({ type: 'RESOLVE_CHOICE', payload: { cardId: cid } });
         out.push({ type: 'RESOLVE_CHOICE', payload: { choice: 'DISCARD_ACTION', cardId: cid } });
