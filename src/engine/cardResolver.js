@@ -5,7 +5,7 @@
  * - Card Optimization Rule (resolve as much of a card's effect as legally possible).
  * - Movement batching with Fells entry tolls resolved BEFORE Feuds begin.
  * - River of Tuonela placement & trigger handling.
- * - Human-readable declaration summaries (shown during Binding Spell / Ukko the Thunderer counter windows).
+ * - Human-readable declaration summaries (shown during Cancel / Ukko the Thunderer counter windows).
  */
 
 import { CARD_TYPE, getCardDef, hasSummerHalf, worstCard } from '../data/cards.js';
@@ -54,7 +54,7 @@ export function canPlayCardAsSummer(state, player, cardId) {
   if (!hasSummerHalf(cardId)) return false;
 
   if (cardId === 'action.sage') {
-    // Sage CANNOT be played as your last Village card
+    // Salvage CANNOT be played as your last Village card
     return getActionCardsInHand(player).length > 1;
   }
   if (cardId === 'song.maiden_of_pohjola') {
@@ -112,17 +112,17 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
     case 'action.muster': {
       const toId = payload.toTerritoryId || payload.territoryId;
       if (!toId) break;
-      const to = terr(toId, 'Muster destination');
+      const to = terr(toId, 'Move in destination');
       const sources = to.adjacent.map((id) => state.territories[id]).filter((a) => a && mine(a));
-      if (sources.length === 0) fail('Muster destination must be adjacent to a territory where you have settlers.');
+      if (sources.length === 0) fail('Move in destination must be adjacent to a territory where you have settlers.');
       const srcIds = sources.map((a) => a.id);
       if (has('fromTerritoryId') && !srcIds.includes(payload.fromTerritoryId)) {
-        fail('Muster must move settlers from a territory adjacent to the destination.');
+        fail('Move in must move settlers from a territory adjacent to the destination.');
       }
       if (Array.isArray(payload.moves)) {
         for (const mv of payload.moves) {
           if (!mv || !srcIds.includes(mv.fromTerritoryId)) {
-            fail('Muster must move settlers from territories adjacent to the destination.');
+            fail('Move in must move settlers from territories adjacent to the destination.');
           }
         }
       }
@@ -130,7 +130,7 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
     }
     case 'action.slash_and_burn': {
       const fromId = payload.fromTerritoryId || payload.territoryId;
-      if (fromId) checkMovesOutOf(terr(fromId, 'Slash and Burn source'));
+      if (fromId) checkMovesOutOf(terr(fromId, 'Move out source'));
       break;
     }
     case 'homestead.open_fields': {
@@ -140,32 +140,32 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
     }
     case 'action.wedding_guests': {
       if (has('targetColor') && payload.mode !== 'PLACE' && has('territoryId')) {
-        const t = terr(payload.territoryId, 'Wedding Guests');
+        const t = terr(payload.territoryId, 'Place or replace');
         if (payload.targetColor === color || getSettlersIn(t, payload.targetColor) < 2) {
-          fail('Wedding Guests can only replace a settler of an opponent with 2+ settlers there.');
+          fail('Place or replace can only replace a settler of an opponent with 2+ settlers there.');
         }
       }
       break;
     }
     case 'action.ski_runner': {
       if (has('fromTerritoryId')) {
-        const f = terr(payload.fromTerritoryId, 'Ski Runner source');
-        if (!mine(f)) fail('Ski Runner must move one of your settlers.');
+        const f = terr(payload.fromTerritoryId, 'Peaceful move source');
+        if (!mine(f)) fail('Peaceful move must move one of your settlers.');
         if (has('toTerritoryId') && !f.adjacent.includes(payload.toTerritoryId)) {
-          fail('Ski Runner must move to an adjacent territory.');
+          fail('Peaceful move must move to an adjacent territory.');
         }
       } else if (has('toTerritoryId')) {
-        terr(payload.toTerritoryId, 'Ski Runner destination');
+        terr(payload.toTerritoryId, 'Peaceful move destination');
       }
       break;
     }
     case 'action.trackers': {
       checkTargetPlayer();
       if (has('fromTerritoryId')) {
-        const f = terr(payload.fromTerritoryId, 'Trackers source');
+        const f = terr(payload.fromTerritoryId, 'Spy and move source');
         if (!mine(f)) fail('You can only move your own settlers.');
         if (!has('toTerritoryId') || !f.adjacent.includes(payload.toTerritoryId)) {
-          fail('Trackers must move to an adjacent territory.');
+          fail('Spy and move must move to an adjacent territory.');
         }
       }
       break;
@@ -175,7 +175,7 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
       break;
     case 'action.forge_hand':
       if (has('discardCardId') && (!player.hand.includes(payload.discardCardId) || payload.discardCardId === cardId)) {
-        fail('Forge Hand must discard a card from your hand.');
+        fail('Trade for Song must discard a card from your hand.');
       }
       break;
     case 'homestead.foggy_lake':
@@ -266,7 +266,7 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
 }
 
 /**
- * Validates explicit target fields in `payload` before opening a CounterPlay (Binding Spell / Ukko the Thunderer) window,
+ * Validates explicit target fields in `payload` before opening a CounterPlay (Cancel / Ukko the Thunderer) window,
  * and returns a clear declaration summary so opponents know what is being declared.
  */
 export function validateAndSummarizeDeclaration(state, player, cardId, payload = {}) {
@@ -284,55 +284,55 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getSettlersIn(t, player.color) <= 0) {
-          throw new Error('Build a Hillfort must target a territory where you are present.');
+          throw new Error('Build Hillfort must target a territory where you are present.');
         }
         if (!getTerritoryDef(t.defId)?.canBuildHillfort) {
           throw new Error('Cannot build a Hillfort in the Mire.');
         }
-        return `${player.name} declares Build a Hillfort in ${tName(t.id)}.`;
+        return `${player.name} declares Build Hillfort in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Build a Hillfort.`;
+      return `${player.name} declares Build Hillfort.`;
     }
     case 'action.hallow_grove': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getSettlersIn(t, player.color) <= 0) {
-          throw new Error('Hallow a Grove must target a territory where you are present.');
+          throw new Error('Build Grove must target a territory where you are present.');
         }
-        return `${player.name} declares Hallow a Grove in ${tName(t.id)}.`;
+        return `${player.name} declares Build Grove in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Hallow a Grove.`;
+      return `${player.name} declares Build Grove.`;
     }
     case 'action.juhannus': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getSettlersIn(t, player.color) <= 0 || t.groves <= 0) {
-          throw new Error('Juhannus must target a territory where you are present with a Sacred Grove.');
+          throw new Error('Grove truce must target a territory where you are present with a Sacred Grove.');
         }
-        return `${player.name} declares Juhannus in ${tName(t.id)}.`;
+        return `${player.name} declares Grove truce in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Juhannus.`;
+      return `${player.name} declares Grove truce.`;
     }
     case 'action.muster': {
       const to = payload.toTerritoryId || payload.territoryId;
       if (to) {
         const t = getTerritory(state, to);
-        if (!t) throw new Error('Invalid Muster destination territory.');
-        return `${player.name} declares Muster into ${tName(t.id)}.`;
+        if (!t) throw new Error('Invalid Move in destination territory.');
+        return `${player.name} declares Move in into ${tName(t.id)}.`;
       }
-      return `${player.name} declares Muster.`;
+      return `${player.name} declares Move in.`;
     }
     case 'action.slash_and_burn': {
       const from = payload.fromTerritoryId || payload.territoryId;
       if (from) {
         const t = getTerritory(state, from);
         if (!t || getSettlersIn(t, player.color) <= 0) {
-          throw new Error('Slash and Burn must start from a territory where you have settlers.');
+          throw new Error('Move out must start from a territory where you have settlers.');
         }
         const destTxt = payload.toTerritoryId ? ` → ${tName(payload.toTerritoryId)}` : '';
-        return `${player.name} declares Slash and Burn from ${tName(t.id)}${destTxt}.`;
+        return `${player.name} declares Move out from ${tName(t.id)}${destTxt}.`;
       }
-      return `${player.name} declares Slash and Burn.`;
+      return `${player.name} declares Move out.`;
     }
     case 'action.new_settlers': {
       const ids = Array.isArray(payload.territoryIds)
@@ -343,52 +343,52 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       for (const id of ids) {
         const t = getTerritory(state, id);
         if (!t || getSettlersIn(t, player.color) <= 0) {
-          throw new Error('New Settlers must place settlers in territories where you are present.');
+          throw new Error('New settlers must place settlers in territories where you are present.');
         }
       }
       const where = ids.length ? ` in ${ids.map(tName).join(' & ')}` : '';
-      return `${player.name} declares New Settlers${where}.`;
+      return `${player.name} declares New settlers${where}.`;
     }
     case 'action.wedding_guests': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getSettlersIn(t, player.color) <= 0) {
-          throw new Error('Wedding Guests must target a territory where you are present.');
+          throw new Error('Place or replace must target a territory where you are present.');
         }
-        return `${player.name} declares Wedding Guests in ${tName(t.id)}.`;
+        return `${player.name} declares Place or replace in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Wedding Guests.`;
+      return `${player.name} declares Place or replace.`;
     }
     case 'action.sage': {
       if (payload.pickCardId && !state.actionDiscard.includes(payload.pickCardId)) {
-        throw new Error('Selected Sage card is not in the Village discard pile.');
+        throw new Error('Selected Salvage card is not in the Village discard pile.');
       }
-      return `${player.name} declares Sage.`;
+      return `${player.name} declares Salvage.`;
     }
     case 'action.sword_bearer': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getSettlersIn(t, player.color) <= 0 || !hasOpponentsIn(t, player.color)) {
-          throw new Error('Sword Bearer must target a contested territory where you are present.');
+          throw new Error('Provoke must target a contested territory where you are present.');
         }
-        return `${player.name} declares Sword Bearer in ${tName(t.id)}.`;
+        return `${player.name} declares Provoke in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Sword Bearer.`;
+      return `${player.name} declares Provoke.`;
     }
     case 'action.ski_runner': {
       if (payload.fromTerritoryId && payload.toTerritoryId) {
         const f = getTerritory(state, payload.fromTerritoryId);
         const to = getTerritory(state, payload.toTerritoryId);
         if (!f || !to || getSettlersIn(f, player.color) <= 0 || !f.adjacent.includes(to.id)) {
-          throw new Error('Ski Runner must move 1 settler to an adjacent territory.');
+          throw new Error('Peaceful move must move 1 settler to an adjacent territory.');
         }
-        return `${player.name} declares Ski Runner (${tName(f.id)} → ${tName(to.id)}).`;
+        return `${player.name} declares Peaceful move (${tName(f.id)} → ${tName(to.id)}).`;
       }
-      return `${player.name} declares Ski Runner.`;
+      return `${player.name} declares Peaceful move.`;
     }
     case 'action.trackers': {
       const targetTxt = payload.targetPlayerId ? ` on ${pName(payload.targetPlayerId)}` : '';
-      return `${player.name} declares Trackers${targetTxt}.`;
+      return `${player.name} declares Spy and move${targetTxt}.`;
     }
     case 'song.the_copper_boat': {
       if (payload.fromTerritoryId && payload.toTerritoryId) {
@@ -418,7 +418,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
  */
 export function resolveSummerCardPlay(state, player, cardId, payload = {}, events = null) {
   // Discard first: many effects finish the turn themselves, and the end-of-turn reactions
-  // (Ilmarinen the Smith, Rock Paintings, Forge Hand) look for the played card in the discard pile.
+  // (Ilmarinen the Smith, Rock Paintings, Trade for Song) look for the played card in the discard pile.
   discardCardToZone(state, cardId);
   state.resolvingCardId = cardId;
   const paused = executeCardEffect(state, player, cardId, payload, events);
@@ -768,8 +768,8 @@ function executeCardEffect(state, player, cardId, payload, events) {
         state.actionDiscard.splice(idx, 1);
         player.hand.push(pick);
         // Which card was taken stays private (discarded Action cards are face down)
-        addLog(state, 'CARD', `${player.name} took a Village card from the discard pile with Sage.`);
-        addLog(state, 'PRIVATE', `Sage: you took ${getCardDef(pick).name}.`, player.id);
+        addLog(state, 'CARD', `${player.name} took a Village card from the discard pile with Salvage.`);
+        addLog(state, 'PRIVATE', `Salvage: you took ${getCardDef(pick).name}.`, player.id);
         pushEvent(events, 'CARD_RECLAIMED', { playerId: player.id, cardId: pick, hidden: true });
       }
       return false;
@@ -788,7 +788,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
         candidates[0];
       if (!t) return false;
-      // Only 1 Juhannus marker exists on the board
+      // Only 1 Grove truce marker exists on the board
       for (const other of Object.values(state.territories)) {
         other.hasJuhannus = false;
         other.juhannusUsed = false;
@@ -797,7 +797,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       t.juhannusUsed = false;
       placeSettlers(state, player, t, 1, events);
       const tName = getTerritoryDef(t.defId)?.name || t.id;
-      addLog(state, 'TERRITORY', `${player.name} placed the Juhannus marker in ${tName}.`);
+      addLog(state, 'TERRITORY', `${player.name} placed the Grove truce marker in ${tName}.`);
       pushEvent(events, 'JUHANNUS_PLACED', { playerId: player.id, territoryId: t.id });
       return false;
     }
@@ -812,7 +812,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (discardId) {
         removeCardFromHand(player, discardId);
         discardCardToZone(state, discardId);
-        addLog(state, 'CARD', `${player.name} discarded 1 card for Forge Hand.`);
+        addLog(state, 'CARD', `${player.name} discarded 1 card for Trade for Song.`);
       }
       drawSongWithModifiers(state, player, { kind: 'FINISH_SUMMER_TURN' }, events);
       return true;
@@ -914,7 +914,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         const names = revealedIds.map((cid) => getCardDef(cid).name);
         player.revealedInfo.push({
           round: state.round,
-          source: 'Trackers',
+          source: 'Spy and move',
           targetPlayerId: target.id,
           cardType: CARD_TYPE.ACTION,
           cardIds: revealedIds,
@@ -923,7 +923,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         addLog(
           state,
           'PRIVATE',
-          `Trackers (${target.name}): ${names.length ? names.join(', ') : 'No Village cards'}.`,
+          `Spy and move (${target.name}): ${names.length ? names.join(', ') : 'No Village cards'}.`,
           player.id
         );
         pushEvent(events, 'REVEALED_HAND', {

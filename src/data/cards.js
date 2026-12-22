@@ -22,7 +22,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.kantele_player',
     type: CARD_TYPE.ACTION,
-    name: 'Kantele Player',
+    name: 'Song & Verse',
     timing: CARD_TIMING.BOTH,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -35,7 +35,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.build_hillfort',
     type: CARD_TYPE.ACTION,
-    name: 'Build a Hillfort',
+    name: 'Build Hillfort',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -48,7 +48,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.muster',
     type: CARD_TYPE.ACTION,
-    name: 'Muster',
+    name: 'Move in',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: true,
@@ -61,7 +61,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.talkoot',
     type: CARD_TYPE.ACTION,
-    name: 'Talkoot',
+    name: 'Gather at Hillforts',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -74,7 +74,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.sage',
     type: CARD_TYPE.ACTION,
-    name: 'Sage',
+    name: 'Salvage',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -87,7 +87,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.into_the_wild',
     type: CARD_TYPE.ACTION,
-    name: 'Into the Wild',
+    name: 'Explore',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -100,20 +100,20 @@ export const ACTION_CARDS = [
   {
     id: 'action.juhannus',
     type: CARD_TYPE.ACTION,
-    name: 'Juhannus',
+    name: 'Grove truce',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
     targetMode: 'PRESENT_WITH_GROVE',
-    summerText: 'In a territory where you are present with a Sacred Grove, place 1 settler and the Juhannus marker. The aggressor of the first feud there this Summer loses 1 settler.',
+    summerText: 'In a territory where you are present with a Sacred Grove, place 1 settler and the Grove truce marker. The aggressor of the first feud there this Summer loses 1 settler.',
     knotText: null,
-    text: 'In a territory where you are present with a Sacred Grove, place 1 settler and the Juhannus marker. First feud aggressor there loses 1 settler.',
+    text: 'In a territory where you are present with a Sacred Grove, place 1 settler and the Grove truce marker. First feud aggressor there loses 1 settler.',
     aiValue: 64,
   },
   {
     id: 'action.binding_spell',
     type: CARD_TYPE.ACTION,
-    name: 'Binding Spell',
+    name: 'Cancel',
     timing: CARD_TIMING.KNOT,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -126,7 +126,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.slash_and_burn',
     type: CARD_TYPE.ACTION,
-    name: 'Slash and Burn',
+    name: 'Move out',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: true,
@@ -139,7 +139,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.wedding_guests',
     type: CARD_TYPE.ACTION,
-    name: 'Wedding Guests',
+    name: 'Place or replace',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -152,7 +152,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.new_settlers',
     type: CARD_TYPE.ACTION,
-    name: 'New Settlers',
+    name: 'New settlers',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -165,7 +165,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.hallow_grove',
     type: CARD_TYPE.ACTION,
-    name: 'Hallow a Grove',
+    name: 'Build Grove',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: false,
     canStartFeud: false,
@@ -178,7 +178,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.sword_bearer',
     type: CARD_TYPE.ACTION,
-    name: 'Sword Bearer',
+    name: 'Provoke',
     timing: CARD_TIMING.BOTH,
     fourPlayerOnly: false,
     canStartFeud: true,
@@ -192,7 +192,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.ski_runner',
     type: CARD_TYPE.ACTION,
-    name: 'Ski Runner',
+    name: 'Peaceful move',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: true,
     canStartFeud: false,
@@ -205,7 +205,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.forge_hand',
     type: CARD_TYPE.ACTION,
-    name: 'Forge Hand',
+    name: 'Trade for Song',
     timing: CARD_TIMING.BOTH,
     fourPlayerOnly: true,
     canStartFeud: false,
@@ -218,7 +218,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.ambush',
     type: CARD_TYPE.ACTION,
-    name: 'Ambush',
+    name: 'Plunder',
     timing: CARD_TIMING.KNOT,
     fourPlayerOnly: true,
     canStartFeud: false,
@@ -231,7 +231,7 @@ export const ACTION_CARDS = [
   {
     id: 'action.trackers',
     type: CARD_TYPE.ACTION,
-    name: 'Trackers',
+    name: 'Spy and move',
     timing: CARD_TIMING.SUMMER,
     fourPlayerOnly: true,
     canStartFeud: true,

@@ -454,7 +454,7 @@ function planSummerCard(view, me, cardId, threats) {
     }
 
     case 'action.slash_and_burn': {
-      // Slash and Burn may split settlers across several adjacent territories, so spread one settler into each
+      // Move out may split settlers across several adjacent territories, so spread one settler into each
       // useful empty neighbour (Land) and send any surplus to the best remaining target.
       const scoreDest = (t, sp) =>
         (settlersOf(t, myColor) === 0 ? (wantReach ? 45 : 25) : 0) +
@@ -941,8 +941,8 @@ function chooseReaction(view, me) {
       continue;
     }
 
-    // All other Knots (Forest, Hay Field, Fells, River of Tuonela, Kantele Player, Lemminkäinen’s Boast,
-    // Ambush, Ilmarinen the Smith, Joukahainen’s Challenge, Forge Hand, Cove, The Bleeding Brush, Tar Kiln, Hidden Lake)
+    // All other Knots (Forest, Hay Field, Fells, River of Tuonela, Song & Verse, Lemminkäinen’s Boast,
+    // Plunder, Ilmarinen the Smith, Joukahainen’s Challenge, Trade for Song, Cove, The Bleeding Brush, Tar Kiln, Hidden Lake)
     return { type: 'REACT', payload: { cardId: cid } };
   }
 

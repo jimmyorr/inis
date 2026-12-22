@@ -731,7 +731,7 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       const feeders = destT.adjacent
         .map((id) => view.territories[id])
         .filter((a) => a && settlersOf(a, me.color) > 0);
-      body = `Muster into <strong>${esc(tName(view, dest))}</strong>. Adjust settlers moving from adjacent territories:`;
+      body = `Move in to <strong>${esc(tName(view, dest))}</strong>. Adjust settlers moving from adjacent territories:`;
       extraControls = `<div class="prompt-actions">${feeders
         .map((f) => {
           const max = settlersOf(f, me.color);
@@ -786,7 +786,7 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
   } else if (cid === 'action.sage') {
     const disc = (view.actionDiscard || []).filter((c) => c !== 'action.sage');
     if (disc.length === 0) {
-      body = 'Village discard pile is empty (playing Sage will have no effect).';
+      body = 'Village discard pile is empty (playing Salvage will have no effect).';
     } else {
       body = 'Choose a Village card from the discard pile to reclaim:';
       extraControls = `<div class="prompt-actions">${disc

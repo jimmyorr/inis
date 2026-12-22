@@ -5,7 +5,7 @@
  * - Axial pointy-top hex grid layout matching the engine's exact hex coordinates.
  * - Dark parchment/slate aesthetics with inline SVG terrain glyphs.
  * - Clear territory details: name, terrain icon, Hearth, Hillforts, Groves,
- *   Juhannus marker, color-coded Settler badges, and Leader crown.
+ *   Grove truce marker, color-coded Settler badges, and Leader crown.
  * - Touch drag pan, pinch-to-zoom, mouse wheel zoom, plus programmatic + / - / Fit.
  * - Clean tap vs. drag detection (8px threshold) for responsive mobile interaction.
  */
@@ -457,7 +457,7 @@ export class BoardController {
           </g>`;
         }
 
-        // Structures row (Hearth, Hillforts, Groves, Juhannus)
+        // Structures row (Hearth, Hillforts, Groves, Grove truce)
         const badges = [];
         if (t.hasHearth) {
           badges.push({ bg: '#735619', stroke: '#f2ca74', text: '★Hth' });
@@ -469,7 +469,7 @@ export class BoardController {
           badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', text: `Grv:${t.groves}` });
         }
         if (t.hasJuhannus) {
-          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: '✦Juh' });
+          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: 'Truce' });
         }
         if (t.defId === 'territory.fells') {
           badges.push({ bg: '#472a2a', stroke: '#e89999', text: '▲-1' });

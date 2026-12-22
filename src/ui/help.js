@@ -15,7 +15,7 @@ const MOVE_TOLERANCE_PX = 10;
 const CARD_EXTRA_NOTES = {
   'action.sage': [
     'Cannot be played as your last Village card — you must hold at least 1 other Village card.',
-    'You can inspect the Village discard pile while holding Sage, and reclaim any Village card except Sage itself.',
+    'You can inspect the Village discard pile while holding Salvage, and reclaim any Village card except Salvage itself.',
   ],
   'action.binding_spell': [
     'Triggers ONLY after an opponent has fully declared their Village card and targets.',
@@ -31,8 +31,8 @@ const CARD_EXTRA_NOTES = {
     'Placing your 1 settler on the newly discovered tile never triggers a feud.',
   ],
   'action.juhannus': [
-    'The aggressor of the first feud in the Juhannus territory this Summer loses 1 settler before Hillfort shelter.',
-    'The Juhannus marker is cleared from the board at the end of the Summer.',
+    'The aggressor of the first feud in the Grove truce territory this Summer loses 1 settler before Hillfort shelter.',
+    'The Grove truce marker is cleared from the board at the end of the Summer.',
   ],
   'action.ski_runner': [
     '4-player card. Moves 1 settler to an adjacent territory and NEVER initiates a feud.',
@@ -156,7 +156,7 @@ export function getHelpTopic(topic, view) {
       return {
         title: 'Chronicle (Game Log)',
         subtitle: 'Chronological Action History',
-        paragraphs: ['Shows every public move, feud maneuver, Knot reaction, and private card reveal (from Trackers or Pine Heath).'],
+        paragraphs: ['Shows every public move, feud maneuver, Knot reaction, and private card reveal (from Spy and move or Pine Heath).'],
       };
 
     case 'rules':
@@ -225,7 +225,7 @@ export function getHelpTopic(topic, view) {
           '0 Verses → need 6 Reach, 6 Rule, or 6 Reverence.',
           '1 Verse → 5 Reach + 1 Verse meets Reach, but 5 Reach and 5 Reverence still meet only one condition.',
           '2 Verses → split them (5 Reach + 5 Reverence) or stack them (4 Reach) as needed.',
-          'Earned via Kantele Player (Knot), Lemminkäinen’s Boast, or Forge Hand (Knot).',
+          'Earned via Song & Verse (Knot), Lemminkäinen’s Boast, or Trade for Song (Knot).',
         ],
       };
 

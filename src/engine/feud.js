@@ -2,14 +2,14 @@
  * Finnish Feud (combat) resolution state machine.
  *
  * Flow:
- * 1. Juhannus penalty (if territory.hasJuhannus && !territory.juhannusUsed): instigator removes 1 settler.
+ * 1. Grove truce penalty (if territory.hasJuhannus && !territory.juhannusUsed): instigator removes 1 settler.
  * 2. Check if feud is still contested (>= 2 players present).
  * 3. Hillforts Shelter step: defenders (excluding instigator) in turn order shelter up to 1 settler per Hillfort.
  * 4. Check Last Exposed Settler rule: if <= 1 player has exposed settlers, feud ends immediately!
  * 5. Resolution Start reaction window (Esker Homestead).
  * 6. Maneuver loop (Strike, Retreat, Feud Knot, Propose Peace).
  * 7. After every maneuver/strike/reaction, check Last Exposed Settler rule (<= 1 exposed player -> end feud!).
- * 8. End Feud: Lemminkäinen’s Mother returns up to 3 settlers; process queued feuds (e.g. Slash and Burn); else finish Summer turn.
+ * 8. End Feud: Lemminkäinen’s Mother returns up to 3 settlers; process queued feuds (e.g. Move out); else finish Summer turn.
  */
 
 import { getCardDef } from '../data/cards.js';
@@ -61,8 +61,8 @@ export function getExposedPlayers(state, feud) {
 /**
  * Starts a feud in `territoryId` instigated by `instigatorId`, or queues it if a feud is already active.
  * `queuedTerritories` lists further territories (same instigator) to feud in after this one ends, e.g.
- * when one Slash and Burn enters several contested territories. They must be queued on the feud itself so a
- * feud that ends instantly (Juhannus penalty) hands off to the next one instead of ending the turn.
+ * when one Move out enters several contested territories. They must be queued on the feud itself so a
+ * feud that ends instantly (Grove truce penalty) hands off to the next one instead of ending the turn.
  */
 export function startFeud(state, territoryId, instigatorId, events = null, queuedTerritories = []) {
   if (state.feud) {
@@ -109,18 +109,18 @@ export function startFeud(state, territoryId, instigatorId, events = null, queue
   addLog(state, 'FEUD', `A feud breaks out in ${tName}, started by ${instigator.name}!`);
   pushEvent(events, 'FEUD_STARTED', { territoryId, instigatorId });
 
-  // Juhannus marker penalty: instigator of first feud here this Summer loses 1 settler before Hillforts step
+  // Grove truce marker penalty: instigator of first feud here this Summer loses 1 settler before Hillforts step
   if (territory.hasJuhannus && !territory.juhannusUsed) {
     territory.juhannusUsed = true;
     addLog(
       state,
       'FEUD',
-      `Juhannus in ${tName}: aggressor ${instigator.name} loses 1 settler before the feud.`
+      `Grove truce in ${tName}: aggressor ${instigator.name} loses 1 settler before the feud.`
     );
     pushEvent(events, 'JUHANNUS_PENALTY', { territoryId, playerId: instigatorId });
     removeSettler(state, territory, instigator.color, events);
 
-    // Check if feud is still contested after Juhannus loss
+    // Check if feud is still contested after Grove truce loss
     const stillPresent = state.players.filter((p) => getSettlersIn(territory, p.color) > 0);
     if (stillPresent.length < 2) {
       endFeud(state, events);
@@ -282,7 +282,7 @@ export function promptNextManeuver(state, events = null) {
     return;
   }
 
-  // Esker / Sword Bearer / Kullervo’s Rage / Sung into the Swamp forced next player
+  // Esker / Provoke / Kullervo’s Rage / Sung into the Swamp forced next player
   if (feud.nextManeuverPlayerId) {
     const forcedId = feud.nextManeuverPlayerId;
     feud.nextManeuverPlayerId = null;
@@ -566,7 +566,7 @@ function applyFeudKnotCard(state, player, cardId, payload, events) {
         removedAny = true;
       }
       feud.maneuversMade += 1;
-      // Kantele Player Knot can trigger if Lemminkäinen’s Duel removed opposing settler(s)!
+      // Song & Verse Knot can trigger if Lemminkäinen’s Duel removed opposing settler(s)!
       if (removedAny && !feud.noKnots && player.hand.includes('action.kantele_player') && state.versesRemaining > 0) {
         openReactionWindow(
           state,
@@ -843,7 +843,7 @@ export function endFeud(state, events = null) {
   pushEvent(events, 'FEUD_ENDED', { territoryId: territory.id });
   state.feud = null;
 
-  // Resolve any queued feuds (e.g. from Slash and Burn spreading into multiple enemy territories).
+  // Resolve any queued feuds (e.g. from Move out spreading into multiple enemy territories).
   // The rest of the queue travels with the new feud, so if it ends instantly its own endFeud
   // carries on with the remaining territories before the turn finishes.
   while (queued.length > 0) {

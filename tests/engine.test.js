@@ -395,7 +395,7 @@ test('Binding Spell cancels declared Action card ONLY, discards it, and prevents
   assert.equal(next.pending.kind, 'REACTION');
   assert.equal(next.pending.playerId, 'p1');
   assert.equal(next.reaction.trigger, 'COUNTER_PLAY');
-  assert.ok(next.reaction.declaredSummary.includes('New Settlers'));
+  assert.ok(next.reaction.declaredSummary.includes('New settlers'));
 
   // p1 plays Binding Spell -> New Settlers is canceled & discarded; Rapids MUST NOT trigger!
   next = applyAction(next, 'p1', {

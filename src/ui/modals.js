@@ -744,7 +744,7 @@ function renderTerritoryModal(modalEl, view, territoryId, callbacks) {
           <div>
             <strong style="font-size:12px;color:var(--parchment-dim)">Leader:</strong>
             <span>${leader ? esc(leader.name) : 'None (empty or tied)'}</span>
-            ${t.hasJuhannus ? ' · <span style="color:#ff9d76">✦ Juhannus marker active</span>' : ''}
+            ${t.hasJuhannus ? ' · <span style="color:#ff9d76">✦ Grove truce marker active</span>' : ''}
           </div>
           <div class="feud-fighters">${settlerRows || '<span style="color:var(--parchment-muted)">No settlers present.</span>'}</div>
           ${
@@ -950,7 +950,7 @@ function renderRulesModal(modalEl, callbacks) {
               <li><strong>Retreat:</strong> Move exposed settlers to an adjacent territory where you are strictly Leader.</li>
               <li><strong>Fells:</strong> Moving in costs 1 moving settler or 1 Village card before feud.</li>
               <li><strong>Mire:</strong> No Hillfort or First Hearth may ever be built here.</li>
-              <li><strong>Juhannus:</strong> First feud aggressor in the Juhannus territory loses 1 settler before shelter.</li>
+              <li><strong>Grove truce:</strong> First feud aggressor in the Grove truce territory loses 1 settler before shelter.</li>
             </ul>
           </div>
         </div>

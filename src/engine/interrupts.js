@@ -699,7 +699,7 @@ function applyWindowKnotEffect(state, player, cardId, payload, w, events) {
         addLog(
           state,
           'CARD',
-          `${player.name} gifted ${getCardDef(w.subjectCardId).name} to ${recipient.name} via Forge Hand.`
+          `${player.name} gifted ${getCardDef(w.subjectCardId).name} to ${recipient.name} via Trade for Song.`
         );
         pushEvent(events, 'CARD_GIVEN', {
           playerId: player.id,

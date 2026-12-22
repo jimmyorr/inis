@@ -85,7 +85,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
       if (def.timing === CARD_TIMING.KNOT) {
         playDisabledReason = 'Knot card — triggers automatically when its condition occurs.';
       } else if (selectedId === 'action.sage') {
-        playDisabledReason = 'Sage cannot be played as your last Village card.';
+        playDisabledReason = 'Salvage cannot be played as your last Village card.';
       } else if (selectedId === 'song.maiden_of_pohjola') {
         playDisabledReason = 'Requires at least 1 settler on the board.';
       }

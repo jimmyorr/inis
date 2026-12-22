@@ -3,12 +3,12 @@
  *
  * Handles:
  * - Zero-Settlers Recovery Rule at start of turn (discard 1 Verse if any, place 2 settlers anywhere, no feud)
- * - Playing a Summer card (declaration -> CounterPlay Binding Spell / Ukko the Thunderer -> resolve -> Feud -> TURN_END Knots)
+ * - Playing a Summer card (declaration -> CounterPlay Cancel / Ukko the Thunderer -> resolve -> Feud -> TURN_END Knots)
  * - Free Knot action: Pine Heath Homestead (look at opponent's Rune Songs without ending turn)
  * - Claiming a Seeker token (entire turn action; persists until next Winter)
  * - Passing (does NOT eliminate player; round ends only when all players pass consecutively; Elder must open)
  * - End of Summer cleanup (discard Action cards, keep Rune Songs, return Homestead cards if no longer Leader,
- *   remove Juhannus marker, advance round -> Winter Phase)
+ *   remove Grove truce marker, advance round -> Winter Phase)
  */
 
 import { CARD_TYPE, getCardDef } from '../data/cards.js';
@@ -173,7 +173,7 @@ export function applySummerAction(state, playerId, action, events = null) {
         throw new Error(`Card ${getCardDef(cardId)?.name || cardId} cannot be played as a Summer card now.`);
       }
 
-      // Validate targets & build declaration summary BEFORE Binding Spell / Ukko the Thunderer window!
+      // Validate targets & build declaration summary BEFORE Cancel / Ukko the Thunderer window!
       const declaredSummary = validateAndSummarizeDeclaration(state, player, cardId, payload);
 
       state.consecutivePasses = 0;
@@ -195,7 +195,7 @@ export function applySummerAction(state, playerId, action, events = null) {
         summary: declaredSummary,
       });
 
-      // Open CounterPlay window for opponents in Cranes order (Binding Spell for Action, Ukko the Thunderer for Song/Homestead)
+      // Open CounterPlay window for opponents in Cranes order (Cancel for Action, Ukko the Thunderer for Song/Homestead)
       const seat = getPlayerIndex(state, player.id);
       const opponentsInOrder = getTurnOrderIds(state, seat).slice(1);
       const hasPotentialCounter = opponentsInOrder.some((oppId) => {
@@ -330,7 +330,7 @@ export function completeSummerTurn(state, nextTurnPlayerId = null, events = null
  * - Discard all remaining Action cards facedown
  * - Keep all Rune Song cards
  * - Return any Homestead card in hand to face-up table pool if player is no longer Leader of its territory
- * - Remove Juhannus marker from board
+ * - Remove Grove truce marker from board
  * - Increment round and begin Winter Phase
  */
 export function endSummer(state, events = null) {
@@ -358,7 +358,7 @@ export function endSummer(state, events = null) {
     p.hand = kept;
   }
 
-  // Remove Juhannus marker from the board at end of Summer
+  // Remove Grove truce marker from the board at end of Summer
   for (const t of Object.values(state.territories)) {
     t.hasJuhannus = false;
     t.juhannusUsed = false;
