@@ -1,7 +1,7 @@
 /**
  * Resilient Multiplayer WebSocket Client (`src/mp/client.js`).
  *
- * Talks to the Inis Cloudflare Worker + Durable Object (`worker/src/index.js`):
+ * Talks to the Finnish Cloudflare Worker + Durable Object (`worker/src/index.js`):
  * - Creates/checks rooms over HTTPS with strict timeouts.
  * - Maintains an auto-reconnecting WebSocket with jittered backoff, keep-alive pings,
  *   zombie-socket detection, and iOS/Android background-resume recovery.

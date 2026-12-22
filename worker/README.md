@@ -1,11 +1,11 @@
-# Inis multiplayer worker
+# Finnish multiplayer worker
 
-Authoritative Cloudflare Worker + SQLite-backed Durable Object (`InisRoom`) for online 2–4 player Inis games (with optional AI Chieftains).
+Authoritative Cloudflare Worker + SQLite-backed Durable Object (`InisRoom`) for online 2–4 player Finnish games (with optional AI Leaders).
 
 ## Architecture
 
 - **One Durable Object per room code** (`ROOMS` binding, SQLite storage, free Workers plan compatible).
-- **Authoritative rules & anti-cheat:** the full `GameState` lives exclusively inside the Durable Object. Every connected WebSocket receives its own strictly redacted `PlayerView` (`getPlayerView`) and redacted event list (`redactEvents`). Opponents' Action cards, Epic Tales, draft packs, set-aside cards, and deck order are never sent over the wire.
+- **Authoritative rules & anti-cheat:** the full `GameState` lives exclusively inside the Durable Object. Every connected WebSocket receives its own strictly redacted `PlayerView` (`getPlayerView`) and redacted event list (`redactEvents`). Opponents' Village cards, Rune Songs, draft packs, set-aside cards, and deck order are never sent over the wire.
 - **Hibernation:** rooms use the WebSocket Hibernation API and edge auto-response for keep-alive pings (`{"type":"ping"}` -> `{"type":"pong"}`), so idle rooms sleep at zero CPU cost.
 - **Server-side AI bots:** mixed human + bot rooms schedule bot turns using Durable Object Alarms.
 - **Reconnect & spectator support:** each claimed human seat receives a secret token stored in `localStorage` so page reloads or dropped mobile connections reclaim the exact seat mid-game. Extra visitors join as spectators with all hands hidden; anyone can also choose to just watch (`join` with `spectate: true`) and take an open lobby seat later. Spectator names are listed to everyone.
@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Then open the Inis web app with `?server=http://localhost:8787` (e.g. `http://localhost:8000/?server=http://localhost:8787`).
+Then open the Finnish web app with `?server=http://localhost:8787` (e.g. `http://localhost:8000/?server=http://localhost:8787`).
 
 ## Deploy to Cloudflare
 

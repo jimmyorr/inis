@@ -1,5 +1,5 @@
 /**
- * Public authoritative entry point for the Inis rules engine (`src/engine/index.js`).
+ * Public authoritative entry point for the Finnish rules engine (`src/engine/index.js`).
  *
  * Pure, deterministic, runtime-agnostic ES module:
  * - Zero DOM, `window`, `document`, or `localStorage` dependencies.
@@ -33,7 +33,7 @@ export {
 };
 
 /**
- * Creates a new authoritative Inis GameState.
+ * Creates a new authoritative Finnish GameState.
  */
 export function createGame(options = {}) {
   return createInitialState(options);
@@ -182,7 +182,7 @@ export function validateAction(state, playerId, action) {
 }
 
 /**
- * Helper to verify that a GameState satisfies all physical Inis component invariants.
+ * Helper to verify that a GameState satisfies all physical Finnish component invariants.
  */
 export function checkStateInvariants(state) {
   const errors = [];
@@ -203,15 +203,15 @@ export function checkStateInvariants(state) {
     boardCitadels += (t.citadels || 0) + (t.hasCapital ? 1 : 0);
     boardSanctuaries += t.sanctuaries || 0;
     for (const [color, cnt] of Object.entries(t.clans || {})) {
-      if (!Number.isInteger(cnt) || cnt < 0) errors.push(`Invalid clan count ${cnt} in ${t.id}`);
+      if (!Number.isInteger(cnt) || cnt < 0) errors.push(`Invalid settler count ${cnt} in ${t.id}`);
       clansByColor[color] = (clansByColor[color] || 0) + cnt;
     }
   }
   if (boardCitadels + state.citadelsRemaining !== 10) {
-    errors.push(`Citadel conservation violated: board=${boardCitadels}, rem=${state.citadelsRemaining}`);
+    errors.push(`Hillfort conservation violated: board=${boardCitadels}, rem=${state.citadelsRemaining}`);
   }
   if (boardSanctuaries + state.sanctuariesRemaining !== 10) {
-    errors.push(`Sanctuary conservation violated: board=${boardSanctuaries}, rem=${state.sanctuariesRemaining}`);
+    errors.push(`Sacred Grove conservation violated: board=${boardSanctuaries}, rem=${state.sanctuariesRemaining}`);
   }
 
   let totalDeeds = state.deedsRemaining;
@@ -221,14 +221,14 @@ export function checkStateInvariants(state) {
       state.clash && state.clash.cauldronColor === p.color ? state.clash.cauldronCount : 0;
     const totalClans = (clansByColor[p.color] || 0) + p.clanReserve + cauldron;
     if (totalClans !== 12) {
-      errors.push(`Player ${p.id} clan conservation violated: total=${totalClans}`);
+      errors.push(`Player ${p.id} settler conservation violated: total=${totalClans}`);
     }
     if (p.clanReserve < 0 || p.clanReserve > 12) {
       errors.push(`Player ${p.id} clanReserve out of bounds: ${p.clanReserve}`);
     }
   }
   if (totalDeeds !== 8) {
-    errors.push(`Deed conservation violated: total=${totalDeeds}`);
+    errors.push(`Verse conservation violated: total=${totalDeeds}`);
   }
 
   // Check duplicate cards across all zones

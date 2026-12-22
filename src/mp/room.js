@@ -4,7 +4,7 @@
  * Pure ES module with zero DOM or Cloudflare runtime dependencies:
  * - Manages lobby seats (2–4 players, any mix of humans & AI bots), host controls,
  *   seat-claim tokens for seamless reconnection, and spectator mode.
- * - Executes all gameplay mutations through the authoritative Inis engine (`applyAction`)
+ * - Executes all gameplay mutations through the authoritative Finnish engine (`applyAction`)
  *   and produces strictly per-viewer redacted views (`getPlayerView` + `redactEvents`).
  * - Runs identically inside a Cloudflare Durable Object and in Node.js unit tests.
  */
@@ -14,6 +14,7 @@ import { PLAYER_COLORS } from '../engine/gameState.js';
 import { runBotTurn } from '../ai/runBot.js';
 import {
   DEFAULT_BOT_NAMES,
+  PROTOCOL_VERSION,
   MP_BOT_SPEED_DELAYS,
   hashSeedString,
   playerIdForSeat,
@@ -354,7 +355,7 @@ export function updateConfig(room, seat, patch = {}) {
   let nextSpec = null;
   if (Array.isArray(patch.seats)) {
     if (patch.seats.length < 2 || patch.seats.length > 4) {
-      return 'Inis supports 2 to 4 players.';
+      return 'A game needs 2 to 4 players.';
     }
     if (patch.seats.some((s) => !s || typeof s !== 'object')) {
       return 'Invalid seat list.';
@@ -366,7 +367,7 @@ export function updateConfig(room, seat, patch = {}) {
   } else if (patch.playerCount !== undefined) {
     const count = Number(patch.playerCount);
     if (!Number.isInteger(count) || count < 2 || count > 4) {
-      return 'Inis supports 2 to 4 players.';
+      return 'A game needs 2 to 4 players.';
     }
     nextSpec = [];
     for (let i = 0; i < count; i++) {
@@ -424,8 +425,9 @@ function startFreshGame(room, { useRoomSeed = true } = {}) {
   room.state = createGame({
     seats: gameSeats,
     seed,
-    gameId: `inis-${room.code}-${room.seq + 1}`,
+    gameId: `finnish-${room.code}-${room.seq + 1}`,
   });
+  room.protocolVersion = PROTOCOL_VERSION;
   room.rematchVotes = [];
   room.seq += 1;
   room.updatedAt = Date.now();
@@ -493,10 +495,7 @@ export function rematchRoomGame(room, seat, opts = {}) {
   return null;
 }
 
-export function returnRoomToLobby(room, seat) {
-  if (!isHostSeat(room, seat)) return 'Only the host can return the room to the lobby.';
-  if (!room.state) return 'Already in the lobby.';
-  if (room.state.phase !== 'GAME_OVER') return 'Finish the current game before returning to the lobby.';
+function clearGame(room) {
   room.state = null;
   room.rematchVotes = [];
   for (const s of room.seats) {
@@ -508,11 +507,28 @@ export function returnRoomToLobby(room, seat) {
   }
   room.seq += 1;
   room.updatedAt = Date.now();
+}
+
+/**
+ * A stored game from an older protocol can hold card ids this version doesn't know,
+ * so the room goes back to its lobby instead. Returns true if a game was dropped.
+ */
+export function dropOutdatedGame(room) {
+  if (!room?.state || room.protocolVersion === PROTOCOL_VERSION) return false;
+  clearGame(room);
+  return true;
+}
+
+export function returnRoomToLobby(room, seat) {
+  if (!isHostSeat(room, seat)) return 'Only the host can return the room to the lobby.';
+  if (!room.state) return 'Already in the lobby.';
+  if (room.state.phase !== 'GAME_OVER') return 'Finish the current game before returning to the lobby.';
+  clearGame(room);
   return null;
 }
 
 /**
- * Validates and applies a player's Inis engine action.
+ * Validates and applies a player's Finnish engine action.
  * Returns `{ ok: true, events }` or `{ ok: false, error }`.
  */
 export function applyRoomAction(room, seat, action) {

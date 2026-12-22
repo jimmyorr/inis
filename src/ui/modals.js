@@ -2,7 +2,7 @@
  * Modals & Bottom Sheets (`src/ui/modals.js`):
  * - Title / New Game screen (2–4p, Resume Saved Game)
  * - Action Card Draft modal (interactive Hold K / Pass R with full card text & Peek Map)
- * - Pending Choice modal (Mountains Toll, Epic Tale Keep, Action Swap, Maeve Return)
+ * - Pending Choice modal (Fells Toll, Epic Tale Keep, Action Swap, Golden Bride Return)
  * - Territory Inspector sheet
  * - Player Victory Breakdown sheet
  * - Table & Discards viewer (Epic Tale discard pile, table Advantages, supplies)
@@ -23,9 +23,9 @@ function esc(s) {
 }
 
 function timingLabel(timing) {
-  if (timing === CARD_TIMING.SEASON) return '☀ Season';
-  if (timing === CARD_TIMING.TRISKEL) return '☸ Triskel';
-  return '☀/☸ Both';
+  if (timing === CARD_TIMING.SEASON) return '☀ Summer';
+  if (timing === CARD_TIMING.TRISKEL) return '⌘ Knot';
+  return '☀/⌘ Both';
 }
 
 export function renderModalHost(modalEl, view, uiState, callbacks) {
@@ -117,7 +117,7 @@ function renderMenuModal(modalEl, uiState, callbacks) {
     </div>
 
     <div class="form-field">
-      <label for="input-player-name">Your Chieftain Name</label>
+      <label for="input-player-name">Your Leader Name</label>
       <input id="input-player-name" type="text" maxlength="16" value="${esc(uiState.menuHumanName || 'You')}" />
     </div>
 
@@ -140,7 +140,7 @@ function renderMenuModal(modalEl, uiState, callbacks) {
     }
 
     <div class="form-field">
-      <label for="input-online-name">Your Chieftain Name</label>
+      <label for="input-online-name">Your Leader Name</label>
       <input id="input-online-name" type="text" maxlength="16" placeholder="Enter your name" value="${esc(uiState.menuOnlineName || '')}" />
     </div>
 
@@ -189,14 +189,11 @@ function renderMenuModal(modalEl, uiState, callbacks) {
         <div class="modal-body">
           <div class="title-hero">
             <svg class="title-emblem" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <circle cx="32" cy="32" r="29" stroke="#d9ac52" stroke-width="2" stroke-dasharray="4 3"/>
-              <path d="M32 32 C32 20, 44 16, 46 25 C48 33, 38 35, 32 32 Z" stroke="#f2ca74" stroke-width="2.2" fill="rgba(217,172,82,0.16)"/>
-              <path d="M32 32 C42 38, 40 50, 31 48 C23 46, 26 36, 32 32 Z" stroke="#f2ca74" stroke-width="2.2" fill="rgba(217,172,82,0.16)"/>
-              <path d="M32 32 C22 38, 14 29, 20 22 C26 15, 32 24, 32 32 Z" stroke="#f2ca74" stroke-width="2.2" fill="rgba(217,172,82,0.16)"/>
-              <circle cx="32" cy="32" r="3.2" fill="#f2ca74"/>
+              <circle cx="32" cy="32" r="29" stroke="#8fc3e8" stroke-width="2" stroke-dasharray="4 3"/>
+              <path d="M24 24 H40 V40 H24 Z M24 24 H19.5 A4.5 4.5 0 1 1 24 19.5 Z M40 24 V19.5 A4.5 4.5 0 1 1 44.5 24 Z M40 40 H44.5 A4.5 4.5 0 1 1 40 44.5 Z M24 40 V44.5 A4.5 4.5 0 1 1 19.5 40 Z" stroke="#d8ecfa" stroke-width="2.6" stroke-linejoin="round" fill="rgba(143,195,232,0.16)"/>
             </svg>
-            <h1 class="title-heading">INIS</h1>
-            <p class="title-sub">Base Game · 2–4 Players · Solo &amp; Online Multiplayer</p>
+            <h1 class="title-heading">FINNISH</h1>
+            <p class="title-sub">Race for the Sampo · 2–4 Players · Solo &amp; Online Multiplayer</p>
           </div>
 
           <div class="mode-tabs" role="tablist">
@@ -424,7 +421,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
           ${
             mySeatObj
               ? `<div class="form-field">
-                  <label for="input-lobby-name">Your Chieftain Name</label>
+                  <label for="input-lobby-name">Your Leader Name</label>
                   <div class="join-row">
                     <input id="input-lobby-name" type="text" maxlength="16" value="${esc(mySeatObj.name)}" />
                     <button type="button" class="btn btn-ghost" data-lobby-rename>Update</button>
@@ -553,7 +550,7 @@ function renderDraftModal(modalEl, view, uiState, callbacks) {
     <div class="modal-backdrop" data-testid="draft-modal">
       <div class="modal-panel wide">
         <div class="modal-header">
-          <h2 class="modal-title">Action Card Draft${esc(subLabel)}</h2>
+          <h2 class="modal-title">Village Card Draft${esc(subLabel)}</h2>
           <button type="button" class="btn btn-ghost" style="min-height:38px;padding:4px 10px" data-peek-map>Peek Map</button>
         </div>
         <div class="modal-body">
@@ -588,7 +585,7 @@ function renderDraftModal(modalEl, view, uiState, callbacks) {
 function renderChoiceModal(modalEl, view, callbacks) {
   const ch = view.pendingChoice;
 
-  if (ch.kind === 'MOUNTAINS_TOLL') {
+  if (ch.kind === 'FELLS_TOLL') {
     const actionsHtml = (ch.actionCardIds || [])
       .map((cid) => {
         const def = getCardDef(cid);
@@ -603,11 +600,11 @@ function renderChoiceModal(modalEl, view, callbacks) {
       <div class="modal-backdrop" data-testid="choice-modal">
         <div class="modal-panel">
           <div class="modal-header">
-            <h2 class="modal-title">Mountains Entry Penalty</h2>
+            <h2 class="modal-title">Fells Entry Penalty</h2>
           </div>
           <div class="modal-body">
-            <p class="prompt-body">Moving into the Mountains requires either removing 1 moving clan OR discarding 1 Action card:</p>
-            <button type="button" class="btn btn-danger" data-choice-clan>Remove 1 Moving Clan</button>
+            <p class="prompt-body">Moving into the Fells requires either removing 1 moving settler OR discarding 1 Village card:</p>
+            <button type="button" class="btn btn-danger" data-choice-clan>Remove 1 Moving Settler</button>
             <div class="card-grid">${actionsHtml}</div>
           </div>
         </div>
@@ -645,10 +642,10 @@ function renderChoiceModal(modalEl, view, callbacks) {
       <div class="modal-backdrop" data-testid="choice-modal">
         <div class="modal-panel wide">
           <div class="modal-header">
-            <h2 class="modal-title">${esc(ch.sourceName || 'Epic Tale')} — Choose 1 to Keep</h2>
+            <h2 class="modal-title">${esc(ch.sourceName || 'Rune Song')} — Choose 1 to Keep</h2>
           </div>
           <div class="modal-body">
-            <p class="prompt-body">Tap the Epic Tale card you want to add to your hand (the others will be discarded face-up):</p>
+            <p class="prompt-body">Tap the Rune Song card you want to add to your hand (the others will be discarded face-up):</p>
             <div class="card-grid">${cardsHtml}</div>
           </div>
         </div>
@@ -674,8 +671,8 @@ function renderChoiceModal(modalEl, view, callbacks) {
 
     const title =
       ch.mode === 'SET_ASIDE'
-        ? `${ch.sourceName || 'Swap'} — Set Aside 1 Action Card`
-        : `Return 1 Action Card to ${targetName || 'Opponent'}`;
+        ? `${ch.sourceName || 'Swap'} — Set Aside 1 Village Card`
+        : `Return 1 Village Card to ${targetName || 'Opponent'}`;
 
     const cardsHtml = (ch.actionCardIds || [])
       .map((cid) => {
@@ -694,7 +691,7 @@ function renderChoiceModal(modalEl, view, callbacks) {
             <h2 class="modal-title">${esc(title)}</h2>
           </div>
           <div class="modal-body">
-            <p class="prompt-body">Tap an Action card from your hand:</p>
+            <p class="prompt-body">Tap a Village card from your hand:</p>
             <div class="card-grid">${cardsHtml}</div>
           </div>
         </div>
@@ -729,7 +726,7 @@ function renderTerritoryModal(modalEl, view, territoryId, callbacks) {
     .map(
       (x) => `<span class="fighter-chip">
         <span class="color-dot" style="background:${COLOR_META[x.p.color].hex}"></span>
-        <strong>${esc(x.p.name)}</strong>: ${x.cnt} clan${x.cnt > 1 ? 's' : ''}
+        <strong>${esc(x.p.name)}</strong>: ${x.cnt} settler${x.cnt > 1 ? 's' : ''}
       </span>`
     )
     .join('');
@@ -744,21 +741,21 @@ function renderTerritoryModal(modalEl, view, territoryId, callbacks) {
         <div class="modal-body">
           <p class="prompt-body">${esc(def?.summary || '')}</p>
           <div class="stat-grid">
-            <div class="stat-box"><div class="stat-val">${t.hasCapital ? '★ Yes' : 'No'}</div><div class="stat-lbl">Capital</div></div>
-            <div class="stat-box"><div class="stat-val">${t.totalCitadels}</div><div class="stat-lbl">Citadels</div></div>
-            <div class="stat-box"><div class="stat-val">${t.sanctuaries}</div><div class="stat-lbl">Sanctuaries</div></div>
+            <div class="stat-box"><div class="stat-val">${t.hasCapital ? '★ Yes' : 'No'}</div><div class="stat-lbl">First Hearth</div></div>
+            <div class="stat-box"><div class="stat-val">${t.totalCitadels}</div><div class="stat-lbl">Hillforts</div></div>
+            <div class="stat-box"><div class="stat-val">${t.sanctuaries}</div><div class="stat-lbl">Sacred Groves</div></div>
           </div>
           <div>
-            <strong style="font-size:12px;color:var(--parchment-dim)">Chieftain:</strong>
+            <strong style="font-size:12px;color:var(--parchment-dim)">Leader:</strong>
             <span>${chieftain ? esc(chieftain.name) : 'None (empty or tied)'}</span>
-            ${t.hasFestival ? ' · <span style="color:#ff9d76">✦ Festival Marker Active</span>' : ''}
+            ${t.hasFestival ? ' · <span style="color:#ff9d76">✦ Juhannus Marker Active</span>' : ''}
           </div>
-          <div class="clash-fighters">${clanRows || '<span style="color:var(--parchment-muted)">No clans present.</span>'}</div>
+          <div class="clash-fighters">${clanRows || '<span style="color:var(--parchment-muted)">No settlers present.</span>'}</div>
           ${
             adv
               ? `<div class="card-full type-Advantage">
                   <div class="card-chip-top">
-                    <span class="card-chip-name">${esc(adv.name)} Advantage</span>
+                    <span class="card-chip-name">${esc(adv.name)} Homestead</span>
                     <span class="timing-pill">${timingLabel(adv.timing)}</span>
                   </div>
                   <div class="card-full-text">${esc(adv.text)}</div>
@@ -812,7 +809,7 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
         <div class="modal-header">
           <h2 class="modal-title" style="display:flex;align-items:center;gap:8px">
             <span class="color-dot" style="width:14px;height:14px;background:${meta.hex}"></span>
-            ${esc(p.name)} ${p.isBrenn ? '♛ Brenn' : ''} ${p.hasPretender ? '⚜ Pretender' : ''}
+            ${esc(p.name)} ${p.isBrenn ? '♛ Elder' : ''} ${p.hasPretender ? '⚜ Sampo Seeker' : ''}
           </h2>
           <button type="button" class="icon-btn compact" data-close-modal>&times;</button>
         </div>
@@ -820,23 +817,23 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
           <div class="stat-grid">
             <div class="stat-box">
               <div class="stat-val" style="${pr.landMet ? 'color:var(--teal)' : ''}">${pr.land} / ${pr.threshold}</div>
-              <div class="stat-lbl">Land (Territories)</div>
+              <div class="stat-lbl">Reach (Territories)</div>
             </div>
             <div class="stat-box">
               <div class="stat-val" style="${pr.leadershipMet ? 'color:var(--teal)' : ''}">${pr.leadership} / ${pr.threshold}</div>
-              <div class="stat-lbl">Leadership (Clans)</div>
+              <div class="stat-lbl">Rule (Settlers)</div>
             </div>
             <div class="stat-box">
               <div class="stat-val" style="${pr.religionMet ? 'color:var(--teal)' : ''}">${pr.religion} / ${pr.threshold}</div>
-              <div class="stat-lbl">Religion (Sanctuaries)</div>
+              <div class="stat-lbl">Reverence (Sacred Groves)</div>
             </div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><div class="stat-val">${p.deeds}</div><div class="stat-lbl">Deeds (wild +1 each)</div></div>
-            <div class="stat-box"><div class="stat-val">${p.clanReserve} / 12</div><div class="stat-lbl">Clans in Reserve</div></div>
+            <div class="stat-box"><div class="stat-val">${p.deeds}</div><div class="stat-lbl">Verses (wild +1 each)</div></div>
+            <div class="stat-box"><div class="stat-val">${p.clanReserve} / 12</div><div class="stat-lbl">Settlers in Reserve</div></div>
             <div class="stat-box"><div class="stat-val">${p.actionCount}A · ${p.epicCount}E</div><div class="stat-lbl">Hidden Cards</div></div>
           </div>
-          ${advs ? `<div><strong style="font-size:12px;color:var(--parchment-dim)">Held Advantage Cards:</strong><div class="card-grid" style="margin-top:6px">${advs}</div></div>` : ''}
+          ${advs ? `<div><strong style="font-size:12px;color:var(--parchment-dim)">Held Homestead Cards:</strong><div class="card-grid" style="margin-top:6px">${advs}</div></div>` : ''}
           ${coveredNote}
         </div>
         <div class="modal-footer">
@@ -855,7 +852,7 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
 function renderTableModal(modalEl, view, callbacks) {
   const epicDiscardHtml =
     view.epicDiscard.length === 0
-      ? '<p style="color:var(--parchment-muted);font-size:13px">No Epic Tale cards discarded yet.</p>'
+      ? '<p style="color:var(--parchment-muted);font-size:13px">No Rune Song cards discarded yet.</p>'
       : `<div class="card-grid">${[...view.epicDiscard]
           .reverse()
           .map((cid) => {
@@ -869,7 +866,7 @@ function renderTableModal(modalEl, view, callbacks) {
 
   const tableAdvsHtml =
     view.availableAdvantages.length === 0
-      ? '<p style="color:var(--parchment-muted);font-size:13px">All active territories have Chieftains.</p>'
+      ? '<p style="color:var(--parchment-muted);font-size:13px">All active territories have Leaders.</p>'
       : `<div class="card-grid">${view.availableAdvantages
           .map((cid) => {
             const def = getCardDef(cid);
@@ -889,19 +886,19 @@ function renderTableModal(modalEl, view, callbacks) {
         </div>
         <div class="modal-body">
           <div class="stat-grid">
-            <div class="stat-box"><div class="stat-val">${view.citadelsRemaining} / 10</div><div class="stat-lbl">Citadels Left</div></div>
-            <div class="stat-box"><div class="stat-val">${view.sanctuariesRemaining} / 10</div><div class="stat-lbl">Sanctuaries Left</div></div>
-            <div class="stat-box"><div class="stat-val">${view.deedsRemaining} / 8</div><div class="stat-lbl">Deeds Left</div></div>
-            <div class="stat-box"><div class="stat-val">${view.epicDeckCount}</div><div class="stat-lbl">Epic Deck</div></div>
+            <div class="stat-box"><div class="stat-val">${view.citadelsRemaining} / 10</div><div class="stat-lbl">Hillforts Left</div></div>
+            <div class="stat-box"><div class="stat-val">${view.sanctuariesRemaining} / 10</div><div class="stat-lbl">Sacred Groves Left</div></div>
+            <div class="stat-box"><div class="stat-val">${view.deedsRemaining} / 8</div><div class="stat-lbl">Verses Left</div></div>
+            <div class="stat-box"><div class="stat-val">${view.epicDeckCount}</div><div class="stat-lbl">Song Deck</div></div>
             <div class="stat-box"><div class="stat-val">${view.actionDiscardCount}</div><div class="stat-lbl">Action Discard</div></div>
             <div class="stat-box"><div class="stat-val">${view.unexploredCount}</div><div class="stat-lbl">Unexplored Tiles</div></div>
           </div>
           <div class="rules-section">
-            <h3>Face-Up Epic Tale Discard (${view.epicDiscard.length})</h3>
+            <h3>Face-Up Rune Song Discard (${view.epicDiscard.length})</h3>
             ${epicDiscardHtml}
           </div>
           <div class="rules-section">
-            <h3>Unclaimed Territory Advantages (${view.availableAdvantages.length})</h3>
+            <h3>Unclaimed Territory Homesteads (${view.availableAdvantages.length})</h3>
             ${tableAdvsHtml}
           </div>
         </div>
@@ -919,45 +916,45 @@ function renderRulesModal(modalEl, callbacks) {
     <div class="modal-backdrop" data-close-backdrop>
       <div class="modal-panel wide">
         <div class="modal-header">
-          <h2 class="modal-title">Inis — Quick Rules &amp; Victory Guide</h2>
+          <h2 class="modal-title">Finnish — Quick Rules &amp; Victory Guide</h2>
           <button type="button" class="icon-btn compact" data-close-modal>&times;</button>
         </div>
         <div class="modal-body">
           <div class="help-tip-bar">
-            💡 <strong>Tip:</strong> Long-press (hold) any territory, card, HUD badge, or clash button anywhere in the game for instant contextual rules help — even while drafting or targeting!
+            💡 <strong>Tip:</strong> Long-press (hold) any territory, card, HUD badge, or feud button anywhere in the game for instant contextual rules help — even while drafting or targeting!
           </div>
           <div class="rules-section">
-            <h3>Winning the Crown (Ard-Rí)</h3>
-            <p>During the Season, if you satisfy at least 1 Victory Condition, spend your turn to claim a <strong>Pretender Token (⚜)</strong>. Victory is checked ONLY at Step 2 of the next Assembly Phase among Pretender holders:</p>
+            <h3>Winning the Sampo</h3>
+            <p>During the Summer, if you satisfy at least 1 Victory Condition, spend your turn to claim a <strong>Sampo Seeker Token (⚜)</strong>. Victory is checked ONLY at Step 2 of the next Winter Phase among Sampo Seeker holders:</p>
             <ul>
-              <li><strong>Land (T):</strong> Present (1+ clans) in <strong>6</strong> different territories.</li>
-              <li><strong>Leadership (C):</strong> Chieftain (strictly most clans) over <strong>6</strong> total opposing clans.</li>
-              <li><strong>Religion (S):</strong> Present in territories with <strong>6</strong> total Sanctuaries.</li>
-              <li><strong>Deeds (★):</strong> Each Deed is a wild +1 toward <em>one</em> condition, counted only once.</li>
-              <li><strong>Tiebreaker:</strong> Most satisfied conditions → Brenn wins → otherwise game continues.</li>
+              <li><strong>Reach (T):</strong> Present (1+ settlers) in <strong>6</strong> different territories.</li>
+              <li><strong>Rule (S):</strong> Leader (strictly most settlers) over <strong>6</strong> total opposing settlers.</li>
+              <li><strong>Reverence (G):</strong> Present in territories with <strong>6</strong> total Sacred Groves.</li>
+              <li><strong>Verses (★):</strong> Each Verse is a wild +1 toward <em>one</em> condition, counted only once.</li>
+              <li><strong>Tiebreaker:</strong> Most satisfied conditions → Elder wins → otherwise game continues.</li>
             </ul>
           </div>
           <div class="rules-section">
-            <h3>Assembly Phase (6 Steps)</h3>
+            <h3>Winter Phase (6 Steps)</h3>
             <ul>
-              <li>1. <strong>Assign Brenn:</strong> Chieftain of the Capital becomes Brenn (tie/empty = unchanged).</li>
-              <li>2. <strong>Check Victory:</strong> Check Pretender holders, then return all Pretender tokens.</li>
-              <li>3. <strong>Take Advantages:</strong> Each territory's Chieftain takes its Advantage card.</li>
-              <li>4. <strong>Flock of Crows:</strong> Flip for CW (Day) or CCW (Night). If the direction changed, Gates of Tír na nÓg triggers.</li>
-              <li>5. <strong>Deal Actions:</strong> 1 set aside facedown; 4 each (3–4p) or two 3-card sets (2p).</li>
+              <li>1. <strong>Assign Elder:</strong> Leader of the First Hearth becomes Elder (tie/empty = unchanged).</li>
+              <li>2. <strong>Check Victory:</strong> Check Sampo Seeker holders, then return all Sampo Seeker tokens.</li>
+              <li>3. <strong>Take Homesteads:</strong> Each territory's Leader takes its Homestead card.</li>
+              <li>4. <strong>Cranes:</strong> Fly CW (North) or CCW (South) at random. If the direction changed, River of Tuonela triggers.</li>
+              <li>5. <strong>Deal Village Cards:</strong> 1 set aside facedown; 4 each (3–4p) or two 3-card sets (2p).</li>
               <li>6. <strong>Draft:</strong> 3–4p: Hold 1/2/3. 2p: Two 3-card drafts (Hold 1 → 2 each).</li>
             </ul>
           </div>
           <div class="rules-section">
-            <h3>Clashes &amp; Key Terrain</h3>
+            <h3>Feuds &amp; Key Terrain</h3>
             <ul>
-              <li><strong>Placing vs. Moving:</strong> Only <em>moving</em> clans into opposing clans triggers a Clash.</li>
-              <li><strong>Citadel Shelter:</strong> Defenders (not instigator) may shelter 1 clan per Citadel. Clash ends immediately when ≤ 1 player has exposed clans.</li>
-              <li><strong>Attack:</strong> Target loses 1 exposed clan OR discards 1 Action card.</li>
-              <li><strong>Withdraw:</strong> Move exposed clans to an adjacent territory where you are strictly Chieftain.</li>
-              <li><strong>Mountains:</strong> Moving in costs 1 moving clan or 1 Action card before clash.</li>
-              <li><strong>Swamp:</strong> No Citadel or Capital may ever be built here.</li>
-              <li><strong>Festival:</strong> First clash instigator in the Festival territory loses 1 clan before shelter.</li>
+              <li><strong>Placing vs. Moving:</strong> Only <em>moving</em> settlers into opposing settlers triggers a Feud.</li>
+              <li><strong>Hillfort Shelter:</strong> Defenders (not aggressor) may shelter 1 settler per Hillfort. Feud ends immediately when ≤ 1 player has exposed settlers.</li>
+              <li><strong>Strike:</strong> Target loses 1 exposed settler OR discards 1 Village card.</li>
+              <li><strong>Retreat:</strong> Move exposed settlers to an adjacent territory where you are strictly Leader.</li>
+              <li><strong>Fells:</strong> Moving in costs 1 moving settler or 1 Village card before feud.</li>
+              <li><strong>Mire:</strong> No Hillfort or First Hearth may ever be built here.</li>
+              <li><strong>Juhannus:</strong> First feud aggressor in the Juhannus territory loses 1 settler before shelter.</li>
             </ul>
           </div>
         </div>
@@ -997,9 +994,9 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
       return `<div class="fighter-chip" style="width:100%;justify-content:space-between;padding:8px 10px">
         <span style="display:flex;align-items:center;gap:6px">
           <span class="color-dot" style="background:${COLOR_META[p.color].hex}"></span>
-          <strong>${esc(p.name)}</strong> ${p.id === view.winnerId ? '👑' : ''} ${p.isBrenn ? '(Brenn)' : ''}
+          <strong>${esc(p.name)}</strong> ${p.id === view.winnerId ? '👑' : ''} ${p.isBrenn ? '(Elder)' : ''}
         </span>
-        <span>T:${pr.land} · C:${pr.leadership} · S:${pr.religion} · ★${pr.deeds} (Goal ${pr.threshold})</span>
+        <span>T:${pr.land} · S:${pr.leadership} · G:${pr.religion} · ★${pr.deeds} (Goal ${pr.threshold})</span>
       </div>`;
     })
     .join('');
@@ -1027,7 +1024,7 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
     <div class="modal-backdrop" data-testid="victory-modal">
       <div class="modal-panel">
         <div class="modal-header">
-          <h2 class="modal-title">👑 ${esc(winner ? winner.name : 'Unknown')} is Crowned Ard-Rí!</h2>
+          <h2 class="modal-title">👑 The Sampo goes to ${esc(winner ? winner.name : 'Unknown')}!</h2>
         </div>
         <div class="modal-body">
           <p class="prompt-body" style="font-size:15px;color:var(--gold-bright)">${esc(view.winReason || 'Victory achieved!')}</p>

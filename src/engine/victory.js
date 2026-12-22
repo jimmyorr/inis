@@ -1,5 +1,5 @@
 /**
- * Pure victory evaluation & Chieftain calculation for Inis base game.
+ * Pure victory evaluation & Chieftain calculation for Finnish.
  *
  * Rules:
  * - Chieftain of a territory = the player with STRICTLY more clans there than any other player.
@@ -184,11 +184,11 @@ function formatWinReason(progress, viaBrennTiebreaker) {
   const parts = [];
   const fmt = (label, key) => {
     const d = progress.deedsAssigned?.[key] || 0;
-    return `${label} (${progress[key]}${d ? ` + ${d} Deed${d > 1 ? 's' : ''}` : ''}/${progress.threshold})`;
+    return `${label} (${progress[key]}${d ? ` + ${d} Verse${d > 1 ? 's' : ''}` : ''}/${progress.threshold})`;
   };
-  if (progress.landMet) parts.push(fmt('Land', 'land'));
-  if (progress.leadershipMet) parts.push(fmt('Leadership', 'leadership'));
-  if (progress.religionMet) parts.push(fmt('Religion', 'religion'));
-  const suffix = viaBrennTiebreaker ? ' via Brenn tiebreaker' : '';
+  if (progress.landMet) parts.push(fmt('Reach', 'land'));
+  if (progress.leadershipMet) parts.push(fmt('Rule', 'leadership'));
+  if (progress.religionMet) parts.push(fmt('Reverence', 'religion'));
+  const suffix = viaBrennTiebreaker ? ' via Elder tiebreaker' : '';
   return `Achieved ${parts.join(', ')}${suffix}`;
 }

@@ -80,50 +80,50 @@ export function computeBoardHighlights(view, uiState) {
     const cid = tg.cardId;
     const myColor = me.color;
 
-    if (cid === 'action.exploration' || cid === 'epic.tailtus_land') {
+    if (cid === 'action.into_the_wild' || cid === 'epic.the_world_egg') {
       out.showExploreHexes = true;
       out.selectedExploreHex = tg.exploreHex || null;
       return out;
     }
-    if (cid === 'action.citadel') {
+    if (cid === 'action.build_hillfort') {
       out.validTerritoryIds = all
         .filter((t) => clansOf(t, myColor) > 0 && getTerritoryDef(t.defId)?.canBuildCitadel)
         .map((t) => t.id);
-    } else if (cid === 'action.sanctuary' || cid === 'action.new_alliance' || cid === 'epic.deirdres_beauty' || cid === 'epic.dagdas_harp') {
+    } else if (cid === 'action.hallow_grove' || cid === 'action.wedding_guests' || cid === 'epic.maiden_of_pohjola' || cid === 'epic.vainamoinens_kantele') {
       out.validTerritoryIds = all.filter((t) => clansOf(t, myColor) > 0).map((t) => t.id);
-    } else if (cid === 'action.new_clans') {
+    } else if (cid === 'action.new_settlers') {
       out.validTerritoryIds = all.filter((t) => clansOf(t, myColor) > 0).map((t) => t.id);
       out.selectedTerritoryIds = [...(tg.territoryIds || [])];
       return out;
-    } else if (cid === 'action.festival' || cid === 'epic.the_otherworld') {
+    } else if (cid === 'action.juhannus' || cid === 'epic.the_sampo') {
       out.validTerritoryIds = all
         .filter((t) => clansOf(t, myColor) > 0 && t.sanctuaries > 0)
         .map((t) => t.id);
-    } else if (cid === 'epic.kernunos_sanctuary') {
+    } else if (cid === 'epic.tapios_grove') {
       out.validTerritoryIds = all
         .filter((t) => clansOf(t, myColor) > 0 && t.sanctuaries === 0)
         .map((t) => t.id);
-    } else if (cid === 'action.warlord') {
+    } else if (cid === 'action.sword_bearer') {
       out.validTerritoryIds = all
         .filter((t) => clansOf(t, myColor) > 0 && oppClansIn(t, myColor) > 0)
         .map((t) => t.id);
-    } else if (cid === 'epic.balors_eye') {
+    } else if (cid === 'epic.louhis_plague') {
       out.validTerritoryIds = all
         .filter((t) => Object.keys(t.clans || {}).length > 0)
         .map((t) => t.id);
-    } else if (cid === 'epic.children_of_dana') {
+    } else if (cid === 'epic.sampsa_sows_the_land') {
       out.validTerritoryIds = all.map((t) => t.id);
-    } else if (cid === 'epic.the_morrigan') {
+    } else if (cid === 'epic.louhi_of_the_north') {
       out.validTerritoryIds = all
         .filter((t) => Object.keys(t.clans || {}).length >= 2)
         .map((t) => t.id);
-    } else if (cid === 'action.conquest') {
+    } else if (cid === 'action.muster') {
       out.validTerritoryIds = all
         .filter((t) =>
           t.adjacent.some((aid) => clansOf(view.territories[aid], myColor) > 0)
         )
         .map((t) => t.id);
-    } else if (cid === 'action.migration' || cid === 'action.emissaries' || cid === 'action.scouts_spies') {
+    } else if (cid === 'action.slash_and_burn' || cid === 'action.ski_runner' || cid === 'action.trackers') {
       if (!tg.fromTerritoryId) {
         out.validTerritoryIds = all
           .filter((t) => clansOf(t, myColor) > 0 && t.adjacent.length > 0)
@@ -134,15 +134,15 @@ export function computeBoardHighlights(view, uiState) {
         if (tg.toTerritoryId) out.selectedTerritoryIds.push(tg.toTerritoryId);
         return out;
       }
-    } else if (cid === 'advantage.plains') {
-      const plains = all.find((t) => t.defId === 'territory.plains');
+    } else if (cid === 'advantage.open_fields') {
+      const plains = all.find((t) => t.defId === 'territory.open_fields');
       if (plains) {
         out.validTerritoryIds = [...plains.adjacent];
         out.selectedTerritoryIds = [plains.id];
         if (tg.toTerritoryId) out.selectedTerritoryIds.push(tg.toTerritoryId);
         return out;
       }
-    } else if (cid === 'epic.manannans_horses') {
+    } else if (cid === 'epic.the_copper_boat') {
       if (!tg.fromTerritoryId) {
         out.validTerritoryIds = all.filter((t) => clansOf(t, myColor) > 0).map((t) => t.id);
       } else {
@@ -151,7 +151,7 @@ export function computeBoardHighlights(view, uiState) {
         if (tg.toTerritoryId) out.selectedTerritoryIds.push(tg.toTerritoryId);
         return out;
       }
-    } else if (cid === 'epic.breas_tyranny') {
+    } else if (cid === 'epic.hiisis_elk') {
       if (!tg.fromTerritoryId) {
         out.validTerritoryIds = all
           .filter((t) => clansOf(t, myColor) > 0 && oppClansIn(t, myColor) > 0 && t.adjacent.length > 0)
@@ -178,15 +178,15 @@ export function computeBoardHighlights(view, uiState) {
  */
 export function isImmediateSeasonCard(cardId) {
   return [
-    'action.bard',
-    'action.craftsmen_peasants',
-    'advantage.swamp',
-    'epic.eriu',
-    'epic.tuans_memory',
-    'epic.champions_share',
-    'epic.stone_of_fal',
-    'epic.maeves_wealth',
-    'epic.nuada_silverhand',
+    'action.kantele_player',
+    'action.talkoot',
+    'advantage.mire',
+    'epic.mielikkis_blessing',
+    'epic.antero_vipunen',
+    'epic.wedding_at_pohjola',
+    'epic.the_great_oak',
+    'epic.the_golden_bride',
+    'epic.vainamoinens_return',
   ].includes(cardId);
 }
 
@@ -225,7 +225,7 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
       promptEl.innerHTML = `
         <div class="prompt-card">
           <div class="prompt-header">
-            <h3 class="prompt-title">Peeking at Island Map</h3>
+            <h3 class="prompt-title">Peeking at the Map</h3>
             <button type="button" class="btn btn-primary" data-resume-draft>Resume Draft</button>
           </div>
         </div>`;
@@ -240,14 +240,14 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
   if (pending.playerId !== view.viewerId) {
     const actor = pName(view, pending.playerId);
     const labelMap = {
-      SETUP_CAPITAL: `${actor} is choosing the Capital…`,
-      SETUP_CLAN: `${actor} is placing a starting clan…`,
+      SETUP_CAPITAL: `${actor} is choosing the First Hearth…`,
+      SETUP_CLAN: `${actor} is placing a starting settler…`,
       DRAFT: `Waiting for ${(view.draft?.waitingIds || [pending.playerId]).map((pid) => pName(view, pid)).join(', ')} to draft…`,
       SEASON_TURN: `${actor}'s turn…`,
-      CLASH_SHELTER: `${actor} is choosing Citadel shelter…`,
-      CLASH_MANEUVER: `${actor} is choosing a clash maneuver…`,
-      ATTACK_RESPONSE: `${actor} is answering an attack…`,
-      REACTION: `${actor} is considering a Triskel reaction…`,
+      CLASH_SHELTER: `${actor} is choosing Hillfort shelter…`,
+      CLASH_MANEUVER: `${actor} is choosing a feud maneuver…`,
+      ATTACK_RESPONSE: `${actor} is answering a strike…`,
+      REACTION: `${actor} is considering a Knot reaction…`,
       CHOICE: `${actor} is making a choice…`,
     };
     const away = awaySeatsHoldingUp(view, uiState);
@@ -326,10 +326,10 @@ function renderSetupCapitalPrompt(promptEl, view, uiState, callbacks) {
     <div class="prompt-card is-compact">
       <div class="prompt-compact-main">
         <div class="prompt-header">
-          <h3 class="prompt-title">Choose Capital (Brenn)</h3>
+          <h3 class="prompt-title">Choose First Hearth (Elder)</h3>
         </div>
         <p class="prompt-body">
-          ${sel ? `Capital in <strong>${esc(tName(view, sel))}</strong> (+1 Sanctuary).` : 'Tap a highlighted territory (+1 Sanctuary).'}
+          ${sel ? `First Hearth in <strong>${esc(tName(view, sel))}</strong> (+1 Sacred Grove).` : 'Tap a highlighted territory (+1 Sacred Grove).'}
         </p>
       </div>
       <div class="prompt-actions">
@@ -349,10 +349,10 @@ function renderSetupClanPrompt(promptEl, view, uiState, callbacks) {
     <div class="prompt-card is-compact">
       <div class="prompt-compact-main">
         <div class="prompt-header">
-          <h3 class="prompt-title">Place Starting Clan (${placed + 1}/2)</h3>
+          <h3 class="prompt-title">Place Starting Settler (${placed + 1}/2)</h3>
         </div>
         <p class="prompt-body">
-          ${sel ? `Deploy 1 clan to <strong>${esc(tName(view, sel))}</strong>.` : 'Tap any territory to deploy 1 clan.'}
+          ${sel ? `Deploy 1 settler to <strong>${esc(tName(view, sel))}</strong>.` : 'Tap any territory to deploy 1 settler.'}
         </p>
       </div>
       <div class="prompt-actions">
@@ -371,14 +371,14 @@ function renderZeroClansPrompt(promptEl, view, uiState, callbacks) {
     <div class="prompt-card is-compact">
       <div class="prompt-compact-main">
         <div class="prompt-header">
-          <h3 class="prompt-title">Recovery (${rem} clan${rem > 1 ? 's' : ''} left)</h3>
+          <h3 class="prompt-title">Recovery (${rem} settler${rem > 1 ? 's' : ''} left)</h3>
         </div>
         <p class="prompt-body">
-          ${sel ? `Place 1 clan in <strong>${esc(tName(view, sel))}</strong> (no clash).` : '0 clans on board — tap a territory (no clash).'}
+          ${sel ? `Place 1 settler in <strong>${esc(tName(view, sel))}</strong> (no feud).` : '0 settlers on board — tap a territory (no feud).'}
         </p>
       </div>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Place Clan</button>
+        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Place Settler</button>
       </div>
     </div>`;
   promptEl.querySelector('[data-confirm]')?.addEventListener('click', () => {
@@ -389,9 +389,9 @@ function renderZeroClansPrompt(promptEl, view, uiState, callbacks) {
 function renderSeasonIdlePrompt(promptEl, view, me, callbacks) {
   const legal = view.legal;
   const hint = legal.mustPlaySeasonCard
-    ? 'As Brenn, play a Season card to open.'
+    ? 'As Elder, play a Summer card to open.'
     : legal.canClaimPretender
-      ? 'Play a card, claim Pretender, or Pass.'
+      ? 'Play a card, claim Sampo Seeker, or Pass.'
       : 'Tap a card below to play, or Pass.';
 
   promptEl.innerHTML = `
@@ -406,7 +406,7 @@ function renderSeasonIdlePrompt(promptEl, view, me, callbacks) {
       <div class="prompt-actions">
         ${
           legal.canClaimPretender
-            ? `<button type="button" class="btn btn-primary btn-compact-h" data-pretender data-help="pretender">⚜ Pretender</button>`
+            ? `<button type="button" class="btn btn-primary btn-compact-h" data-pretender data-help="pretender">⚜ Sampo Seeker</button>`
             : ''
         }
         ${
@@ -426,34 +426,34 @@ function renderReactionPrompt(promptEl, view, uiState, callbacks) {
   const legalCards = r.legalCardIds || [];
 
   const titleMap = {
-    COUNTER_PLAY: 'Triskel Interrupt — Cancel Card?',
-    TURN_END: 'Triskel Window — End of Turn',
-    AFTER_ATTACK: 'Triskel Window — After Attack',
-    AFTER_CUCHULAIN: 'Triskel Window — After Maneuver',
-    CITADELS_END: 'Citadels Step Over — Break the Shelter?',
-    RESOLUTION_START: 'Highlands Advantage — Clash Order',
-    DRAFT_END: "Draft Complete — Cathbad's Word",
-    MOUNTAINS_ENTRY: 'Mountains Entry — Ignore Penalty?',
-    EPIC_DRAW_MODIFIER: 'Epic Tale Draw — Draw Extra?',
+    COUNTER_PLAY: 'Knot Interrupt — Cancel Card?',
+    TURN_END: 'Knot Window — End of Turn',
+    AFTER_ATTACK: 'Knot Window — After Strike',
+    AFTER_DUEL: 'Knot Window — After Maneuver',
+    CITADELS_END: 'Hillforts Step Over — Break the Shelter?',
+    RESOLUTION_START: 'Esker Homestead — Feud Order',
+    DRAFT_END: "Draft Complete — The Bleeding Brush",
+    FELLS_ENTRY: 'Fells Entry — Ignore Penalty?',
+    EPIC_DRAW_MODIFIER: 'Rune Song Draw — Draw Extra?',
   };
 
   let contextLine = r.declaredSummary || '';
   if (!contextLine && r.subjectCardId) {
     contextLine = `${pName(view, r.subjectPlayerId)} played ${getCardDef(r.subjectCardId)?.name || r.subjectCardId}.`;
   } else if (!contextLine && r.trigger === 'AFTER_ATTACK') {
-    contextLine = `Your attack against ${pName(view, r.targetPlayerId)} resolved.`;
-  } else if (!contextLine && r.trigger === 'MOUNTAINS_ENTRY') {
-    contextLine = 'Your clans entered the Mountains. Play Mountains Advantage to ignore the toll?';
+    contextLine = `Your strike against ${pName(view, r.targetPlayerId)} resolved.`;
+  } else if (!contextLine && r.trigger === 'FELLS_ENTRY') {
+    contextLine = 'Your settlers entered the Fells. Play Fells Homestead to ignore the toll?';
   } else if (!contextLine && r.trigger === 'EPIC_DRAW_MODIFIER') {
-    contextLine = 'You are drawing an Epic Tale card. Play your Triskel to draw 1 extra and pick 1?';
+    contextLine = 'You are drawing a Rune Song card. Play your Knot to draw 1 extra and pick 1?';
   } else if (!contextLine && r.trigger === 'DRAFT_END') {
-    contextLine = "Swap 1 of your Action cards with the set-aside Action card?";
+    contextLine = "Swap 1 of your Village cards with the set-aside Village card?";
   }
 
   const cardsHtml = legalCards
     .map((cid) => {
       const def = getCardDef(cid);
-      return `<button type="button" class="btn btn-primary" data-react-card="${esc(cid)}" data-help-card="${esc(cid)}">☸ Play ${esc(def.name)}</button>`;
+      return `<button type="button" class="btn btn-primary" data-react-card="${esc(cid)}" data-help-card="${esc(cid)}">⌘ Play ${esc(def.name)}</button>`;
     })
     .join('');
 
@@ -467,7 +467,7 @@ function renderReactionPrompt(promptEl, view, uiState, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-reaction" data-testid="reaction-banner">
       <div class="prompt-header">
-        <h3 class="prompt-title">${esc(titleMap[r.trigger] || 'Triskel Reaction')}</h3>
+        <h3 class="prompt-title">${esc(titleMap[r.trigger] || 'Knot Reaction')}</h3>
       </div>
       ${contextLine ? `<p class="prompt-body"><strong>${esc(contextLine)}</strong></p>` : ''}
       ${descriptions}
@@ -481,7 +481,7 @@ function renderReactionPrompt(promptEl, view, uiState, callbacks) {
     btn.addEventListener('click', () => {
       const cid = btn.getAttribute('data-react-card');
       const payload = { cardId: cid };
-      if (cid === 'advantage.highlands') {
+      if (cid === 'advantage.esker') {
         payload.targetPlayerId = view.viewerId;
       }
       callbacks.onSubmitAction({ type: 'REACT', payload });
@@ -506,7 +506,7 @@ function renderClashFightersHtml(view) {
       const peace = clash.agreedToEnd.includes(p.id) ? ' 🕊' : '';
       return `<span class="fighter-chip">
         <span class="color-dot" style="background:${meta.hex}"></span>
-        <strong>${esc(p.name)}</strong>: ${exp} exp${shelt > 0 ? ` / ${shelt} Cit` : ''}${peace}
+        <strong>${esc(p.name)}</strong>: ${exp} exp${shelt > 0 ? ` / ${shelt} Fort` : ''}${peace}
       </span>`;
     })
     .join('');
@@ -518,12 +518,12 @@ function renderClashShelterPrompt(promptEl, view, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-clash" data-testid="clash-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title" data-help="clash_shelter">Clash in ${esc(tName(view, clash.territoryId))} — Citadel Shelter</h3>
+        <h3 class="prompt-title" data-help="clash_shelter">Feud in ${esc(tName(view, clash.territoryId))} — Hillfort Shelter</h3>
       </div>
       <div class="clash-fighters">${renderClashFightersHtml(view)}</div>
-      <p class="prompt-body">You may shelter up to <strong>${max}</strong> exposed clan${max > 1 ? 's' : ''} inside unoccupied Citadels.</p>
+      <p class="prompt-body">You may shelter up to <strong>${max}</strong> exposed settler${max > 1 ? 's' : ''} inside unoccupied Hillforts.</p>
       <div class="prompt-actions">
-        ${max >= 1 ? `<button type="button" class="btn btn-teal" data-shelter="1" data-help="clash_shelter">Shelter 1 Clan</button>` : ''}
+        ${max >= 1 ? `<button type="button" class="btn btn-teal" data-shelter="1" data-help="clash_shelter">Shelter 1 Settler</button>` : ''}
         ${max >= 2 ? `<button type="button" class="btn btn-primary" data-shelter="${max}" data-help="clash_shelter">Shelter All (${max})</button>` : ''}
         <button type="button" class="btn btn-ghost" data-shelter="0" data-help="clash_shelter">Do Not Shelter</button>
       </div>
@@ -549,14 +549,14 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
     promptEl.innerHTML = `
       <div class="prompt-card is-clash" data-testid="clash-panel">
         <div class="prompt-header">
-          <h3 class="prompt-title" data-help="clash_withdraw">Withdraw from ${esc(tName(view, clash.territoryId))}</h3>
+          <h3 class="prompt-title" data-help="clash_withdraw">Retreat from ${esc(tName(view, clash.territoryId))}</h3>
         </div>
         <p class="prompt-body">
-          Tap a highlighted adjacent territory where you are <strong>Chieftain</strong>.
-          ${sel ? `Destination: <strong>${esc(tName(view, sel))}</strong> (${legal.myExposed} exposed clans).` : ''}
+          Tap a highlighted adjacent territory where you are <strong>Leader</strong>.
+          ${sel ? `Destination: <strong>${esc(tName(view, sel))}</strong> (${legal.myExposed} exposed settlers).` : ''}
         </p>
         <div class="prompt-actions">
-          <button type="button" class="btn btn-teal" data-confirm-withdraw data-help="clash_withdraw" ${sel ? '' : 'disabled'}>Confirm Withdraw</button>
+          <button type="button" class="btn btn-teal" data-confirm-withdraw data-help="clash_withdraw" ${sel ? '' : 'disabled'}>Confirm Retreat</button>
           <button type="button" class="btn btn-ghost" data-cancel-withdraw>Back</button>
         </div>
       </div>`;
@@ -575,16 +575,16 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
 
   const attackBtns = (legal.attackTargets || [])
     .map((pid) => {
-      let html = `<button type="button" class="btn btn-danger" data-attack="${esc(pid)}" data-help="clash_attack">⚔ Attack ${esc(pName(view, pid))}</button>`;
+      let html = `<button type="button" class="btn btn-danger" data-attack="${esc(pid)}" data-help="clash_attack">⚔ Strike ${esc(pName(view, pid))}</button>`;
       if (legal.canUseIronMine) {
-        html += `<button type="button" class="btn btn-danger" data-attack-iron="${esc(pid)}" data-help="clash_iron_mine">⚔+Iron Mine ${esc(pName(view, pid))}</button>`;
+        html += `<button type="button" class="btn btn-danger" data-attack-iron="${esc(pid)}" data-help="clash_iron_mine">⚔+Bog Iron Works ${esc(pName(view, pid))}</button>`;
       }
       return html;
     })
     .join('');
 
   const triskelBtns = (legal.triskelCards || [])
-    .map((cid) => `<button type="button" class="btn btn-primary" data-clash-triskel="${esc(cid)}" data-help-card="${esc(cid)}">☸ ${esc(getCardDef(cid).name)}</button>`)
+    .map((cid) => `<button type="button" class="btn btn-primary" data-clash-triskel="${esc(cid)}" data-help-card="${esc(cid)}">⌘ ${esc(getCardDef(cid).name)}</button>`)
     .join('');
 
   const peaceNote = clash.agreedToEnd.length > 0
@@ -594,8 +594,8 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-clash" data-testid="clash-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title">Clash in ${esc(tName(view, clash.territoryId))} — Your Maneuver</h3>
-        ${clash.noTriskels ? '<span class="badge clash-badge" data-help-card="epic.lugs_spear">No Triskels</span>' : ''}
+        <h3 class="prompt-title">Feud in ${esc(tName(view, clash.territoryId))} — Your Maneuver</h3>
+        ${clash.noTriskels ? '<span class="badge clash-badge" data-help-card="epic.sung_into_the_swamp">No Knots</span>' : ''}
       </div>
       <div class="clash-fighters">${renderClashFightersHtml(view)}</div>
       ${peaceNote}
@@ -603,7 +603,7 @@ function renderClashManeuverPrompt(promptEl, view, uiState, callbacks) {
         ${attackBtns}
         ${
           (legal.withdrawTargets || []).length > 0
-            ? `<button type="button" class="btn btn-teal" data-start-withdraw data-help="clash_withdraw">↩ Withdraw</button>`
+            ? `<button type="button" class="btn btn-teal" data-start-withdraw data-help="clash_withdraw">↩ Retreat</button>`
             : ''
         }
         ${triskelBtns}
@@ -649,7 +649,7 @@ function renderAttackResponsePrompt(promptEl, view, me, callbacks) {
   const attackerName = pName(view, clash.pendingAttack?.attackerId);
 
   const defBtns = (legal.defenceTriskels || [])
-    .map((cid) => `<button type="button" class="btn btn-primary" data-def-triskel="${esc(cid)}" data-help-card="${esc(cid)}">☸ ${esc(getCardDef(cid).name)}</button>`)
+    .map((cid) => `<button type="button" class="btn btn-primary" data-def-triskel="${esc(cid)}" data-help-card="${esc(cid)}">⌘ ${esc(getCardDef(cid).name)}</button>`)
     .join('');
 
   const discardBtns = legal.canDiscardAction
@@ -661,17 +661,17 @@ function renderAttackResponsePrompt(promptEl, view, me, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-reaction" data-testid="clash-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title">Under Attack by ${esc(attackerName)}!</h3>
+        <h3 class="prompt-title">${esc(attackerName)} Strikes!</h3>
       </div>
       <p class="prompt-body">
         ${
           legal.ironMine
-            ? 'Iron Mine active! You must remove 1 exposed clan AND discard 1 Action card (unless you play a defensive Triskel).'
-            : 'Choose to remove 1 exposed clan, discard 1 Action card, or play a defensive Triskel.'
+            ? 'Bog Iron Works active! You must remove 1 exposed settler AND discard 1 Village card (unless you play a defensive Knot).'
+            : 'Choose to remove 1 exposed settler, discard 1 Village card, or play a defensive Knot.'
         }
       </p>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-danger" data-def-remove data-help="attack_remove">Remove 1 Exposed Clan</button>
+        <button type="button" class="btn btn-danger" data-def-remove data-help="attack_remove">Remove 1 Exposed Settler</button>
         ${discardBtns}
         ${defBtns}
       </div>
@@ -709,29 +709,29 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
   let extraControls = '';
   let canConfirm = true;
 
-  if (cid === 'action.exploration' || cid === 'epic.tailtus_land') {
+  if (cid === 'action.into_the_wild' || cid === 'epic.the_world_egg') {
     body = tg.exploreHex
       ? `Selected empty slot (${tg.exploreHex.q}, ${tg.exploreHex.r}). Tap Confirm to discover a new territory.`
       : 'Tap any glowing "+ Explore" hex slot adjacent to 2+ territories.';
     canConfirm = Boolean(tg.exploreHex || (view.validExploreHexes || []).length === 0);
-  } else if (cid === 'action.new_clans') {
+  } else if (cid === 'action.new_settlers') {
     const ids = tg.territoryIds || [];
     body =
       ids.length === 0
         ? 'Tap 1 or 2 highlighted territories where you are present (tap 1 to place 2 there, or 2 to split 1+1).'
-        : `Placing clans in: ${ids.map((id) => `<strong>${esc(tName(view, id))}</strong>`).join(' & ')}.`;
+        : `Placing settlers in: ${ids.map((id) => `<strong>${esc(tName(view, id))}</strong>`).join(' & ')}.`;
     canConfirm = ids.length > 0;
-  } else if (cid === 'action.conquest') {
+  } else if (cid === 'action.muster') {
     const dest = tg.territoryId;
     if (!dest) {
-      body = 'Tap a highlighted destination territory to move your adjacent clans into it.';
+      body = 'Tap a highlighted destination territory to move your adjacent settlers into it.';
       canConfirm = false;
     } else {
       const destT = view.territories[dest];
       const feeders = destT.adjacent
         .map((id) => view.territories[id])
         .filter((a) => a && clansOf(a, me.color) > 0);
-      body = `Conquest into <strong>${esc(tName(view, dest))}</strong>. Adjust clans moving from adjacent territories:`;
+      body = `Muster into <strong>${esc(tName(view, dest))}</strong>. Adjust settlers moving from adjacent territories:`;
       extraControls = `<div class="prompt-actions">${feeders
         .map((f) => {
           const max = clansOf(f, me.color);
@@ -748,11 +748,11 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       canConfirm = totalMoving > 0;
     }
   } else if (
-    cid === 'action.migration' ||
-    cid === 'advantage.plains' ||
-    cid === 'epic.manannans_horses' ||
-    cid === 'action.emissaries' ||
-    cid === 'epic.breas_tyranny'
+    cid === 'action.slash_and_burn' ||
+    cid === 'advantage.open_fields' ||
+    cid === 'epic.the_copper_boat' ||
+    cid === 'action.ski_runner' ||
+    cid === 'epic.hiisis_elk'
   ) {
     if (!tg.fromTerritoryId) {
       body = 'Step 1: Tap the source territory to move from.';
@@ -764,9 +764,9 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       const fromT = view.territories[tg.fromTerritoryId];
       const maxRaw = clansOf(fromT, me.color);
       const maxMove =
-        cid === 'action.emissaries' || cid === 'epic.breas_tyranny'
+        cid === 'action.ski_runner' || cid === 'epic.hiisis_elk'
           ? 1
-          : cid === 'epic.manannans_horses'
+          : cid === 'epic.the_copper_boat'
           ? Math.min(3, maxRaw)
           : maxRaw;
       const cur = Math.min(maxMove, Math.max(1, tg.amount || maxMove));
@@ -774,7 +774,7 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       if (maxMove > 1) {
         extraControls = `<div class="prompt-actions">
           <span class="target-stepper">
-            <span>Clans:</span>
+            <span>Settlers:</span>
             <button type="button" class="icon-btn compact" data-amt-dec>−</button>
             <strong>${cur} / ${maxMove}</strong>
             <button type="button" class="icon-btn compact" data-amt-inc>+</button>
@@ -783,12 +783,12 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       }
       canConfirm = true;
     }
-  } else if (cid === 'action.druid') {
-    const disc = (view.actionDiscard || []).filter((c) => c !== 'action.druid');
+  } else if (cid === 'action.sage') {
+    const disc = (view.actionDiscard || []).filter((c) => c !== 'action.sage');
     if (disc.length === 0) {
-      body = 'Action discard pile is empty (playing Druid will have no effect).';
+      body = 'Village discard pile is empty (playing Sage will have no effect).';
     } else {
-      body = 'Choose an Action card from the discard pile to reclaim:';
+      body = 'Choose a Village card from the discard pile to reclaim:';
       extraControls = `<div class="prompt-actions">${disc
         .map((c) => {
           const active = tg.pickCardId === c;
@@ -797,12 +797,12 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
         .join('')}</div>`;
       canConfirm = Boolean(tg.pickCardId);
     }
-  } else if (cid === 'action.master_craftsman') {
+  } else if (cid === 'action.forge_hand') {
     const others = me.hand.filter((c) => c !== cid);
     if (others.length === 0) {
-      body = 'No other card to discard — you will simply draw 1 Epic Tale.';
+      body = 'No other card to discard — you will simply draw 1 Rune Song.';
     } else {
-      body = 'Choose 1 card to discard, then draw 1 Epic Tale:';
+      body = 'Choose 1 card to discard, then draw 1 Rune Song:';
       extraControls = `<div class="prompt-actions">${others
         .map((c) => {
           const active = tg.discardCardId === c;
@@ -811,13 +811,13 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
         .join('')}</div>`;
       canConfirm = Boolean(tg.discardCardId);
     }
-  } else if (cid === 'advantage.misty_lands') {
+  } else if (cid === 'advantage.foggy_lake') {
     const acts = me.hand.filter((c) => getCardDef(c)?.type === CARD_TYPE.ACTION);
     if (acts.length === 0) {
-      body = 'You have no Action cards to discard.';
+      body = 'You have no Village cards to discard.';
     } else {
       const sel = tg.cardIds || [];
-      body = `Select 1+ Action cards to discard (${sel.length} selected):`;
+      body = `Select 1+ Village cards to discard (${sel.length} selected):`;
       extraControls = `<div class="prompt-actions">${acts
         .map((c) => {
           const active = sel.includes(c);
@@ -826,12 +826,12 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
         .join('')}</div>`;
       canConfirm = sel.length > 0;
     }
-  } else if (cid === 'action.scouts_spies' || cid === 'advantage.moor') {
+  } else if (cid === 'action.trackers' || cid === 'advantage.pine_heath') {
     const opps = view.players.filter((p) => p.id !== me.id);
     body =
-      cid === 'advantage.moor'
-        ? 'Choose an opponent to inspect their Epic Tale cards (free action):'
-        : 'Choose an opponent to inspect their Action cards (optionally tap source → destination on map to move):';
+      cid === 'advantage.pine_heath'
+        ? 'Choose an opponent to inspect their Rune Song cards (free action):'
+        : 'Choose an opponent to inspect their Village cards (optionally tap source → destination on map to move):';
     extraControls = `<div class="prompt-actions">${opps
       .map((o) => {
         const active = tg.targetPlayerId === o.id;
@@ -839,7 +839,7 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       })
       .join('')}</div>`;
     canConfirm = Boolean(tg.targetPlayerId);
-  } else if (cid === 'action.new_alliance') {
+  } else if (cid === 'action.wedding_guests') {
     body = tg.territoryId
       ? `Target: <strong>${esc(tName(view, tg.territoryId))}</strong>. Choose Place or Replace:`
       : 'Tap a highlighted territory where you are present.';
@@ -847,14 +847,14 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       const t = view.territories[tg.territoryId];
       const canReplace = Object.entries(t.clans || {}).some(([c, cnt]) => c !== me.color && cnt >= 2);
       extraControls = `<div class="prompt-actions">
-        <button type="button" class="btn ${tg.mode === 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-alliance-mode="PLACE">Place +1 Clan</button>
-        ${canReplace ? `<button type="button" class="btn ${tg.mode !== 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-alliance-mode="REPLACE">Replace Opponent Clan</button>` : ''}
+        <button type="button" class="btn ${tg.mode === 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-alliance-mode="PLACE">Place +1 Settler</button>
+        ${canReplace ? `<button type="button" class="btn ${tg.mode !== 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-alliance-mode="REPLACE">Replace Opponent Settler</button>` : ''}
       </div>`;
     }
     canConfirm = Boolean(tg.territoryId);
-  } else if (cid === 'epic.the_morrigan') {
-    body = `Optional: reverse turn order and/or tap a contested territory to start a clash.${
-      tg.territoryId ? ` Clash in: <strong>${esc(tName(view, tg.territoryId))}</strong>.` : ''
+  } else if (cid === 'epic.louhi_of_the_north') {
+    body = `Optional: reverse turn order and/or tap a contested territory to start a feud.${
+      tg.territoryId ? ` Feud in: <strong>${esc(tName(view, tg.territoryId))}</strong>.` : ''
     }`;
     extraControls = `<div class="prompt-actions">
       <button type="button" class="btn ${tg.reverseOrder ? 'btn-primary' : 'btn-ghost'}" data-toggle-reverse>${tg.reverseOrder ? '✓ Reverse Turn Order' : 'Reverse Turn Order'}</button>

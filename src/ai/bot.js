@@ -1,5 +1,5 @@
 /**
- * Heuristic AI Opponent for Inis (2–4 players).
+ * Heuristic AI Opponent for Finnish (2–4 players).
  *
  * Anti-cheat guarantee:
  * - Consumes EXCLUSIVELY the redacted `PlayerView` produced by `getPlayerView(state, botId)`.
@@ -11,27 +11,27 @@ import { CARD_TYPE, bestCard, cardAiValue, getCardDef, worstCard } from '../data
 import { getTerritoryDef } from '../data/territories.js';
 
 const HIGH_PRIORITY_COUNTERS = new Set([
-  'action.conquest',
-  'action.migration',
-  'action.sanctuary',
-  'action.exploration',
-  'action.warlord',
-  'action.citadel',
-  'action.new_alliance',
-  'action.craftsmen_peasants',
-  'action.new_clans',
-  'epic.balors_eye',
-  'epic.the_otherworld',
-  'epic.manannans_horses',
-  'epic.nuada_silverhand',
-  'epic.the_morrigan',
-  'epic.eriu',
-  'epic.dagdas_harp',
-  'epic.stone_of_fal',
-  'epic.kernunos_sanctuary',
-  'epic.children_of_dana',
-  'advantage.plains',
-  'advantage.misty_lands',
+  'action.muster',
+  'action.slash_and_burn',
+  'action.hallow_grove',
+  'action.into_the_wild',
+  'action.sword_bearer',
+  'action.build_hillfort',
+  'action.wedding_guests',
+  'action.talkoot',
+  'action.new_settlers',
+  'epic.louhis_plague',
+  'epic.the_sampo',
+  'epic.the_copper_boat',
+  'epic.vainamoinens_return',
+  'epic.louhi_of_the_north',
+  'epic.mielikkis_blessing',
+  'epic.vainamoinens_kantele',
+  'epic.the_great_oak',
+  'epic.tapios_grove',
+  'epic.sampsa_sows_the_land',
+  'advantage.open_fields',
+  'advantage.foggy_lake',
 ]);
 
 /**
@@ -133,8 +133,8 @@ function spareClans(t, myColor) {
 
 function chooseSetupCapital(view) {
   const valid = view.legal.validTerritories || [];
-  // Prefer territory with high adjacency and useful Advantage (Valley, Forest, Hills, Stone Circle)
-  const preferred = ['territory.valley', 'territory.forest', 'territory.plains', 'territory.hills'];
+  // Prefer territory with high adjacency and useful Advantage (Rapids, Forest, Hills, Rock Paintings)
+  const preferred = ['territory.rapids', 'territory.spruce_wood', 'territory.open_fields', 'territory.birch_hill'];
   const ranked = [...valid].sort((a, b) => {
     const ta = view.territories[a];
     const tb = view.territories[b];
@@ -156,7 +156,7 @@ function chooseSetupClan(view, me) {
     if (t.hasCapital && mine === 0) score += 25;
     if (t.sanctuaries > 0 && mine === 0) score += 20;
     if (opp === 0) score += 15;
-    if (t.defId === 'territory.mountains') score -= 5;
+    if (t.defId === 'territory.fells') score -= 5;
     return { id: t.id, score };
   });
   scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
@@ -178,20 +178,20 @@ function chooseDraftPick(view, me) {
 
   const scored = pack.map((cid, idx) => {
     let score = cardAiValue(cid);
-    if (cid === 'action.sanctuary' && view.sanctuariesRemaining > 0) score += 14;
-    if (cid === 'action.exploration' && view.unexploredCount > 0 && me.clanReserve > 0) {
+    if (cid === 'action.hallow_grove' && view.sanctuariesRemaining > 0) score += 14;
+    if (cid === 'action.into_the_wild' && view.unexploredCount > 0 && me.clanReserve > 0) {
       score += me.progress.land < me.progress.threshold ? 12 : 4;
     }
-    if (cid === 'action.new_clans' && me.clanReserve >= 2) score += 10;
-    if (cid === 'action.craftsmen_peasants') score += hasCitadel && me.clanReserve > 0 ? 12 : -25;
-    if (cid === 'action.festival') score += hasSanctuary && me.clanReserve > 0 ? 4 : -20;
-    if (cid === 'action.geis') score += threats.size > 0 ? 16 : 2;
-    if ((cid === 'action.conquest' || cid === 'action.migration') && canMove) {
+    if (cid === 'action.new_settlers' && me.clanReserve >= 2) score += 10;
+    if (cid === 'action.talkoot') score += hasCitadel && me.clanReserve > 0 ? 12 : -25;
+    if (cid === 'action.juhannus') score += hasSanctuary && me.clanReserve > 0 ? 4 : -20;
+    if (cid === 'action.binding_spell') score += threats.size > 0 ? 16 : 2;
+    if ((cid === 'action.muster' || cid === 'action.slash_and_burn') && canMove) {
       score += threats.size > 0 ? 14 : 8;
     }
-    if (cid === 'action.citadel' && view.citadelsRemaining > 0) score += 8;
-    if (cid === 'action.druid' && view.draft.step === 0) score -= 4;
-    if (cid === 'action.bard') score += 10;
+    if (cid === 'action.build_hillfort' && view.citadelsRemaining > 0) score += 8;
+    if (cid === 'action.sage' && view.draft.step === 0) score -= 4;
+    if (cid === 'action.kantele_player') score += 10;
     return { cid, idx, score };
   });
 
@@ -299,7 +299,7 @@ function planSeasonCard(view, me, cardId, threats) {
   };
 
   switch (cardId) {
-    case 'action.sanctuary': {
+    case 'action.hallow_grove': {
       if (present.length === 0) return { cardId, score: 45, payload: {} };
       if (view.sanctuariesRemaining === 0) return { cardId, score: 55, payload: { territoryId: present[0].id } };
       // A Sanctuary counts toward Religion for EVERY player present there, so weigh what it gives
@@ -336,10 +336,10 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score, payload: { territoryId: best.id } };
     }
 
-    case 'action.bard':
+    case 'action.kantele_player':
       return { cardId, score: 78, payload: {} };
 
-    case 'action.exploration': {
+    case 'action.into_the_wild': {
       if (view.unexploredCount === 0 || reserve === 0) return { cardId, score: 0, payload: {} };
       const hexes = view.validExploreHexes || [];
       if (hexes.length === 0) return { cardId, score: 0, payload: {} };
@@ -352,7 +352,7 @@ function planSeasonCard(view, me, cardId, threats) {
       };
     }
 
-    case 'action.new_clans': {
+    case 'action.new_settlers': {
       if (reserve === 0 || present.length === 0) return { cardId, score: 0, payload: {} };
       const scored = present.map((t) => {
         let s = 10;
@@ -369,7 +369,7 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 82 + (reserve >= 2 ? 6 : 0), payload: { territoryIds: ids } };
     }
 
-    case 'action.citadel': {
+    case 'action.build_hillfort': {
       const valid = present.filter((t) => getTerritoryDef(t.defId)?.canBuildCitadel);
       if (view.citadelsRemaining === 0 || valid.length === 0) return { cardId, score: 0, payload: {} };
       const best = [...valid].sort((a, b) => {
@@ -384,7 +384,7 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 76, payload: { territoryId: best.id } };
     }
 
-    case 'action.craftsmen_peasants': {
+    case 'action.talkoot': {
       const gain = Math.min(
         reserve,
         present.reduce((acc, t) => acc + t.totalCitadels, 0)
@@ -393,14 +393,14 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 62 + gain * 12, payload: {} };
     }
 
-    case 'action.festival': {
+    case 'action.juhannus': {
       const valid = present.filter((t) => t.sanctuaries > 0);
       if (reserve === 0 || valid.length === 0) return { cardId, score: 0, payload: {} };
       const best = [...valid].sort((a, b) => b.sanctuaries - a.sanctuaries || a.id.localeCompare(b.id))[0];
       return { cardId, score: 68, payload: { territoryId: best.id } };
     }
 
-    case 'action.new_alliance': {
+    case 'action.wedding_guests': {
       if (reserve === 0 || present.length === 0) return { cardId, score: 0, payload: {} };
       let best = null;
       for (const t of present) {
@@ -422,7 +422,7 @@ function planSeasonCard(view, me, cardId, threats) {
       return best ? { cardId, score: best.score, payload: best.payload } : { cardId, score: 0, payload: {} };
     }
 
-    case 'action.conquest': {
+    case 'action.muster': {
       let best = null;
       for (const dest of all) {
         const feeders = dest.adjacent
@@ -439,7 +439,7 @@ function planSeasonCard(view, me, cardId, threats) {
         s += religionDenial(dest, incoming + alreadyThere);
         if (dest.hasCapital && dest.chieftainColor !== myColor && incoming + alreadyThere > opp) s += 25;
         if (opp > incoming + alreadyThere + 1) s -= 40;
-        if (dest.defId === 'territory.mountains') s -= 15;
+        if (dest.defId === 'territory.fells') s -= 15;
         if (!best || s > best.score) {
           best = {
             score: s,
@@ -453,15 +453,15 @@ function planSeasonCard(view, me, cardId, threats) {
       return best && best.score > 20 ? { cardId, score: best.score, payload: best.payload } : { cardId, score: 0, payload: {} };
     }
 
-    case 'action.migration': {
-      // Migration may split clans across several adjacent territories, so spread one clan into each
+    case 'action.slash_and_burn': {
+      // Slash and Burn may split clans across several adjacent territories, so spread one clan into each
       // useful empty neighbour (Land) and send any surplus to the best remaining target.
       const scoreDest = (t, sp) =>
         (clansOf(t, myColor) === 0 ? (wantLand ? 45 : 25) : 0) +
         (t.sanctuaries > 0 && clansOf(t, myColor) === 0 && wantReligion ? t.sanctuaries * 14 : 0) +
         (hasThreatIn(t) && sp >= oppClansIn(t, myColor) ? 25 : 0) -
         (oppClansIn(t, myColor) > sp ? 35 : 0) -
-        (t.defId === 'territory.mountains' ? 15 : 0);
+        (t.defId === 'territory.fells' ? 15 : 0);
       let best = null;
       for (const src of present) {
         const sp = spareClans(src, myColor);
@@ -502,7 +502,7 @@ function planSeasonCard(view, me, cardId, threats) {
       return best && best.score > 20 ? { cardId, score: best.score, payload: best.payload } : { cardId, score: 0, payload: {} };
     }
 
-    case 'action.emissaries': {
+    case 'action.ski_runner': {
       let best = null;
       for (const src of present) {
         if (clansOf(src, myColor) < 2) continue;
@@ -512,7 +512,7 @@ function planSeasonCard(view, me, cardId, threats) {
           let s = 40;
           if (clansOf(dest, myColor) === 0) s += 42;
           if (dest.sanctuaries > 0 && clansOf(dest, myColor) === 0) s += dest.sanctuaries * 22;
-          if (dest.defId === 'territory.mountains') s -= 20;
+          if (dest.defId === 'territory.fells') s -= 20;
           if (!best || s > best.score) {
             best = { score: s, payload: { fromTerritoryId: src.id, toTerritoryId: dest.id } };
           }
@@ -521,17 +521,17 @@ function planSeasonCard(view, me, cardId, threats) {
       return best ? { cardId, score: best.score, payload: best.payload } : { cardId, score: 0, payload: {} };
     }
 
-    case 'action.druid': {
-      const disc = (view.actionDiscard || []).filter((c) => c !== 'action.druid');
+    case 'action.sage': {
+      const disc = (view.actionDiscard || []).filter((c) => c !== 'action.sage');
       if (disc.length === 0) return { cardId, score: 0, payload: {} };
       const bestCid = bestCard(disc);
       return { cardId, score: 74, payload: { pickCardId: bestCid } };
     }
 
-    case 'action.master_craftsman':
+    case 'action.forge_hand':
       return { cardId, score: 72, payload: {} };
 
-    case 'action.scouts_spies': {
+    case 'action.trackers': {
       const opp = view.players
         .filter((p) => p.id !== me.id)
         .sort((a, b) => b.actionCount - a.actionCount)[0];
@@ -542,7 +542,7 @@ function planSeasonCard(view, me, cardId, threats) {
         if (sp <= 0) continue;
         const dest = src.adjacent
           .map((id) => view.territories[id])
-          .find((d) => d && clansOf(d, myColor) === 0 && oppClansIn(d, myColor) <= sp && d.defId !== 'territory.mountains');
+          .find((d) => d && clansOf(d, myColor) === 0 && oppClansIn(d, myColor) <= sp && d.defId !== 'territory.fells');
         if (dest) {
           payload.fromTerritoryId = src.id;
           payload.toTerritoryId = dest.id;
@@ -553,7 +553,7 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 52, payload };
     }
 
-    case 'action.warlord': {
+    case 'action.sword_bearer': {
       const contested = present.filter((t) => oppClansIn(t, myColor) > 0);
       let best = null;
       for (const t of contested) {
@@ -567,8 +567,8 @@ function planSeasonCard(view, me, cardId, threats) {
     }
 
     // Advantage Season cards
-    case 'advantage.plains': {
-      const plains = all.find((t) => t.defId === 'territory.plains');
+    case 'advantage.open_fields': {
+      const plains = all.find((t) => t.defId === 'territory.open_fields');
       if (!plains || spareClans(plains, myColor) <= 0) return { cardId, score: 0, payload: {} };
       const dest = plains.adjacent
         .map((id) => view.territories[id])
@@ -582,23 +582,23 @@ function planSeasonCard(view, me, cardId, threats) {
       };
     }
 
-    case 'advantage.misty_lands': {
+    case 'advantage.foggy_lake': {
       const myActions = me.hand.filter((c) => getCardDef(c)?.type === CARD_TYPE.ACTION);
       if (myActions.length < 2) return { cardId, score: 0, payload: {} };
       return { cardId, score: 66, payload: { cardIds: [worstCard(myActions)] } };
     }
 
-    case 'advantage.swamp':
+    case 'advantage.mire':
       return { cardId, score: 0, payload: {} }; // only play when forced
 
     // Epic Tale Season cards
-    case 'epic.eriu': {
+    case 'epic.mielikkis_blessing': {
       const sCount = present.filter((t) => t.sanctuaries > 0).length;
       if (reserve === 0 || sCount === 0) return { cardId, score: 0, payload: {} };
       return { cardId, score: 70 + Math.min(3, sCount) * 10, payload: {} };
     }
 
-    case 'epic.kernunos_sanctuary': {
+    case 'epic.tapios_grove': {
       const valid = present.filter((t) => t.sanctuaries === 0);
       if (valid.length === 0 || (reserve === 0 && view.sanctuariesRemaining === 0)) {
         return { cardId, score: 0, payload: {} };
@@ -606,14 +606,14 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 88, payload: { territoryId: valid[0].id } };
     }
 
-    case 'epic.the_otherworld': {
+    case 'epic.the_sampo': {
       const valid = present.filter((t) => t.sanctuaries > 0);
       if (valid.length === 0) return { cardId, score: 0, payload: {} };
       const best = [...valid].sort((a, b) => b.sanctuaries - a.sanctuaries || (hasThreatIn(b) ? 1 : 0) - (hasThreatIn(a) ? 1 : 0))[0];
       return { cardId, score: 86, payload: { territoryId: best.id } };
     }
 
-    case 'epic.balors_eye': {
+    case 'epic.louhis_plague': {
       const target = all
         .filter((t) => oppClansIn(t, myColor) > 0)
         .sort(
@@ -629,7 +629,7 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 80 + (hasThreatIn(target) ? 14 : 0), payload: { territoryId: target.id, targetColor: victimColor } };
     }
 
-    case 'epic.deirdres_beauty': {
+    case 'epic.maiden_of_pohjola': {
       const anyOppEpic = view.players.some((p) => p.id !== me.id && p.epicCount > 0);
       const totalMine = present.reduce((s, t) => s + clansOf(t, myColor), 0);
       if (!anyOppEpic || totalMine < 4) return { cardId, score: 0, payload: {} };
@@ -637,16 +637,16 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 62, payload: { territoryId: sacrificial.id } };
     }
 
-    case 'epic.dagdas_harp': {
+    case 'epic.vainamoinens_kantele': {
       const otherEpics = me.hand.filter((c) => c !== cardId && getCardDef(c)?.type === CARD_TYPE.EPIC_TALE).length;
       if (reserve === 0 || otherEpics === 0 || present.length === 0) return { cardId, score: 0, payload: {} };
       return { cardId, score: 68 + Math.min(3, otherEpics) * 10, payload: { territoryId: present[0].id } };
     }
 
-    case 'epic.tuans_memory':
+    case 'epic.antero_vipunen':
       return { cardId, score: 80, payload: {} };
 
-    case 'epic.the_morrigan': {
+    case 'epic.louhi_of_the_north': {
       const contested = all.filter((t) => Object.keys(t.clans || {}).length >= 2);
       const good = contested.find(
         (t) => hasThreatIn(t) && (clansOf(t, myColor) >= oppClansIn(t, myColor) || clansOf(t, myColor) === 0)
@@ -655,32 +655,32 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 76, payload: { territoryId: good.id, reverseOrder: false } };
     }
 
-    case 'epic.champions_share':
+    case 'epic.wedding_at_pohjola':
       return view.hasSetAsideActionCard ? { cardId, score: 75, payload: {} } : { cardId, score: 0, payload: {} };
 
-    case 'epic.stone_of_fal': {
+    case 'epic.the_great_oak': {
       if (reserve === 0) return { cardId, score: 0, payload: {} };
       return { cardId, score: 87, payload: { amount: Math.min(2, reserve) } };
     }
 
-    case 'epic.tailtus_land': {
+    case 'epic.the_world_egg': {
       if (view.unexploredCount === 0) return { cardId, score: 0, payload: {} };
       const hexes = view.validExploreHexes || [];
       if (hexes.length === 0) return { cardId, score: 0, payload: {} };
       return { cardId, score: 84, payload: { exploreHex: { q: hexes[0].q, r: hexes[0].r } } };
     }
 
-    case 'epic.breas_tyranny': {
+    case 'epic.hiisis_elk': {
       const target = present.find((t) => oppClansIn(t, myColor) > 0 && t.adjacent.length > 0);
       if (!target) return { cardId, score: 0, payload: {} };
       return { cardId, score: 74, payload: { fromTerritoryId: target.id } };
     }
 
-    case 'epic.manannans_horses': {
+    case 'epic.the_copper_boat': {
       const src = [...present].sort((a, b) => spareClans(b, myColor) - spareClans(a, myColor))[0];
       if (!src || spareClans(src, myColor) <= 0) return { cardId, score: 0, payload: {} };
       const dest = all
-        .filter((t) => t.id !== src.id && t.defId !== 'territory.mountains')
+        .filter((t) => t.id !== src.id && t.defId !== 'territory.fells')
         .sort((a, b) => {
           const scoreT = (t) =>
             (clansOf(t, myColor) === 0 ? 50 : 0) +
@@ -701,7 +701,7 @@ function planSeasonCard(view, me, cardId, threats) {
       };
     }
 
-    case 'epic.children_of_dana': {
+    case 'epic.sampsa_sows_the_land': {
       if (reserve === 0) return { cardId, score: 0, payload: {} };
       const dest = [...all].sort((a, b) => {
         const scoreT = (t) =>
@@ -713,12 +713,12 @@ function planSeasonCard(view, me, cardId, threats) {
       return { cardId, score: 86, payload: { territoryId: dest.id } };
     }
 
-    case 'epic.maeves_wealth': {
+    case 'epic.the_golden_bride': {
       const anyOppAction = view.players.some((p) => p.id !== me.id && p.actionCount > 0);
       return anyOppAction ? { cardId, score: 65, payload: {} } : { cardId, score: 0, payload: {} };
     }
 
-    case 'epic.nuada_silverhand': {
+    case 'epic.vainamoinens_return': {
       const gain = all
         .filter((t) => t.chieftainColor === myColor)
         .reduce((acc, t) => acc + Object.keys(t.clans || {}).filter((c) => c !== myColor).length, 0);
@@ -787,22 +787,22 @@ function chooseClashManeuver(view, me) {
   const primaryTarget = oppExposedList[0];
 
   // Clash Triskels
-  if (triskels.includes('epic.tale_of_cuchulain')) {
+  if (triskels.includes('epic.lemminkainens_duel')) {
     return {
       type: 'CLASH_TRISKEL',
-      payload: { cardId: 'epic.tale_of_cuchulain', targetPlayerId: primaryTarget?.pid },
+      payload: { cardId: 'epic.lemminkainens_duel', targetPlayerId: primaryTarget?.pid },
     };
   }
-  if (triskels.includes('epic.battle_of_moytura') && myExposed <= strongestOpp) {
-    return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.battle_of_moytura' } };
+  if (triskels.includes('epic.theft_of_the_sampo') && myExposed <= strongestOpp) {
+    return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.theft_of_the_sampo' } };
   }
-  if (triskels.includes('epic.ogmas_eloquence') && myExposed < strongestOpp) {
-    return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.ogmas_eloquence' } };
+  if (triskels.includes('epic.vainamoinens_word') && myExposed < strongestOpp) {
+    return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.vainamoinens_word' } };
   }
-  if (triskels.includes('action.warlord') && myExposed <= strongestOpp) {
+  if (triskels.includes('action.sword_bearer') && myExposed <= strongestOpp) {
     return {
       type: 'CLASH_TRISKEL',
-      payload: { cardId: 'action.warlord', targetPlayerId: me.id },
+      payload: { cardId: 'action.sword_bearer', targetPlayerId: me.id },
     };
   }
 
@@ -814,8 +814,8 @@ function chooseClashManeuver(view, me) {
         payload: { toTerritoryId: legal.withdrawTargets[0], amount: myExposed },
       };
     }
-    if (triskels.includes('epic.the_fianna')) {
-      return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.the_fianna' } };
+    if (triskels.includes('epic.lemminkainens_skis')) {
+      return { type: 'CLASH_TRISKEL', payload: { cardId: 'epic.lemminkainens_skis' } };
     }
   }
 
@@ -840,7 +840,7 @@ function chooseClashManeuver(view, me) {
     return { type: 'CLASH_PEACE', payload: {} };
   }
 
-  // Attack primary target (using Iron Mine if target has Action cards)
+  // Attack primary target (using Bog Iron Works if target has Action cards)
   if (primaryTarget) {
     const useIronMine = Boolean(legal.canUseIronMine && primaryTarget.actionCount > 0);
     return {
@@ -857,17 +857,17 @@ function chooseAttackResponse(view, me) {
   const def = legal.defenceTriskels || [];
 
   // Free ignore attacks first!
-  if (def.includes('advantage.hills')) {
-    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'advantage.hills' } };
+  if (def.includes('advantage.birch_hill')) {
+    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'advantage.birch_hill' } };
   }
-  if (def.includes('epic.dagdas_club')) {
-    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.dagdas_club' } };
+  if (def.includes('epic.ilmarinens_armour')) {
+    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.ilmarinens_armour' } };
   }
-  if (def.includes('epic.diarmuid_grainne')) {
-    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.diarmuid_grainne' } };
+  if (def.includes('epic.lemminkainens_escape')) {
+    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.lemminkainens_escape' } };
   }
-  if (def.includes('epic.dagdas_cauldron')) {
-    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.dagdas_cauldron' } };
+  if (def.includes('epic.lemminkainens_mother')) {
+    return { type: 'ATTACK_RESPONSE', payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.lemminkainens_mother' } };
   }
 
   // Save our last clan in this territory by discarding worst Action card if possible
@@ -899,7 +899,7 @@ function chooseReaction(view, me) {
   if (legalCards.length === 0) return { type: 'REACT', payload: { pass: true } };
 
   for (const cid of legalCards) {
-    if (cid === 'action.geis' || cid === 'epic.the_dagda') {
+    if (cid === 'action.binding_spell' || cid === 'epic.ukko_the_thunderer') {
       const subject = view.players.find((p) => p.id === r.subjectPlayerId);
       const isThreat = Boolean(subject && (subject.hasPretender || subject.progress.meetsAny));
       if (isThreat || HIGH_PRIORITY_COUNTERS.has(r.subjectCardId)) {
@@ -908,15 +908,15 @@ function chooseReaction(view, me) {
       continue;
     }
 
-    if (cid === 'advantage.stone_circle') {
-      const sc = territoriesList(view).find((t) => t.defId === 'territory.stone_circle');
+    if (cid === 'advantage.rock_paintings') {
+      const sc = territoriesList(view).find((t) => t.defId === 'territory.rock_paintings');
       if (sc && clansOf(sc, me.color) >= 2) {
         return { type: 'REACT', payload: { cardId: cid } };
       }
       continue;
     }
 
-    if (cid === 'epic.battle_frenzy') {
+    if (cid === 'epic.kullervos_rage') {
       // Worth it only when opponents have more clans hiding in Citadels than we do.
       const sheltered = view.clash?.sheltered || {};
       const mine = sheltered[me.color] || 0;
@@ -927,11 +927,11 @@ function chooseReaction(view, me) {
       continue;
     }
 
-    if (cid === 'advantage.highlands') {
+    if (cid === 'advantage.esker') {
       return { type: 'REACT', payload: { cardId: cid, targetPlayerId: me.id } };
     }
 
-    if (cid === 'advantage.valley') {
+    if (cid === 'advantage.rapids') {
       const present = territoriesList(view)
         .filter((t) => clansOf(t, me.color) > 0)
         .sort((a, b) => clansOf(a, me.color) - clansOf(b, me.color));
@@ -941,8 +941,8 @@ function chooseReaction(view, me) {
       continue;
     }
 
-    // All other Triskels (Forest, Meadows, Mountains, Tir na nOg, Bard, Streng's Resolve,
-    // Raid, Lug Samildanach, Oengus's Ploy, Master Craftsman, Cove, Cathbad's Word, Salt Mine, Lost Vale)
+    // All other Triskels (Forest, Hay Field, Fells, River of Tuonela, Kantele Player, Lemminkäinen’s Boast,
+    // Ambush, Ilmarinen the Smith, Joukahainen’s Challenge, Forge Hand, Cove, The Bleeding Brush, Tar Kiln, Hidden Lake)
     return { type: 'REACT', payload: { cardId: cid } };
   }
 
@@ -952,7 +952,7 @@ function chooseReaction(view, me) {
 function choosePendingChoice(view, me) {
   const ch = view.pendingChoice;
   switch (ch.kind) {
-    case 'MOUNTAINS_TOLL': {
+    case 'FELLS_TOLL': {
       const t = view.territories[ch.territoryId];
       const myHere = t ? clansOf(t, me.color) : 1;
       if (myHere <= 1 && ch.actionCardIds && ch.actionCardIds.length > 0) {

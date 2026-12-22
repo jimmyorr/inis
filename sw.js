@@ -1,5 +1,5 @@
 /**
- * INIS Offline Service Worker (`sw.js`).
+ * Finnish Offline Service Worker (`sw.js`).
  *
  * Strategy (tuned for active development + offline reliability):
  * - Atomic versioned precache of the complete app shell & ES module graph so offline works immediately.
@@ -12,7 +12,7 @@
  */
 
 const CACHE_PREFIX = 'inis-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 
 /** How long to wait for the network before using the saved copy. */
 const NETWORK_TIMEOUT_MS = 3000;

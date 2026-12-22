@@ -6,11 +6,11 @@ import { COLOR_META } from '../engine/gameState.js';
 import { EMOTES } from '../mp/protocol.js';
 
 const PHASE_LABELS = {
-  SETUP_CAPITAL: 'Capital',
-  SETUP_CLANS: 'Clans',
+  SETUP_CAPITAL: 'First Hearth',
+  SETUP_CLANS: 'Settlers',
   ASSEMBLY_DRAFT: 'Draft',
-  SEASON: 'Season',
-  CLASH: 'Clash!',
+  SEASON: 'Summer',
+  CLASH: 'Feud!',
   GAME_OVER: 'Victory',
 };
 
@@ -39,7 +39,7 @@ export function renderHud(hudEl, view, uiState, callbacks) {
     hudEl.innerHTML = `
       <div class="hud-row">
         <div class="hud-status-group">
-          <span class="badge phase-badge">INIS</span>
+          <span class="badge phase-badge">FINNISH</span>
           ${roomBadgeHtml}
         </div>
         <div class="hud-actions">
@@ -74,8 +74,8 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       if (isDisconnected) classes.push('is-offline');
 
       const icons = [];
-      if (p.isBrenn) icons.push('<span title="Brenn">♛</span>');
-      if (p.hasPretender) icons.push('<span title="Pretender Token">⚜</span>');
+      if (p.isBrenn) icons.push('<span title="Elder">♛</span>');
+      if (p.hasPretender) icons.push('<span title="Sampo Seeker Token">⚜</span>');
       if (p.hasPassed && view.phase === 'SEASON') icons.push('<span title="Passed">⏸</span>');
       if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected (host can tap to let the AI play)">○</span>');
       if (isOnline && seat?.coveredByBot) icons.push('<span class="offline-flag" title="AI is playing until they reconnect">🤖</span>');
@@ -94,12 +94,12 @@ export function renderHud(hudEl, view, uiState, callbacks) {
           <span class="player-pill-icons">${icons.join('')}</span>
         </div>
         <div class="player-pill-stats">
-          <span class="tcs-group" title="Territories / Opposing Clans / Sanctuaries (Goal: ${pr.threshold})">
+          <span class="tcs-group" title="Territories / Opposing Settlers / Sacred Groves (Goal: ${pr.threshold})">
             <span class="${pr.landMet ? 'tcs-met' : ''}">T:${pr.land}</span>
-            <span class="${pr.leadershipMet ? 'tcs-met' : ''}">C:${pr.leadership}</span>
-            <span class="${pr.religionMet ? 'tcs-met' : ''}">S:${pr.religion}</span>
+            <span class="${pr.leadershipMet ? 'tcs-met' : ''}">S:${pr.leadership}</span>
+            <span class="${pr.religionMet ? 'tcs-met' : ''}">G:${pr.religion}</span>
           </span>
-          ${pr.deeds > 0 ? `<span class="deed-tag" title="Deeds (goal ${pr.threshold})">★${pr.deeds}</span>` : `<span style="opacity:0.6">/${pr.threshold}</span>`}
+          ${pr.deeds > 0 ? `<span class="deed-tag" title="Verses (goal ${pr.threshold})">★${pr.deeds}</span>` : `<span style="opacity:0.6">/${pr.threshold}</span>`}
         </div>
       </button>`;
     })
@@ -110,8 +110,8 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       <div class="hud-status-group">
         ${roomBadgeHtml}
         <span class="badge ${isClash ? 'clash-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
-        <span class="badge" data-help="flock" title="Flock of Crows turn order (${view.direction === 1 ? 'Clockwise / Day' : 'Counterclockwise / Night'})">${dirLabel}</span>
-        ${brenn ? `<span class="badge brenn-badge" data-help="brenn" title="Current Brenn">♛ ${esc(brenn.name)}</span>` : ''}
+        <span class="badge" data-help="flock" title="Cranes turn order (${view.direction === 1 ? 'Clockwise / North' : 'Counterclockwise / South'})">${dirLabel}</span>
+        ${brenn ? `<span class="badge brenn-badge" data-help="brenn" title="Current Elder">♛ ${esc(brenn.name)}</span>` : ''}
       </div>
       <div class="hud-actions">
         ${showSpeedBtn ? `<button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>` : ''}
@@ -167,6 +167,7 @@ const YOU_VERBS = {
   remains: 'remain',
   becomes: 'become',
   holds: 'hold',
+  wins: 'win',
 };
 
 /**
@@ -174,7 +175,7 @@ const YOU_VERBS = {
  */
 export function fixYouGrammar(text) {
   return String(text)
-    .replace(/\bYou (declares|has|is|removes|loses|makes|opens|remains|becomes|holds)\b/g, (_, v) => `You ${YOU_VERBS[v]}`)
+    .replace(/\bYou (declares|has|is|removes|loses|makes|opens|remains|becomes|holds|wins)\b/g, (_, v) => `You ${YOU_VERBS[v]}`)
     .replace(/\bYou's\b/g, 'Your');
 }
 

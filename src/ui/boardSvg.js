@@ -3,9 +3,9 @@
  *
  * Features:
  * - Axial pointy-top hex grid layout matching the engine's exact hex coordinates.
- * - Celtic-inspired dark parchment/slate aesthetics with inline SVG terrain glyphs.
+ * - Dark parchment/slate aesthetics with inline SVG terrain glyphs.
  * - Clear territory details: name, terrain icon, Capital, Citadels, Sanctuaries,
- *   Festival marker, color-coded Clan badges, and Chieftain crown.
+ *   Juhannus marker, color-coded Clan badges, and Chieftain crown.
  * - Touch drag pan, pinch-to-zoom, mouse wheel zoom, plus programmatic + / - / Fit.
  * - Clean tap vs. drag detection (8px threshold) for responsive mobile interaction.
  */
@@ -33,29 +33,27 @@ function hexPolygonPoints(cx, cy, radius) {
 }
 
 const TERRAIN_FILLS = {
-  Plains: ['#2b3d2f', '#1c2a21'],
+  Field: ['#2b3d2f', '#1c2a21'],
   Forest: ['#1d3b2c', '#12261c'],
-  Mountain: ['#363842', '#21232b'],
+  Fell: ['#363842', '#21232b'],
   Bog: ['#2a3438', '#192125'],
-  Coast: ['#213a46', '#142630'],
+  Water: ['#213a46', '#142630'],
 };
 
 function terrainGlyphSvg(defId, terrain) {
-  if (defId === 'territory.tir_na_nog') {
+  if (defId === 'territory.river_of_tuonela') {
     return `<g stroke="#f2ca74" stroke-width="1.6" fill="none" opacity="0.9">
-      <circle cx="0" cy="-2" r="9"/>
-      <path d="M-4,-2 A4,4 0 1,1 4,-2 M0,-8 L0,5"/>
+      <path d="M-12,5 Q-6,1 0,5 T12,5"/>
+      <path d="M-7,1 Q-1,3 6,1 Q9,-3 4,-4 L-3,-2 Q-7,-3 -5,-7 Q-3,-10 -1,-8"/>
     </g>`;
   }
-  if (defId === 'territory.stone_circle') {
-    return `<g fill="#c9c2b2" opacity="0.85">
-      <rect x="-11" y="-6" width="3.5" height="10" rx="1"/>
-      <rect x="-2" y="-9" width="4" height="13" rx="1"/>
-      <rect x="7" y="-6" width="3.5" height="10" rx="1"/>
-      <rect x="-12" y="-8" width="24" height="2.4" rx="1"/>
+  if (defId === 'territory.rock_paintings') {
+    return `<g stroke="#d9805f" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.9">
+      <path d="M-9,4 L-8,-3 L4,-3 L5,4 M-4,-3 L-4,3 M1,-3 L1,3"/>
+      <path d="M4,-3 L8,-8 L12,-7 M8,-8 L6,-12 M8,-8 L11,-12"/>
     </g>`;
   }
-  if (defId === 'territory.swamp') {
+  if (defId === 'territory.mire') {
     return `<g stroke="#82b3a2" stroke-width="1.5" fill="none" opacity="0.85">
       <path d="M-11,2 Q-5,-2 0,2 T11,2"/>
       <path d="M-8,6 Q-2,3 4,6"/>
@@ -64,7 +62,7 @@ function terrainGlyphSvg(defId, terrain) {
     </g>`;
   }
   switch (terrain) {
-    case 'Mountain':
+    case 'Fell':
       return `<g fill="none" stroke="#c8c5be" stroke-width="1.6" opacity="0.85">
         <path d="M-13,5 L-4,-9 L3,5 Z" fill="rgba(200,197,190,0.16)"/>
         <path d="M-1,5 L6,-6 L13,5 Z" fill="rgba(200,197,190,0.12)"/>
@@ -76,7 +74,7 @@ function terrainGlyphSvg(defId, terrain) {
         <line x1="-7" y1="2" x2="-7" y2="6"/>
         <line x1="5" y1="3" x2="5" y2="6"/>
       </g>`;
-    case 'Coast':
+    case 'Water':
       return `<g fill="none" stroke="#7ec8e3" stroke-width="1.6" opacity="0.9">
         <path d="M-12,-2 Q-6,-7 0,-2 T12,-2"/>
         <path d="M-10,4 Q-5,0 0,4 T10,4"/>
@@ -459,25 +457,25 @@ export class BoardController {
           </g>`;
         }
 
-        // Structures row (Capital, Citadels, Sanctuaries, Festival)
+        // Structures row (Capital, Citadels, Sanctuaries, Juhannus)
         const badges = [];
         if (t.hasCapital) {
-          badges.push({ bg: '#735619', stroke: '#f2ca74', text: '★Cap' });
+          badges.push({ bg: '#735619', stroke: '#f2ca74', text: '★Hth' });
         }
         if (t.citadels > 0) {
-          badges.push({ bg: '#3e4756', stroke: '#d4dce8', text: `Cit:${t.citadels}` });
+          badges.push({ bg: '#3e4756', stroke: '#d4dce8', text: `Fort:${t.citadels}` });
         }
         if (t.sanctuaries > 0) {
-          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', text: `Snc:${t.sanctuaries}` });
+          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', text: `Grv:${t.sanctuaries}` });
         }
         if (t.hasFestival) {
-          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: '✦Fest' });
+          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: '✦Juh' });
         }
-        if (t.defId === 'territory.mountains') {
+        if (t.defId === 'territory.fells') {
           badges.push({ bg: '#472a2a', stroke: '#e89999', text: '▲-1' });
         }
-        if (t.defId === 'territory.swamp') {
-          badges.push({ bg: '#293933', stroke: '#88b3a2', text: 'NoCit' });
+        if (t.defId === 'territory.mire') {
+          badges.push({ bg: '#293933', stroke: '#88b3a2', text: 'NoFort' });
         }
 
         const badgeWidth = 36;
@@ -519,11 +517,11 @@ export class BoardController {
           .join('');
 
         return `<g class="${classes.join(' ')}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" data-territory-id="${t.id}">
-          <polygon class="hex-poly" points="${outerPts}" fill="url(#grad-${def ? def.terrain : 'Plains'})" stroke="#0d1117" stroke-width="2.5"/>
+          <polygon class="hex-poly" points="${outerPts}" fill="url(#grad-${def ? def.terrain : 'Field'})" stroke="#0d1117" stroke-width="2.5"/>
           <polygon class="hex-outline" points="${innerPts}" fill="none" stroke="rgba(212,168,83,0.34)" stroke-width="1.3"/>
           ${chieftainMarkup}
           ${nameMarkup}
-          <g transform="translate(0,-3)">${terrainGlyphSvg(t.defId, def ? def.terrain : 'Plains')}</g>
+          <g transform="translate(0,-3)">${terrainGlyphSvg(t.defId, def ? def.terrain : 'Field')}</g>
           ${badgesMarkup}
           ${clansMarkup}
         </g>`;

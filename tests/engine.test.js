@@ -145,10 +145,10 @@ test('Setup & Action Card Draft work cleanly for 2p, 3p, and 4p', () => {
     ...s4.players.flatMap((p) => p.hand.filter((c) => c.startsWith('action.'))),
   ];
   assert.equal(allDealt4.length, 17, '4p game uses all 17 Action cards');
-  assert.ok(allDealt4.includes('action.emissaries'));
-  assert.ok(allDealt4.includes('action.master_craftsman'));
-  assert.ok(allDealt4.includes('action.raid'));
-  assert.ok(allDealt4.includes('action.scouts_spies'));
+  assert.ok(allDealt4.includes('action.ski_runner'));
+  assert.ok(allDealt4.includes('action.forge_hand'));
+  assert.ok(allDealt4.includes('action.ambush'));
+  assert.ok(allDealt4.includes('action.trackers'));
   assert.deepEqual(checkStateInvariants(s4), []);
 });
 
@@ -271,19 +271,19 @@ test('Clash: Festival penalty, Citadel shelter, and Last Exposed Clan immediate 
   const s = makeSeasonFixture(3, 701);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
-  setTerritoryDef(s, 'T0', 'territory.meadows');
-  setTerritoryDef(s, 'T1', 'territory.valley');
+  setTerritoryDef(s, 'T0', 'territory.hay_field');
+  setTerritoryDef(s, 'T1', 'territory.rapids');
   s.territories.T0.citadels = 1;
   s.territories.T0.hasCapital = false;
   s.territories.T0.hasFestival = true;
   s.territories.T0.festivalUsed = false;
   setClans(s, 'T0', { [c0]: 2, [c1]: 1 });
-  s.players[0].hand = ['action.warlord'];
+  s.players[0].hand = ['action.sword_bearer'];
 
-  // p0 plays Warlord in T0 (which has Festival + 1 Citadel)
+  // p0 plays Sword Bearer in T0 (which has Festival + 1 Citadel)
   let next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.warlord', territoryId: 'T0' },
+    payload: { cardId: 'action.sword_bearer', territoryId: 'T0' },
   }).state;
 
   // Festival penalty removed 1 clan of instigator p0 BEFORE shelter -> p0 has 1 left
@@ -306,20 +306,20 @@ test('Clash: Attack (clan vs Action discard), Withdraw Chieftain legality, and P
   const s = makeSeasonFixture(3, 702);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
-  setTerritoryDef(s, 'T0', 'territory.meadows');
-  setTerritoryDef(s, 'T1', 'territory.valley');
-  setTerritoryDef(s, 'T2', 'territory.forest');
+  setTerritoryDef(s, 'T0', 'territory.hay_field');
+  setTerritoryDef(s, 'T1', 'territory.rapids');
+  setTerritoryDef(s, 'T2', 'territory.spruce_wood');
   s.territories.T0.citadels = 0;
   s.territories.T0.hasCapital = false;
   setClans(s, 'T0', { [c0]: 2, [c1]: 2 });
   setClans(s, 'T1', { [c1]: 2, [c0]: 1 }); // p1 is Chieftain of T1
   setClans(s, 'T2', { [c1]: 1, [c0]: 1 }); // TIED in T2 -> illegal Withdraw!
-  s.players[0].hand = ['action.warlord'];
-  s.players[1].hand = ['action.new_clans'];
+  s.players[0].hand = ['action.sword_bearer'];
+  s.players[1].hand = ['action.new_settlers'];
 
   let next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.warlord', territoryId: 'T0' },
+    payload: { cardId: 'action.sword_bearer', territoryId: 'T0' },
   }).state;
   assert.equal(next.pending.kind, 'CLASH_MANEUVER');
   assert.equal(next.pending.playerId, 'p0');
@@ -334,10 +334,10 @@ test('Clash: Attack (clan vs Action discard), Withdraw Chieftain legality, and P
 
   next = applyAction(next, 'p1', {
     type: 'ATTACK_RESPONSE',
-    payload: { choice: 'DISCARD_ACTION', cardId: 'action.new_clans' },
+    payload: { choice: 'DISCARD_ACTION', cardId: 'action.new_settlers' },
   }).state;
   assert.equal(next.territories.T0.clans[c1], 2, 'p1 kept both clans by discarding Action card');
-  assert.ok(next.actionDiscard.includes('action.new_clans'));
+  assert.ok(next.actionDiscard.includes('action.new_settlers'));
 
   // Now p1 tries illegal Withdraw to tied T2 -> must throw!
   assert.throws(
@@ -346,7 +346,7 @@ test('Clash: Attack (clan vs Action discard), Withdraw Chieftain legality, and P
         type: 'CLASH_WITHDRAW',
         payload: { toTerritoryId: 'T2', amount: 1 },
       }),
-    /Invalid Withdraw destination/
+    /Invalid Retreat destination/
   );
 
   // p1 proposes peace; p0 also proposes peace -> clash ends!
@@ -357,16 +357,16 @@ test('Clash: Attack (clan vs Action discard), Withdraw Chieftain legality, and P
 
   // Verify legal Withdraw to Chieftain territory T1 works cleanly
   const sW = makeSeasonFixture(3, 703);
-  setTerritoryDef(sW, 'T0', 'territory.meadows');
-  setTerritoryDef(sW, 'T1', 'territory.valley');
+  setTerritoryDef(sW, 'T0', 'territory.hay_field');
+  setTerritoryDef(sW, 'T1', 'territory.rapids');
   sW.territories.T0.citadels = 0;
   sW.territories.T0.hasCapital = false;
   setClans(sW, 'T0', { [sW.players[0].color]: 2, [sW.players[1].color]: 2 });
   setClans(sW, 'T1', { [sW.players[0].color]: 2 }); // p0 is Chieftain of T1
-  sW.players[0].hand = ['action.warlord'];
+  sW.players[0].hand = ['action.sword_bearer'];
   let wNext = applyAction(sW, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.warlord', territoryId: 'T0' },
+    payload: { cardId: 'action.sword_bearer', territoryId: 'T0' },
   }).state;
   wNext = applyAction(wNext, 'p0', {
     type: 'CLASH_WITHDRAW',
@@ -377,99 +377,99 @@ test('Clash: Attack (clan vs Action discard), Withdraw Chieftain legality, and P
 });
 
 // ---------------------------------------------------------------------------
-// 5. Critical Edge Cases: Geis, The Dagda, Turn-End Timing, Zero-Clans, Mountains, Gates of Tír na nÓg
+// 5. Critical Edge Cases: Binding Spell, Ukko the Thunderer, Turn-End Timing, Zero-Clans, Fells, River of Tuonela
 // ---------------------------------------------------------------------------
 
-test('Geis cancels declared Action card ONLY, discards it, and prevents After-Season triggers', () => {
+test('Binding Spell cancels declared Action card ONLY, discards it, and prevents After-Season triggers', () => {
   const s = makeSeasonFixture(3, 801);
   const c0 = s.players[0].color;
   setClans(s, 'T0', { [c0]: 2 });
-  s.players[0].hand = ['action.new_clans', 'advantage.valley'];
-  s.players[1].hand = ['action.geis'];
+  s.players[0].hand = ['action.new_settlers', 'advantage.rapids'];
+  s.players[1].hand = ['action.binding_spell'];
 
-  // p0 declares New Clans -> Geis window opens with declaration summary
+  // p0 declares New Settlers -> Binding Spell window opens with declaration summary
   let next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.new_clans', territoryIds: ['T0', 'T0'] },
+    payload: { cardId: 'action.new_settlers', territoryIds: ['T0', 'T0'] },
   }).state;
   assert.equal(next.pending.kind, 'REACTION');
   assert.equal(next.pending.playerId, 'p1');
   assert.equal(next.reaction.trigger, 'COUNTER_PLAY');
-  assert.ok(next.reaction.declaredSummary.includes('New Clans'));
+  assert.ok(next.reaction.declaredSummary.includes('New Settlers'));
 
-  // p1 plays Geis -> New Clans is canceled & discarded; Valley MUST NOT trigger!
+  // p1 plays Binding Spell -> New Settlers is canceled & discarded; Rapids MUST NOT trigger!
   next = applyAction(next, 'p1', {
     type: 'REACT',
-    payload: { cardId: 'action.geis' },
+    payload: { cardId: 'action.binding_spell' },
   }).state;
-  assert.equal(next.territories.T0.clans[c0], 2, 'New Clans effect did NOT resolve');
-  assert.ok(next.actionDiscard.includes('action.new_clans'), 'Canceled card still discarded');
-  assert.equal(next.pending.kind, 'SEASON_TURN', 'Valley did NOT trigger for canceled Season card');
+  assert.equal(next.territories.T0.clans[c0], 2, 'New Settlers effect did NOT resolve');
+  assert.ok(next.actionDiscard.includes('action.new_settlers'), 'Canceled card still discarded');
+  assert.equal(next.pending.kind, 'SEASON_TURN', 'Rapids did NOT trigger for canceled Season card');
   assert.equal(next.pending.playerId, 'p1');
 
-  // Verify Geis CANNOT cancel an Epic Tale card (only The Dagda can!)
+  // Verify Binding Spell CANNOT cancel an Epic Tale card (only Ukko the Thunderer can!)
   const s2 = makeSeasonFixture(3, 802);
   setClans(s2, 'T0', { [s2.players[0].color]: 1 });
-  s2.players[0].hand = ['epic.children_of_dana'];
-  s2.players[1].hand = ['action.geis'];
+  s2.players[0].hand = ['epic.sampsa_sows_the_land'];
+  s2.players[1].hand = ['action.binding_spell'];
   const r2 = applyAction(s2, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'epic.children_of_dana', territoryId: 'T0' },
+    payload: { cardId: 'epic.sampsa_sows_the_land', territoryId: 'T0' },
   }).state;
-  assert.equal(r2.territories.T0.clans[s2.players[0].color], 2, 'Geis did NOT interrupt Epic Tale');
+  assert.equal(r2.territories.T0.clans[s2.players[0].color], 2, 'Binding Spell did NOT interrupt Epic Tale');
 });
 
-test('The Dagda cancels Epic Tale & Advantage cards; After-Season Triskel fires ONLY after Clash completes', () => {
+test('Ukko the Thunderer cancels Epic Tale & Advantage cards; After-Season Triskel fires ONLY after Clash completes', () => {
   const s = makeSeasonFixture(3, 803);
   const c0 = s.players[0].color;
   setClans(s, 'T0', { [c0]: 1 });
-  s.players[0].hand = ['epic.children_of_dana'];
-  s.players[1].hand = ['epic.the_dagda'];
+  s.players[0].hand = ['epic.sampsa_sows_the_land'];
+  s.players[1].hand = ['epic.ukko_the_thunderer'];
 
   let next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'epic.children_of_dana', territoryId: 'T0' },
+    payload: { cardId: 'epic.sampsa_sows_the_land', territoryId: 'T0' },
   }).state;
   assert.equal(next.pending.kind, 'REACTION');
   assert.equal(next.pending.playerId, 'p1');
   next = applyAction(next, 'p1', {
     type: 'REACT',
-    payload: { cardId: 'epic.the_dagda' },
+    payload: { cardId: 'epic.ukko_the_thunderer' },
   }).state;
-  assert.equal(next.territories.T0.clans[c0], 1, 'The Dagda canceled Epic Tale');
-  assert.ok(next.epicDiscard.includes('epic.children_of_dana'));
+  assert.equal(next.territories.T0.clans[c0], 1, 'Ukko the Thunderer canceled Epic Tale');
+  assert.ok(next.epicDiscard.includes('epic.sampsa_sows_the_land'));
 
   // Test "After you play a Season card" waits until AFTER Clash finishes!
   const sC = makeSeasonFixture(3, 804);
   const cc0 = sC.players[0].color;
   const cc1 = sC.players[1].color;
-  setTerritoryDef(sC, 'T0', 'territory.meadows');
-  setTerritoryDef(sC, 'T1', 'territory.valley');
+  setTerritoryDef(sC, 'T0', 'territory.hay_field');
+  setTerritoryDef(sC, 'T1', 'territory.rapids');
   sC.territories.T1.citadels = 0;
   sC.territories.T1.hasCapital = false;
   setClans(sC, 'T0', { [cc0]: 2 });
   setClans(sC, 'T1', { [cc1]: 1 });
-  sC.players[0].hand = ['action.conquest', 'advantage.valley'];
+  sC.players[0].hand = ['action.muster', 'advantage.rapids'];
 
   let nc = applyAction(sC, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.conquest', toTerritoryId: 'T1', fromTerritoryId: 'T0', amount: 2 },
+    payload: { cardId: 'action.muster', toTerritoryId: 'T1', fromTerritoryId: 'T0', amount: 2 },
   }).state;
-  assert.equal(nc.phase, 'CLASH', 'Clash started before Valley triggers');
+  assert.equal(nc.phase, 'CLASH', 'Clash started before Rapids triggers');
   assert.equal(nc.pending.kind, 'CLASH_MANEUVER');
 
-  // Resolve attack -> p1 loses last clan -> clash ends -> NOW Valley triggers in TURN_END!
+  // Resolve attack -> p1 loses last clan -> clash ends -> NOW Rapids triggers in TURN_END!
   nc = applyAction(nc, 'p0', { type: 'CLASH_ATTACK', payload: { targetPlayerId: 'p1' } }).state;
   assert.equal(nc.phase, 'SEASON');
   assert.equal(nc.pending.kind, 'REACTION');
   assert.equal(nc.pending.playerId, 'p0');
   assert.equal(nc.reaction.trigger, 'TURN_END');
-  assert.ok(getPlayerView(nc, 'p0').reaction.legalCardIds.includes('advantage.valley'));
+  assert.ok(getPlayerView(nc, 'p0').reaction.legalCardIds.includes('advantage.rapids'));
   nc = applyAction(nc, 'p0', {
     type: 'REACT',
-    payload: { cardId: 'advantage.valley', territoryId: 'T1' },
+    payload: { cardId: 'advantage.rapids', territoryId: 'T1' },
   }).state;
-  assert.equal(nc.territories.T1.clans[cc0], 3, 'Valley placed +1 clan AFTER clash finished');
+  assert.equal(nc.territories.T1.clans[cc0], 3, 'Rapids placed +1 clan AFTER clash finished');
 });
 
 test('Zero-Clans Recovery Rule discards 1 Deed, places 2 clans with no clash, then takes turn', () => {
@@ -503,84 +503,84 @@ test('Zero-Clans Recovery Rule discards 1 Deed, places 2 clans with no clash, th
   assert.equal(next.pending.playerId, 'p2');
 });
 
-test('Mountains entry penalty (clan vs Action vs Mountains Advantage) resolves BEFORE Clash', () => {
+test('Fells entry penalty (clan vs Action vs Fells Advantage) resolves BEFORE Clash', () => {
   const s = makeSeasonFixture(3, 806);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
-  setTerritoryDef(s, 'T0', 'territory.meadows');
-  setTerritoryDef(s, 'T1', 'territory.mountains');
+  setTerritoryDef(s, 'T0', 'territory.hay_field');
+  setTerritoryDef(s, 'T1', 'territory.fells');
   s.territories.T1.citadels = 0;
   s.territories.T1.hasCapital = false;
   setClans(s, 'T0', { [c0]: 1 });
   setClans(s, 'T1', { [c1]: 2 });
-  s.players[0].hand = ['action.conquest', 'action.bard'];
+  s.players[0].hand = ['action.muster', 'action.kantele_player'];
 
-  // Move 1 clan into Mountains -> Mountains toll prompts (Remove Clan vs Discard Action) BEFORE clash!
+  // Move 1 clan into Fells -> Fells toll prompts (Remove Clan vs Discard Action) BEFORE clash!
   let next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.conquest', toTerritoryId: 'T1', fromTerritoryId: 'T0', amount: 1 },
+    payload: { cardId: 'action.muster', toTerritoryId: 'T1', fromTerritoryId: 'T0', amount: 1 },
   }).state;
-  assert.equal(next.clash, null, 'Clash has NOT started yet while Mountains toll is pending');
+  assert.equal(next.clash, null, 'Clash has NOT started yet while Fells toll is pending');
   assert.equal(next.pending.kind, 'CHOICE');
-  assert.equal(next.pendingChoice.kind, 'MOUNTAINS_TOLL');
+  assert.equal(next.pendingChoice.kind, 'FELLS_TOLL');
 
-  // Choose REMOVE_CLAN -> moving clan dies -> 0 clans of p0 in Mountains -> NO clash!
+  // Choose REMOVE_CLAN -> moving clan dies -> 0 clans of p0 in Fells -> NO clash!
   const remPath = applyAction(next, 'p0', {
     type: 'RESOLVE_CHOICE',
     payload: { choice: 'REMOVE_CLAN' },
   }).state;
-  assert.equal(remPath.clash, null, 'No clash when moving clan was lost to Mountains');
+  assert.equal(remPath.clash, null, 'No clash when moving clan was lost to Fells');
   assert.equal(remPath.territories.T1.clans[c0] || 0, 0);
 
-  // Choose DISCARD_ACTION -> clan survives -> Clash starts in Mountains!
+  // Choose DISCARD_ACTION -> clan survives -> Clash starts in Fells!
   const discPath = applyAction(next, 'p0', {
     type: 'RESOLVE_CHOICE',
-    payload: { choice: 'DISCARD_ACTION', cardId: 'action.bard' },
+    payload: { choice: 'DISCARD_ACTION', cardId: 'action.kantele_player' },
   }).state;
   assert.equal(discPath.phase, 'CLASH');
   assert.equal(discPath.clash.territoryId, 'T1');
-  assert.ok(discPath.actionDiscard.includes('action.bard'));
+  assert.ok(discPath.actionDiscard.includes('action.kantele_player'));
 
-  // Test Mountains Advantage ignores penalty completely!
+  // Test Fells Advantage ignores penalty completely!
   const sAdv = makeSeasonFixture(3, 807);
-  setTerritoryDef(sAdv, 'T0', 'territory.meadows');
-  setTerritoryDef(sAdv, 'T1', 'territory.mountains');
+  setTerritoryDef(sAdv, 'T0', 'territory.hay_field');
+  setTerritoryDef(sAdv, 'T1', 'territory.fells');
   setClans(sAdv, 'T0', { [sAdv.players[0].color]: 2 });
   setClans(sAdv, 'T1', {});
-  sAdv.players[0].hand = ['action.conquest', 'advantage.mountains'];
+  sAdv.players[0].hand = ['action.muster', 'advantage.fells'];
   let nAdv = applyAction(sAdv, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.conquest', toTerritoryId: 'T1', fromTerritoryId: 'T0', amount: 2 },
+    payload: { cardId: 'action.muster', toTerritoryId: 'T1', fromTerritoryId: 'T0', amount: 2 },
   }).state;
   assert.equal(nAdv.pending.kind, 'REACTION');
-  assert.equal(nAdv.reaction.trigger, 'MOUNTAINS_ENTRY');
+  assert.equal(nAdv.reaction.trigger, 'FELLS_ENTRY');
   nAdv = applyAction(nAdv, 'p0', {
     type: 'REACT',
-    payload: { cardId: 'advantage.mountains' },
+    payload: { cardId: 'advantage.fells' },
   }).state;
-  assert.equal(nAdv.territories.T1.clans[sAdv.players[0].color], 2, 'Mountains Advantage prevented clan loss');
+  assert.equal(nAdv.territories.T1.clans[sAdv.players[0].color], 2, 'Fells Advantage prevented clan loss');
 });
 
-test('Gates of Tír na nÓg trigger removes 1 clan and draws 1 Epic Tale (plus Advantage extra draw)', () => {
+test('River of Tuonela trigger removes 1 clan and draws 1 Epic Tale (plus Advantage extra draw)', () => {
   const s = makeSeasonFixture(3, 808);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
-  setTerritoryDef(s, 'T0', 'territory.tir_na_nog');
+  setTerritoryDef(s, 'T0', 'territory.river_of_tuonela');
   setClans(s, 'T0', { [c0]: 2, [c1]: 1 });
-  s.players[0].hand = ['advantage.tir_na_nog'];
+  s.players[0].hand = ['advantage.river_of_tuonela'];
   s.players[1].hand = [];
   s.brennIndex = 0;
   s.direction = 1;
 
   triggerGatesOfTirNaNog(s, 'T0', [], null, { kind: 'START_SEASON_TURN' });
-  // p0 removed 1 clan and has Gates of Tír na nÓg Advantage -> prompted!
+  // p0 removed 1 clan and has River of Tuonela Advantage -> prompted!
   assert.equal(s.territories.T0.clans[c0], 1);
   assert.equal(s.pending.kind, 'REACTION');
   assert.equal(s.pending.playerId, 'p0');
 
   let next = applyAction(s, 'p0', {
     type: 'REACT',
-    payload: { cardId: 'advantage.tir_na_nog' },
+    payload: { cardId: 'advantage.river_of_tuonela' },
   }).state;
   assert.equal(next.pending.kind, 'CHOICE');
   assert.equal(next.pendingChoice.kind, 'CHOOSE_EPIC_KEEP');
@@ -596,43 +596,43 @@ test('Gates of Tír na nÓg trigger removes 1 clan and draws 1 Epic Tale (plus A
   assert.equal(next.players[1].hand.length, 1);
 });
 
-test('Battle Frenzy is only playable at the end of the Citadels step, and can stop a clash from ending', () => {
+test('Kullervo’s Rage is only playable at the end of the Citadels step, and can stop a clash from ending', () => {
   const s = makeSeasonFixture(3, 912);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
-  setTerritoryDef(s, 'T0', 'territory.meadows');
+  setTerritoryDef(s, 'T0', 'territory.hay_field');
   s.territories.T0.citadels = 1;
   s.territories.T0.hasCapital = false;
   setClans(s, 'T0', { [c0]: 2, [c1]: 1 });
-  s.players[0].hand = ['action.warlord', 'epic.battle_frenzy'];
+  s.players[0].hand = ['action.sword_bearer', 'epic.kullervos_rage'];
   s.players[1].hand = [];
 
   let n = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.warlord', territoryId: 'T0' },
+    payload: { cardId: 'action.sword_bearer', territoryId: 'T0' },
   }).state;
-  // p1 hides its only clan; without Battle Frenzy the clash would end here.
+  // p1 hides its only clan; without Kullervo’s Rage the clash would end here.
   n = applyAction(n, 'p1', { type: 'CLASH_SHELTER', payload: { shelter: true, count: 1 } }).state;
   assert.equal(n.pending.kind, 'REACTION');
   assert.equal(n.reaction.trigger, 'CITADELS_END');
-  n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.battle_frenzy' } }).state;
+  n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.kullervos_rage' } }).state;
   assert.ok(n.clash, 'clash continues with the clan forced out');
   assert.equal(n.clash.sheltered[c1] || 0, 0);
   assert.equal(n.pending.kind, 'CLASH_MANEUVER');
   assert.equal(n.pending.playerId, 'p0');
 });
 
-test('Gates of Tír na nÓg triggers when the Flock of Crows changes direction, not on Night alone', () => {
+test('River of Tuonela triggers when the Cranes changes direction, not on Night alone', () => {
   const s = makeSeasonFixture(3, 913);
   const c0 = s.players[0].color;
-  setTerritoryDef(s, 'T0', 'territory.tir_na_nog');
+  setTerritoryDef(s, 'T0', 'territory.river_of_tuonela');
   setClans(s, 'T0', { [c0]: 2 });
-  s.players[0].hand = ['epic.the_morrigan'];
+  s.players[0].hand = ['epic.louhi_of_the_north'];
   s.direction = -1;
-  // The Morrigan reverses turn order -> Gates fires for p0 (2 -> 1 clan, +1 Epic Tale).
+  // Louhi of the North reverses turn order -> Gates fires for p0 (2 -> 1 clan, +1 Epic Tale).
   const n = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'epic.the_morrigan', reverseOrder: true, skipClash: true },
+    payload: { cardId: 'epic.louhi_of_the_north', reverseOrder: true, skipClash: true },
   }).state;
   assert.equal(n.direction, 1);
   assert.equal(n.territories.T0.clans[c0], 1);
@@ -643,10 +643,10 @@ test('End-of-Season cleanup: discard Actions, keep Epics, return non-Chieftain A
   const s = makeSeasonFixture(3, 809);
   const c0 = s.players[0].color;
   const c1 = s.players[1].color;
-  setTerritoryDef(s, 'T0', 'territory.valley');
-  setClans(s, 'T0', { [c1]: 3 }); // p1 is Chieftain of Valley, NOT p0!
+  setTerritoryDef(s, 'T0', 'territory.rapids');
+  setClans(s, 'T0', { [c1]: 3 }); // p1 is Chieftain of Rapids, NOT p0!
   s.territories.T0.hasFestival = true;
-  s.players[0].hand = ['action.bard', 'epic.eriu', 'advantage.valley'];
+  s.players[0].hand = ['action.kantele_player', 'epic.mielikkis_blessing', 'advantage.rapids'];
   s.consecutivePasses = 2;
   s.currentPlayerIndex = 0;
   s.pending = { kind: 'SEASON_TURN', playerId: 'p0' };
@@ -655,18 +655,18 @@ test('End-of-Season cleanup: discard Actions, keep Epics, return non-Chieftain A
   const next = applyAction(s, 'p0', { type: 'PASS', payload: {} }).state;
   assert.equal(next.round, 2);
   assert.equal(next.territories.T0.hasFestival, false, 'Festival removed at end of Season');
-  assert.ok(next.players[0].hand.includes('epic.eriu'), 'Epic Tale kept across rounds');
-  assert.ok(!next.players[0].hand.includes('advantage.valley'), 'Non-chieftain Advantage returned');
-  assert.ok(next.players[1].hand.includes('advantage.valley'), 'New Chieftain p1 took Valley Advantage');
+  assert.ok(next.players[0].hand.includes('epic.mielikkis_blessing'), 'Epic Tale kept across rounds');
+  assert.ok(!next.players[0].hand.includes('advantage.rapids'), 'Non-chieftain Advantage returned');
+  assert.ok(next.players[1].hand.includes('advantage.rapids'), 'New Chieftain p1 took Rapids Advantage');
 
   // Empty Epic Tale deck reshuffles face-up discard cleanly
   const sEmpty = makeSeasonFixture(3, 810);
   sEmpty.epicDeck = [];
-  sEmpty.epicDiscard = ['epic.eriu', 'epic.balors_eye'];
-  sEmpty.players[0].hand = ['action.bard'];
+  sEmpty.epicDiscard = ['epic.mielikkis_blessing', 'epic.louhis_plague'];
+  sEmpty.players[0].hand = ['action.kantele_player'];
   const afterDraw = applyAction(sEmpty, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'action.bard' },
+    payload: { cardId: 'action.kantele_player' },
   }).state;
   assert.equal(afterDraw.players[0].hand.length, 1, 'Drew from reshuffled Epic discard');
   assert.equal(afterDraw.epicDiscard.length, 0);
@@ -678,111 +678,111 @@ test('End-of-Season cleanup: discard Actions, keep Epics, return non-Chieftain A
 
 test('Every single Action, Advantage, and Epic Tale card executes cleanly with legal effects', () => {
   // --- Action cards ---
-  // Druid cannot be played as last Action card
+  // Sage cannot be played as last Action card
   {
     const s = makeSeasonFixture(3, 901);
-    s.players[0].hand = ['action.druid'];
-    s.actionDiscard = ['action.bard'];
+    s.players[0].hand = ['action.sage'];
+    s.actionDiscard = ['action.kantele_player'];
     assert.throws(
-      () => applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.druid', pickCardId: 'action.bard' } }),
+      () => applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.sage', pickCardId: 'action.kantele_player' } }),
       /cannot be played/
     );
-    s.players[0].hand = ['action.druid', 'action.new_clans'];
+    s.players[0].hand = ['action.sage', 'action.new_settlers'];
     const n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.druid', pickCardId: 'action.bard' },
+      payload: { cardId: 'action.sage', pickCardId: 'action.kantele_player' },
     }).state;
-    assert.ok(n.players[0].hand.includes('action.bard'));
+    assert.ok(n.players[0].hand.includes('action.kantele_player'));
   }
 
-  // Citadel (cannot build in Swamp; takes Advantage card when built)
+  // Citadel (cannot build in Mire; takes Advantage card when built)
   {
     const s = makeSeasonFixture(3, 902);
-    setTerritoryDef(s, 'T0', 'territory.swamp');
-    setTerritoryDef(s, 'T1', 'territory.meadows');
+    setTerritoryDef(s, 'T0', 'territory.mire');
+    setTerritoryDef(s, 'T1', 'territory.hay_field');
     setClans(s, 'T0', { [s.players[0].color]: 1 });
     setClans(s, 'T1', { [s.players[0].color]: 1 });
-    s.players[0].hand = ['action.citadel'];
+    s.players[0].hand = ['action.build_hillfort'];
     assert.throws(
-      () => applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.citadel', territoryId: 'T0' } }),
-      /Swamp/
+      () => applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.build_hillfort', territoryId: 'T0' } }),
+      /Mire/
     );
     const n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.citadel', territoryId: 'T1' },
+      payload: { cardId: 'action.build_hillfort', territoryId: 'T1' },
     }).state;
     assert.equal(n.territories.T1.citadels, 1);
-    assert.ok(n.players[0].hand.includes('advantage.meadows'));
+    assert.ok(n.players[0].hand.includes('advantage.hay_field'));
   }
 
-  // Craftsmen & Peasants, Sanctuary, Exploration, Emissaries, New Alliance, Master Craftsman, Scouts & Spies, Migration
+  // Talkoot, Sanctuary, Into the Wild, Ski Runner, Wedding Guests, Forge Hand, Trackers, Migration
   {
     const s = makeSeasonFixture(4, 903);
     const c0 = s.players[0].color;
     const c1 = s.players[1].color;
-    setTerritoryDef(s, 'T0', 'territory.meadows');
-    setTerritoryDef(s, 'T1', 'territory.valley');
+    setTerritoryDef(s, 'T0', 'territory.hay_field');
+    setTerritoryDef(s, 'T1', 'territory.rapids');
     s.territories.T0.citadels = 2;
     s.territories.T0.hasCapital = false;
     setClans(s, 'T0', { [c0]: 2, [c1]: 2 });
     setClans(s, 'T1', { [c1]: 2 });
 
-    // Craftsmen & Peasants
-    s.players[0].hand = ['action.craftsmen_peasants'];
-    let n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.craftsmen_peasants' } }).state;
+    // Talkoot
+    s.players[0].hand = ['action.talkoot'];
+    let n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.talkoot' } }).state;
     assert.equal(n.territories.T0.clans[c0], 4);
 
-    // New Alliance (replace opponent clan where opp has 2+)
-    s.players[0].hand = ['action.new_alliance'];
+    // Wedding Guests (replace opponent clan where opp has 2+)
+    s.players[0].hand = ['action.wedding_guests'];
     n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.new_alliance', territoryId: 'T0', mode: 'REPLACE', targetColor: c1 },
+      payload: { cardId: 'action.wedding_guests', territoryId: 'T0', mode: 'REPLACE', targetColor: c1 },
     }).state;
     assert.equal(n.territories.T0.clans[c0], 3);
     assert.equal(n.territories.T0.clans[c1], 1);
 
-    // Emissaries (moves 1 clan into enemy territory WITHOUT clash!)
-    s.players[0].hand = ['action.emissaries'];
+    // Ski Runner (moves 1 clan into enemy territory WITHOUT clash!)
+    s.players[0].hand = ['action.ski_runner'];
     n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.emissaries', fromTerritoryId: 'T0', toTerritoryId: 'T1' },
+      payload: { cardId: 'action.ski_runner', fromTerritoryId: 'T0', toTerritoryId: 'T1' },
     }).state;
-    assert.equal(n.clash, null, 'Emissaries never initiates a clash');
+    assert.equal(n.clash, null, 'Ski Runner never initiates a clash');
     assert.equal(n.territories.T1.clans[c0], 1);
 
     // Sanctuary
     const beforeSanct = s.territories.T0.sanctuaries;
-    s.players[0].hand = ['action.sanctuary'];
+    s.players[0].hand = ['action.hallow_grove'];
     n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.sanctuary', territoryId: 'T0' },
+      payload: { cardId: 'action.hallow_grove', territoryId: 'T0' },
     }).state;
     assert.equal(n.territories.T0.sanctuaries, beforeSanct + 1);
     assert.equal(n.players[0].hand.length, 1);
 
-    // Exploration (adds new tile touching >= 2 existing tiles + places 1 clan)
-    s.players[0].hand = ['action.exploration'];
-    n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.exploration' } }).state;
+    // Into the Wild (adds new tile touching >= 2 existing tiles + places 1 clan)
+    s.players[0].hand = ['action.into_the_wild'];
+    n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.into_the_wild' } }).state;
     assert.equal(Object.keys(n.territories).length, 5);
     assert.ok(n.territories.T4.adjacent.length >= 2, 'Explored tile touches >= 2 existing tiles');
 
-    // Scouts & Spies (reveals opponent Actions privately)
-    s.players[0].hand = ['action.scouts_spies'];
-    s.players[1].hand = ['action.bard'];
+    // Trackers (reveals opponent Actions privately)
+    s.players[0].hand = ['action.trackers'];
+    s.players[1].hand = ['action.kantele_player'];
     n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.scouts_spies', targetPlayerId: 'p1' },
+      payload: { cardId: 'action.trackers', targetPlayerId: 'p1' },
     }).state;
     assert.equal(n.players[0].revealedInfo.length, 1);
-    assert.deepEqual(n.players[0].revealedInfo[0].cardIds, ['action.bard']);
+    assert.deepEqual(n.players[0].revealedInfo[0].cardIds, ['action.kantele_player']);
 
-    // Master Craftsman Season half
-    s.players[0].hand = ['action.master_craftsman', 'action.festival'];
+    // Forge Hand Season half
+    s.players[0].hand = ['action.forge_hand', 'action.juhannus'];
     n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.master_craftsman', discardCardId: 'action.festival' },
+      payload: { cardId: 'action.forge_hand', discardCardId: 'action.juhannus' },
     }).state;
-    assert.ok(n.actionDiscard.includes('action.festival'));
+    assert.ok(n.actionDiscard.includes('action.juhannus'));
     assert.equal(n.players[0].hand.length, 1);
   }
 
@@ -791,44 +791,44 @@ test('Every single Action, Advantage, and Epic Tale card executes cleanly with l
     const s = makeSeasonFixture(3, 904);
     const c0 = s.players[0].color;
     const c1 = s.players[1].color;
-    setTerritoryDef(s, 'T0', 'territory.plains');
-    setTerritoryDef(s, 'T1', 'territory.lost_vale');
-    setTerritoryDef(s, 'T2', 'territory.stone_circle');
+    setTerritoryDef(s, 'T0', 'territory.open_fields');
+    setTerritoryDef(s, 'T1', 'territory.hidden_lake');
+    setTerritoryDef(s, 'T2', 'territory.rock_paintings');
     setClans(s, 'T0', { [c0]: 2 });
     setClans(s, 'T1', {});
     setClans(s, 'T2', { [c0]: 2, [c1]: 1 });
 
-    // Moor (free look on your turn — turn does NOT end!)
-    s.players[0].hand = ['advantage.moor', 'advantage.swamp'];
-    s.players[1].hand = ['epic.eriu'];
+    // Pine Heath (free look on your turn — turn does NOT end!)
+    s.players[0].hand = ['advantage.pine_heath', 'advantage.mire'];
+    s.players[1].hand = ['epic.mielikkis_blessing'];
     let n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'advantage.moor', targetPlayerId: 'p1' },
+      payload: { cardId: 'advantage.pine_heath', targetPlayerId: 'p1' },
     }).state;
-    assert.equal(n.pending.playerId, 'p0', 'Moor is a free action — still p0 turn');
-    assert.equal(n.players[0].revealedInfo[0].cardIds[0], 'epic.eriu');
+    assert.equal(n.pending.playerId, 'p0', 'Pine Heath is a free action — still p0 turn');
+    assert.equal(n.players[0].revealedInfo[0].cardIds[0], 'epic.mielikkis_blessing');
 
-    // Swamp (no-op stall) + Cove + Salt Mine + Lost Vale on TURN_END
-    n.players[0].hand = ['advantage.swamp', 'advantage.cove', 'advantage.salt_mine', 'advantage.lost_vale', 'action.festival'];
-    n.players[1].hand = ['action.bard'];
-    n.setAsideActionCard = 'action.citadel';
-    n = applyAction(n, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'advantage.swamp' } }).state;
+    // Mire (no-op stall) + Archipelago + Tar Kiln + Hidden Lake on TURN_END
+    n.players[0].hand = ['advantage.mire', 'advantage.archipelago', 'advantage.tar_kiln', 'advantage.hidden_lake', 'action.juhannus'];
+    n.players[1].hand = ['action.kantele_player'];
+    n.setAsideActionCard = 'action.build_hillfort';
+    n = applyAction(n, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'advantage.mire' } }).state;
     assert.equal(n.pending.kind, 'REACTION');
     assert.equal(n.reaction.trigger, 'TURN_END');
-    // Trigger Cove (opens CHOOSE_ACTION_SWAP because p0 now holds 2 Action cards!)
-    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'advantage.cove' } }).state;
+    // Trigger Archipelago (opens CHOOSE_ACTION_SWAP because p0 now holds 2 Action cards!)
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'advantage.archipelago' } }).state;
     assert.equal(n.pendingChoice.kind, 'CHOOSE_ACTION_SWAP');
     n = applyAction(n, 'p0', {
       type: 'RESOLVE_CHOICE',
       payload: { cardId: n.pendingChoice.actionCardIds[0] },
     }).state;
-    // Trigger Lost Vale
-    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'advantage.lost_vale' } }).state;
-    assert.equal(n.territories.T1.clans[c0], 1, 'Lost Vale pulled 1 clan without clash');
-    // Trigger Salt Mine
+    // Trigger Hidden Lake
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'advantage.hidden_lake' } }).state;
+    assert.equal(n.territories.T1.clans[c0], 1, 'Hidden Lake pulled 1 clan without clash');
+    // Trigger Tar Kiln
     n = applyAction(n, 'p0', {
       type: 'REACT',
-      payload: { cardId: 'advantage.salt_mine', targetPlayerId: 'p1' },
+      payload: { cardId: 'advantage.tar_kiln', targetPlayerId: 'p1' },
     }).state;
     assert.equal(n.pendingChoice.kind, 'CHOOSE_ACTION_SWAP');
     n = applyAction(n, 'p0', {
@@ -836,48 +836,48 @@ test('Every single Action, Advantage, and Epic Tale card executes cleanly with l
       payload: { cardId: n.pendingChoice.actionCardIds[0] },
     }).state;
 
-    // Forest + Stone Circle + Master Craftsman Triskel after Epic Tale
+    // Forest + Rock Paintings + Forge Hand Triskel after Epic Tale
     const sE = makeSeasonFixture(3, 905);
-    setTerritoryDef(sE, 'T0', 'territory.stone_circle');
+    setTerritoryDef(sE, 'T0', 'territory.rock_paintings');
     setClans(sE, 'T0', { [sE.players[0].color]: 2 });
-    sE.players[0].hand = ['epic.children_of_dana', 'advantage.forest', 'advantage.stone_circle', 'advantage.meadows'];
+    sE.players[0].hand = ['epic.sampsa_sows_the_land', 'advantage.spruce_wood', 'advantage.rock_paintings', 'advantage.hay_field'];
     let nE = applyAction(sE, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'epic.children_of_dana', territoryId: 'T0' },
+      payload: { cardId: 'epic.sampsa_sows_the_land', territoryId: 'T0' },
     }).state;
     assert.equal(nE.pending.kind, 'REACTION');
-    // Play Forest -> triggers Meadows!
-    nE = applyAction(nE, 'p0', { type: 'REACT', payload: { cardId: 'advantage.forest' } }).state;
+    // Play Forest -> triggers Hay Field!
+    nE = applyAction(nE, 'p0', { type: 'REACT', payload: { cardId: 'advantage.spruce_wood' } }).state;
     assert.equal(nE.reaction.trigger, 'EPIC_DRAW_MODIFIER');
-    nE = applyAction(nE, 'p0', { type: 'REACT', payload: { cardId: 'advantage.meadows' } }).state;
+    nE = applyAction(nE, 'p0', { type: 'REACT', payload: { cardId: 'advantage.hay_field' } }).state;
     assert.equal(nE.pendingChoice.kind, 'CHOOSE_EPIC_KEEP');
     nE = applyAction(nE, 'p0', {
       type: 'RESOLVE_CHOICE',
       payload: { cardId: nE.pendingChoice.cards[0] },
     }).state;
-    // Back in TURN_END reaction -> play Stone Circle to reclaim Children of Dana!
+    // Back in TURN_END reaction -> play Rock Paintings to reclaim Sampsa Sows the Land!
     assert.equal(nE.pending.kind, 'REACTION');
-    nE = applyAction(nE, 'p0', { type: 'REACT', payload: { cardId: 'advantage.stone_circle' } }).state;
-    assert.ok(nE.players[0].hand.includes('epic.children_of_dana'));
+    nE = applyAction(nE, 'p0', { type: 'REACT', payload: { cardId: 'advantage.rock_paintings' } }).state;
+    assert.ok(nE.players[0].hand.includes('epic.sampsa_sows_the_land'));
 
-    // Misty Lands & Plains Advantage
+    // Foggy Lake & Open Fields Advantage
     const sMP = makeSeasonFixture(3, 906);
-    setTerritoryDef(sMP, 'T0', 'territory.plains');
-    setTerritoryDef(sMP, 'T1', 'territory.valley');
+    setTerritoryDef(sMP, 'T0', 'territory.open_fields');
+    setTerritoryDef(sMP, 'T1', 'territory.rapids');
     setClans(sMP, 'T0', { [sMP.players[0].color]: 2 });
     setClans(sMP, 'T1', {});
-    sMP.players[0].hand = ['advantage.plains'];
+    sMP.players[0].hand = ['advantage.open_fields'];
     let nMP = applyAction(sMP, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'advantage.plains', toTerritoryId: 'T1', amount: 1 },
+      payload: { cardId: 'advantage.open_fields', toTerritoryId: 'T1', amount: 1 },
     }).state;
     assert.equal(nMP.territories.T1.clans[sMP.players[0].color], 1);
 
     const sML = makeSeasonFixture(3, 907);
-    sML.players[0].hand = ['advantage.misty_lands', 'action.bard', 'action.festival'];
+    sML.players[0].hand = ['advantage.foggy_lake', 'action.kantele_player', 'action.juhannus'];
     let nML = applyAction(sML, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'advantage.misty_lands', cardIds: ['action.bard', 'action.festival'] },
+      payload: { cardId: 'advantage.foggy_lake', cardIds: ['action.kantele_player', 'action.juhannus'] },
     }).state;
     assert.equal(nML.pendingChoice.kind, 'CHOOSE_EPIC_KEEP');
     assert.equal(nML.pendingChoice.cards.length, 2);
@@ -885,84 +885,84 @@ test('Every single Action, Advantage, and Epic Tale card executes cleanly with l
 
   // --- Key Epic Tale & Clash Triskel cards ---
   {
-    // Highlands + Iron Mine + Hills + Dagda's Club + Diarmuid & Gráinne + Dagda's Cauldron + Streng's Resolve + Raid + Bard + Lug's Spear + Battle Frenzy + Battle of Moytura + Tale of Cúchulain + Ogma's Eloquence + The Fianna + Warlord Triskel
+    // Esker + Bog Iron Works + Birch Hill + Ilmarinen’s Armour + Diarmuid & Gráinne + Lemminkäinen’s Mother + Lemminkäinen’s Boast + Raid + Kantele Player + Sung into the Swamp + Kullervo’s Rage + Battle of Moytura + Lemminkäinen’s Duel + Väinämöinen’s Word + Lemminkäinen’s Skis + Sword Bearer Triskel
     const s = makeSeasonFixture(4, 910);
     const c0 = s.players[0].color;
     const c1 = s.players[1].color;
-    setTerritoryDef(s, 'T0', 'territory.highlands');
-    setTerritoryDef(s, 'T1', 'territory.meadows');
+    setTerritoryDef(s, 'T0', 'territory.esker');
+    setTerritoryDef(s, 'T1', 'territory.hay_field');
     s.territories.T0.citadels = 1;
     s.territories.T0.hasCapital = false;
     setClans(s, 'T0', { [c0]: 2, [c1]: 2 });
     setClans(s, 'T1', { [c0]: 2, [c1]: 1 });
-    s.players[0].hand = ['action.warlord', 'advantage.iron_mine', 'epic.battle_frenzy', 'epic.strengs_resolve', 'action.raid', 'action.bard'];
-    s.players[1].hand = ['advantage.highlands', 'epic.dagdas_cauldron', 'epic.ogmas_eloquence', 'action.festival'];
+    s.players[0].hand = ['action.sword_bearer', 'advantage.bog_iron_works', 'epic.kullervos_rage', 'epic.lemminkainens_boast', 'action.ambush', 'action.kantele_player'];
+    s.players[1].hand = ['advantage.esker', 'epic.lemminkainens_mother', 'epic.vainamoinens_word', 'action.juhannus'];
 
     let n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.warlord', territoryId: 'T0' },
+      payload: { cardId: 'action.sword_bearer', territoryId: 'T0' },
     }).state;
     // p1 shelters 1 clan
     n = applyAction(n, 'p1', { type: 'CLASH_SHELTER', payload: { shelter: true, count: 1 } }).state;
-    // End of Citadels step: p0 plays Battle Frenzy -> forces p1's sheltered clan out!
+    // End of Citadels step: p0 plays Kullervo’s Rage -> forces p1's sheltered clan out!
     assert.equal(n.pending.kind, 'REACTION');
     assert.equal(n.reaction.trigger, 'CITADELS_END');
-    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.battle_frenzy' } }).state;
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.kullervos_rage' } }).state;
     assert.equal(n.clash.sheltered[c1] || 0, 0);
-    // Highlands RESOLUTION_START reaction -> p1 chooses p0 to go first (so we test Attack)
+    // Esker RESOLUTION_START reaction -> p1 chooses p0 to go first (so we test Attack)
     assert.equal(n.pending.kind, 'REACTION');
     assert.equal(n.reaction.trigger, 'RESOLUTION_START');
     n = applyAction(n, 'p1', {
       type: 'REACT',
-      payload: { cardId: 'advantage.highlands', targetPlayerId: 'p0' },
+      payload: { cardId: 'advantage.esker', targetPlayerId: 'p0' },
     }).state;
-    // p0 attacks p1 with Iron Mine -> p1 answers with Dagda's Cauldron!
+    // p0 attacks p1 with Bog Iron Works -> p1 answers with Lemminkäinen’s Mother!
     n = applyAction(n, 'p0', {
       type: 'CLASH_ATTACK',
       payload: { targetPlayerId: 'p1', useIronMine: true },
     }).state;
     n = applyAction(n, 'p1', {
       type: 'ATTACK_RESPONSE',
-      payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.dagdas_cauldron' },
+      payload: { choice: 'PLAY_TRISKEL', cardId: 'epic.lemminkainens_mother' },
     }).state;
     assert.equal(n.clash.cauldronColor, c1);
     assert.equal(n.clash.cauldronCount, 1);
-    // AFTER_ATTACK -> p0 plays Streng's Resolve (+1 Deed) + Bard (+1 Deed) + Raid!
+    // AFTER_ATTACK -> p0 plays Lemminkäinen’s Boast (+1 Deed) + Kantele Player (+1 Deed) + Raid!
     assert.equal(n.pending.kind, 'REACTION');
     assert.equal(n.reaction.trigger, 'AFTER_ATTACK');
-    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.strengs_resolve' } }).state;
-    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'action.bard' } }).state;
-    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'action.raid' } }).state;
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'epic.lemminkainens_boast' } }).state;
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'action.kantele_player' } }).state;
+    n = applyAction(n, 'p0', { type: 'REACT', payload: { cardId: 'action.ambush' } }).state;
     assert.equal(n.players[0].deeds, 2);
-    // p1 plays Ogma's Eloquence -> clash ends immediately and Dagda's Cauldron returns clan!
+    // p1 plays Väinämöinen’s Word -> clash ends immediately and Lemminkäinen’s Mother returns clan!
     if (n.clash && n.pending.playerId === 'p1') {
       n = applyAction(n, 'p1', {
         type: 'CLASH_TRISKEL',
-        payload: { cardId: 'epic.ogmas_eloquence' },
+        payload: { cardId: 'epic.vainamoinens_word' },
       }).state;
       assert.equal(n.clash, null);
-      assert.ok(n.territories.T0.clans[c1] >= 1, "Dagda's Cauldron returned saved clan");
+      assert.ok(n.territories.T0.clans[c1] >= 1, "Lemminkäinen’s Mother returned saved clan");
     }
   }
 
   // Test all remaining Season Epic Tales smoke execution
   const remainingEpics = [
-    'epic.eriu',
-    'epic.kernunos_sanctuary',
-    'epic.the_otherworld',
-    'epic.balors_eye',
-    'epic.deirdres_beauty',
-    'epic.dagdas_harp',
-    'epic.tuans_memory',
-    'epic.the_morrigan',
-    'epic.champions_share',
-    'epic.stone_of_fal',
-    'epic.tailtus_land',
-    'epic.breas_tyranny',
-    'epic.manannans_horses',
-    'epic.children_of_dana',
-    'epic.maeves_wealth',
-    'epic.nuada_silverhand',
+    'epic.mielikkis_blessing',
+    'epic.tapios_grove',
+    'epic.the_sampo',
+    'epic.louhis_plague',
+    'epic.maiden_of_pohjola',
+    'epic.vainamoinens_kantele',
+    'epic.antero_vipunen',
+    'epic.louhi_of_the_north',
+    'epic.wedding_at_pohjola',
+    'epic.the_great_oak',
+    'epic.the_world_egg',
+    'epic.hiisis_elk',
+    'epic.the_copper_boat',
+    'epic.sampsa_sows_the_land',
+    'epic.the_golden_bride',
+    'epic.vainamoinens_return',
   ];
   for (const epicId of remainingEpics) {
     const s = makeSeasonFixture(3, 950);
@@ -972,43 +972,43 @@ test('Every single Action, Advantage, and Epic Tale card executes cleanly with l
     s.territories.T1.sanctuaries = 0;
     setClans(s, 'T0', { [c0]: 3, [c1]: 1 });
     setClans(s, 'T1', { [c0]: 1, [c1]: 1 });
-    s.players[0].hand = [epicId, 'epic.eriu'];
-    s.players[1].hand = ['action.bard', 'epic.balors_eye'];
-    s.players[2].hand = ['action.citadel'];
-    s.setAsideActionCard = 'action.new_clans';
+    s.players[0].hand = [epicId, 'epic.mielikkis_blessing'];
+    s.players[1].hand = ['action.kantele_player', 'epic.louhis_plague'];
+    s.players[2].hand = ['action.build_hillfort'];
+    s.setAsideActionCard = 'action.new_settlers';
     const res = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: epicId } });
     assert.ok(res.state, `${epicId} resolved cleanly`);
   }
 
-  // Test Oengus's Ploy, Lug Samildanach, Cathbad's Word, Tale of Cúchulain, Lug's Spear, The Fianna, Battle of Moytura, Hills, Dagda's Club, Diarmuid & Gráinne
+  // Test Joukahainen’s Challenge, Ilmarinen the Smith, The Bleeding Brush, Lemminkäinen’s Duel, Sung into the Swamp, Lemminkäinen’s Skis, Battle of Moytura, Birch Hill, Ilmarinen’s Armour, Diarmuid & Gráinne
   {
     const s = makeSeasonFixture(3, 980);
     setClans(s, 'T0', { [s.players[0].color]: 2 });
-    s.players[0].hand = ['action.new_clans'];
-    s.players[1].hand = ['epic.lug_samildanach'];
-    s.players[2].hand = ['epic.oengus_ploy'];
+    s.players[0].hand = ['action.new_settlers'];
+    s.players[1].hand = ['epic.ilmarinen_the_smith'];
+    s.players[2].hand = ['epic.joukahainens_challenge'];
     let n = applyAction(s, 'p0', {
       type: 'PLAY_CARD',
-      payload: { cardId: 'action.new_clans', territoryId: 'T0' },
+      payload: { cardId: 'action.new_settlers', territoryId: 'T0' },
     }).state;
-    n = applyAction(n, 'p1', { type: 'REACT', payload: { cardId: 'epic.lug_samildanach' } }).state;
-    assert.ok(n.players[1].hand.includes('action.new_clans'), 'Lug Samildanach took resolved Action card');
-    n = applyAction(n, 'p2', { type: 'REACT', payload: { cardId: 'epic.oengus_ploy' } }).state;
-    assert.equal(n.pending.playerId, 'p2', "Oengus's Ploy granted next turn to p2");
+    n = applyAction(n, 'p1', { type: 'REACT', payload: { cardId: 'epic.ilmarinen_the_smith' } }).state;
+    assert.ok(n.players[1].hand.includes('action.new_settlers'), 'Ilmarinen the Smith took resolved Action card');
+    n = applyAction(n, 'p2', { type: 'REACT', payload: { cardId: 'epic.joukahainens_challenge' } }).state;
+    assert.equal(n.pending.playerId, 'p2', "Joukahainen’s Challenge granted next turn to p2");
   }
 });
 
 test('End-of-turn reactions are offered after cards whose effect finishes the turn itself', () => {
-  for (const cardId of ['action.bard', 'action.sanctuary', 'action.master_craftsman', 'action.emissaries', 'action.new_clans']) {
+  for (const cardId of ['action.kantele_player', 'action.hallow_grove', 'action.forge_hand', 'action.ski_runner', 'action.new_settlers']) {
     const s = makeSeasonFixture(3, 980);
     for (const p of s.players) p.hand = [];
     setClans(s, 'T0', { [s.players[0].color]: 2 });
-    s.players[0].hand = [cardId, 'action.citadel'];
-    s.players[1].hand = ['epic.lug_samildanach'];
+    s.players[0].hand = [cardId, 'action.build_hillfort'];
+    s.players[1].hand = ['epic.ilmarinen_the_smith'];
     const n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId } }).state;
-    assert.equal(n.pending.kind, 'REACTION', `Lug Samildanach is offered after ${cardId}`);
+    assert.equal(n.pending.kind, 'REACTION', `Ilmarinen the Smith is offered after ${cardId}`);
     assert.equal(n.pending.playerId, 'p1');
-    const taken = applyAction(n, 'p1', { type: 'REACT', payload: { cardId: 'epic.lug_samildanach' } }).state;
+    const taken = applyAction(n, 'p1', { type: 'REACT', payload: { cardId: 'epic.ilmarinen_the_smith' } }).state;
     assert.ok(taken.players[1].hand.includes(cardId));
   }
 });
@@ -1016,13 +1016,13 @@ test('End-of-turn reactions are offered after cards whose effect finishes the tu
 test('An Epic Tale that draws cards is never reshuffled into its own draw', () => {
   const s = makeSeasonFixture(3, 981);
   for (const p of s.players) p.hand = [];
-  s.players[0].hand = ['epic.tuans_memory'];
+  s.players[0].hand = ['epic.antero_vipunen'];
   s.epicDeck = [];
-  s.epicDiscard = ['epic.eriu', 'epic.balors_eye'];
-  const n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.tuans_memory' } }).state;
+  s.epicDiscard = ['epic.mielikkis_blessing', 'epic.louhis_plague'];
+  const n = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.antero_vipunen' } }).state;
   assert.equal(n.pendingChoice.kind, 'CHOOSE_EPIC_KEEP');
-  assert.deepEqual([...n.pendingChoice.cards].sort(), ['epic.balors_eye', 'epic.eriu']);
-  assert.deepEqual(n.epicDiscard, ['epic.tuans_memory']);
+  assert.deepEqual([...n.pendingChoice.cards].sort(), ['epic.louhis_plague', 'epic.mielikkis_blessing']);
+  assert.deepEqual(n.epicDiscard, ['epic.antero_vipunen']);
 });
 
 // ---------------------------------------------------------------------------
@@ -1078,18 +1078,18 @@ test('Multiplayer readiness: JSON round-trip, deterministic seeded replay, stric
 
   // Season redaction audit: opponents' Action & Epic Tale cards NEVER appear in p0's view!
   const sSeason = makeSeasonFixture(3, 8888);
-  sSeason.players[0].hand = ['action.bard'];
-  sSeason.players[1].hand = ['action.geis', 'epic.the_dagda'];
-  sSeason.players[2].hand = ['action.warlord', 'epic.balors_eye'];
-  sSeason.setAsideActionCard = 'action.citadel';
+  sSeason.players[0].hand = ['action.kantele_player'];
+  sSeason.players[1].hand = ['action.binding_spell', 'epic.ukko_the_thunderer'];
+  sSeason.players[2].hand = ['action.sword_bearer', 'epic.louhis_plague'];
+  sSeason.setAsideActionCard = 'action.build_hillfort';
 
   const viewSeasonP0 = getPlayerView(sSeason, 'p0');
   const seasonJson = JSON.stringify(viewSeasonP0);
-  assert.ok(!seasonJson.includes('action.geis'), 'Opponent Action card leaked');
-  assert.ok(!seasonJson.includes('epic.the_dagda'), 'Opponent Epic Tale card leaked');
-  assert.ok(!seasonJson.includes('action.warlord'), 'Opponent Action card leaked');
-  assert.ok(!seasonJson.includes('epic.balors_eye'), 'Opponent Epic Tale card leaked');
-  assert.ok(!seasonJson.includes('action.citadel'), 'Set-aside card leaked');
+  assert.ok(!seasonJson.includes('action.binding_spell'), 'Opponent Action card leaked');
+  assert.ok(!seasonJson.includes('epic.ukko_the_thunderer'), 'Opponent Epic Tale card leaked');
+  assert.ok(!seasonJson.includes('action.sword_bearer'), 'Opponent Action card leaked');
+  assert.ok(!seasonJson.includes('epic.louhis_plague'), 'Opponent Epic Tale card leaked');
+  assert.ok(!seasonJson.includes('action.build_hillfort'), 'Set-aside card leaked');
   assert.equal(viewSeasonP0.players[1].actionCount, 1);
   assert.equal(viewSeasonP0.players[1].epicCount, 1);
   assert.deepEqual(viewSeasonP0.players[1].hand, []);
@@ -1104,14 +1104,14 @@ test('Fractional, negative, or non-numeric clan amounts are rejected', () => {
   const c0 = s.players[0].color;
   for (const t of Object.values(s.territories)) t.clans = {};
   setClans(s, 'T0', { [c0]: 3 });
-  s.players[0].hand = ['epic.manannans_horses', 'action.conquest', 'action.migration'];
-  s.epicDeck = s.epicDeck.filter((c) => c !== 'epic.manannans_horses');
-  s.epicDiscard = s.epicDiscard.filter((c) => c !== 'epic.manannans_horses');
+  s.players[0].hand = ['epic.the_copper_boat', 'action.muster', 'action.slash_and_burn'];
+  s.epicDeck = s.epicDeck.filter((c) => c !== 'epic.the_copper_boat');
+  s.epicDiscard = s.epicDiscard.filter((c) => c !== 'epic.the_copper_boat');
   for (const bad of [0.001, 1.5, -1, '2', NaN, Infinity]) {
     for (const payload of [
-      { cardId: 'epic.manannans_horses', fromTerritoryId: 'T0', toTerritoryId: 'T1', amount: bad },
-      { cardId: 'action.migration', fromTerritoryId: 'T0', moves: [{ toTerritoryId: 'T1', amount: bad }] },
-      { cardId: 'action.conquest', toTerritoryId: 'T1', moves: [{ fromTerritoryId: 'T0', amount: bad }] },
+      { cardId: 'epic.the_copper_boat', fromTerritoryId: 'T0', toTerritoryId: 'T1', amount: bad },
+      { cardId: 'action.slash_and_burn', fromTerritoryId: 'T0', moves: [{ toTerritoryId: 'T1', amount: bad }] },
+      { cardId: 'action.muster', toTerritoryId: 'T1', moves: [{ fromTerritoryId: 'T0', amount: bad }] },
     ]) {
       assert.throws(() => applyAction(s, 'p0', { type: 'PLAY_CARD', payload }), /whole number/);
     }
@@ -1119,7 +1119,7 @@ test('Fractional, negative, or non-numeric clan amounts are rejected', () => {
   // Whole numbers still work
   const ok = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
-    payload: { cardId: 'epic.manannans_horses', fromTerritoryId: 'T0', toTerritoryId: 'T1', amount: 2 },
+    payload: { cardId: 'epic.the_copper_boat', fromTerritoryId: 'T0', toTerritoryId: 'T1', amount: 2 },
   }).state;
   assert.equal(ok.territories.T1.clans[c0], 2);
   assert.deepEqual(checkStateInvariants(ok), []);
@@ -1138,12 +1138,12 @@ test('A move into several contested territories never skips the next player when
   s.territories.T2.citadels = 0;
   s.territories.T1.hasCapital = false;
   s.territories.T2.hasCapital = false;
-  s.players[0].hand = ['action.migration'];
+  s.players[0].hand = ['action.slash_and_burn'];
 
   let next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
     payload: {
-      cardId: 'action.migration',
+      cardId: 'action.slash_and_burn',
       fromTerritoryId: 'T0',
       moves: [
         { toTerritoryId: 'T1', amount: 1 },
@@ -1181,11 +1181,11 @@ test('Queued clashes after an instantly-ended clash still run', () => {
   setClans(s, 'T1', { [p1.color]: 1 });
   setClans(s, 'T2', { [p1.color]: 1 });
   s.territories.T1.hasFestival = true;
-  s.players[0].hand = ['action.migration'];
+  s.players[0].hand = ['action.slash_and_burn'];
   const next = applyAction(s, 'p0', {
     type: 'PLAY_CARD',
     payload: {
-      cardId: 'action.migration',
+      cardId: 'action.slash_and_burn',
       fromTerritoryId: 'T0',
       moves: [
         { toTerritoryId: 'T1', amount: 1 },
@@ -1202,23 +1202,23 @@ test('Illegal explicit targets are rejected instead of silently replaced', () =>
   for (const t of Object.values(s.territories)) t.clans = {};
   setClans(s, 'T0', { [p0.color]: 2 });
   setClans(s, 'T1', { [p1.color]: 1 });
-  s.players[0].hand = ['action.migration', 'epic.balors_eye', 'action.scouts_spies'];
-  s.epicDeck = s.epicDeck.filter((c) => c !== 'epic.balors_eye');
-  s.epicDiscard = s.epicDiscard.filter((c) => c !== 'epic.balors_eye');
+  s.players[0].hand = ['action.slash_and_burn', 'epic.louhis_plague', 'action.trackers'];
+  s.epicDeck = s.epicDeck.filter((c) => c !== 'epic.louhis_plague');
+  s.epicDiscard = s.epicDiscard.filter((c) => c !== 'epic.louhis_plague');
   // Migration to a territory that is not adjacent / does not exist
   assert.throws(() =>
-    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.migration', fromTerritoryId: 'T0', toTerritoryId: 'T99' } })
+    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.slash_and_burn', fromTerritoryId: 'T0', toTerritoryId: 'T99' } })
   );
-  // Balor's Eye on an empty territory
+  // Louhi’s Plague on an empty territory
   assert.throws(() =>
-    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.balors_eye', territoryId: 'T2' } })
+    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.louhis_plague', territoryId: 'T2' } })
   );
-  // Scouts & Spies aimed at yourself
+  // Trackers aimed at yourself
   assert.throws(() =>
-    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.scouts_spies', targetPlayerId: 'p0' } })
+    applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'action.trackers', targetPlayerId: 'p0' } })
   );
   // Legal targets still work
-  const ok = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.balors_eye', territoryId: 'T1' } }).state;
+  const ok = applyAction(s, 'p0', { type: 'PLAY_CARD', payload: { cardId: 'epic.louhis_plague', territoryId: 'T1' } }).state;
   assert.equal(ok.territories.T1.clans[p1.color] || 0, 0);
 });
 

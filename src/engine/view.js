@@ -38,7 +38,7 @@ import { getLegalReactionCards } from './interrupts.js';
  */
 export function getPlayerView(state, viewerId) {
   const viewer = getPlayer(state, viewerId);
-  const viewerHoldsDruid = Boolean(viewer && viewer.hand.includes('action.druid'));
+  const viewerHoldsDruid = Boolean(viewer && viewer.hand.includes('action.sage'));
 
   // Territories with computed Chieftain and metadata
   const territories = {};
@@ -291,7 +291,7 @@ function computeViewerLegalSummary(state, viewer) {
 
     case 'SEASON_TURN': {
       const playableSeasonCards = viewer.hand.filter((cid) => canPlayCardAsSeason(state, viewer, cid));
-      const canPlayMoor = viewer.hand.includes('advantage.moor');
+      const canPlayMoor = viewer.hand.includes('advantage.pine_heath');
       const isBrennOpening =
         viewer.id === state.players[state.brennIndex].id && !state.brennHasOpened;
       const mustPlaySeasonCard = isBrennOpening && playableSeasonCards.length > 0;
@@ -329,7 +329,7 @@ function computeViewerLegalSummary(state, viewer) {
       const attackTargets = getExposedPlayers(state, clash)
         .filter((p) => p.id !== viewer.id)
         .map((p) => p.id);
-      const canUseIronMine = !clash.noTriskels && viewer.hand.includes('advantage.iron_mine');
+      const canUseIronMine = !clash.noTriskels && viewer.hand.includes('advantage.bog_iron_works');
       const withdrawTargets = getAdjacentChieftainTerritories(state, viewer, t).map((x) => x.id);
       const triskelCards = getManeuverTriskels(state, viewer, clash);
       return {
@@ -391,7 +391,7 @@ export function redactEvents(events, viewerId) {
         ev.type === 'TOOK_SET_ASIDE' ||
         ev.type === 'SET_ASIDE' ||
         ev.type === 'DISCARDED_TO_ATTACK' ||
-        ev.type === 'MOUNTAINS_TOLL') &&
+        ev.type === 'FELLS_TOLL') &&
       ev.playerId !== viewerId
     ) {
       const copy = { ...ev };

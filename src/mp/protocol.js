@@ -14,7 +14,7 @@ export const MAX_MESSAGE_BYTES = 16 * 1024;
  * Bump whenever the rules engine or wire format changes in a way old clients would misread.
  * The server reports it in `welcome`; a client with a different value asks the player to reload.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const CLOSE_NOT_FOUND = 4004;
 
@@ -24,7 +24,7 @@ export const EMOTES = Object.freeze(['👍', '👏', '😮', '😂', '😬', '�
 /** Minimum gap between two reactions from the same connection. */
 export const EMOTE_COOLDOWN_MS = 1500;
 
-export const DEFAULT_BOT_NAMES = Object.freeze(['Bres', 'Fionn', 'Maeve', 'Lugh']);
+export const DEFAULT_BOT_NAMES = Object.freeze(['Aino', 'Eero', 'Helmi', 'Otso']);
 
 export const MP_BOT_SPEED_DELAYS = Object.freeze({
   '1x': 600,

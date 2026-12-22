@@ -1,15 +1,15 @@
 /**
- * Inis Clash (combat) resolution state machine.
+ * Finnish Clash (combat) resolution state machine.
  *
  * Flow:
- * 1. Festival penalty (if territory.hasFestival && !territory.festivalUsed): instigator removes 1 clan.
+ * 1. Juhannus penalty (if territory.hasFestival && !territory.festivalUsed): instigator removes 1 clan.
  * 2. Check if clash is still contested (>= 2 players present).
  * 3. Citadels Shelter step: defenders (excluding instigator) in turn order shelter up to 1 clan per Citadel.
  * 4. Check Last Exposed Clan rule: if <= 1 player has exposed clans, clash ends immediately!
- * 5. Resolution Start reaction window (Highlands Advantage).
+ * 5. Resolution Start reaction window (Esker Advantage).
  * 6. Maneuver loop (Attack, Withdraw, Clash Triskel, Propose Peace).
  * 7. After every maneuver/attack/reaction, check Last Exposed Clan rule (<= 1 exposed player -> end clash!).
- * 8. End Clash: Dagda's Cauldron returns up to 3 clans; process queued clashes (e.g. Migration); else finish Season turn.
+ * 8. End Clash: Lemminkäinen’s Mother returns up to 3 clans; process queued clashes (e.g. Slash and Burn); else finish Season turn.
  */
 
 import { getCardDef } from '../data/cards.js';
@@ -61,8 +61,8 @@ export function getExposedPlayers(state, clash) {
 /**
  * Starts a clash in `territoryId` instigated by `instigatorId`, or queues it if a clash is already active.
  * `queuedTerritories` lists further territories (same instigator) to clash in after this one ends, e.g.
- * when one Migration enters several contested territories. They must be queued on the clash itself so a
- * clash that ends instantly (Festival penalty) hands off to the next one instead of ending the turn.
+ * when one Slash and Burn enters several contested territories. They must be queued on the clash itself so a
+ * clash that ends instantly (Juhannus penalty) hands off to the next one instead of ending the turn.
  */
 export function startClash(state, territoryId, instigatorId, events = null, queuedTerritories = []) {
   if (state.clash) {
@@ -106,21 +106,21 @@ export function startClash(state, territoryId, instigatorId, events = null, queu
   state.phase = 'CLASH';
 
   const tName = getTerritoryDef(territory.defId)?.name || territory.id;
-  addLog(state, 'CLASH', `Clash initiated in ${tName} by ${instigator.name}!`);
+  addLog(state, 'CLASH', `A feud breaks out in ${tName}, started by ${instigator.name}!`);
   pushEvent(events, 'CLASH_STARTED', { territoryId, instigatorId });
 
-  // Festival marker penalty: instigator of first clash here this Season loses 1 clan before Citadels step
+  // Juhannus marker penalty: instigator of first clash here this Season loses 1 clan before Citadels step
   if (territory.hasFestival && !territory.festivalUsed) {
     territory.festivalUsed = true;
     addLog(
       state,
       'CLASH',
-      `Festival in ${tName}: instigator ${instigator.name} loses 1 clan before the clash.`
+      `Juhannus in ${tName}: aggressor ${instigator.name} loses 1 settler before the feud.`
     );
     pushEvent(events, 'FESTIVAL_PENALTY', { territoryId, playerId: instigatorId });
     removeClan(state, territory, instigator.color, events);
 
-    // Check if clash is still contested after Festival loss
+    // Check if clash is still contested after Juhannus loss
     const stillPresent = state.players.filter((p) => getClansIn(territory, p.color) > 0);
     if (stillPresent.length < 2) {
       endClash(state, events);
@@ -160,7 +160,7 @@ function promptNextShelter(state, events) {
 
 /**
  * End of the Citadels step: anyone in the clash may now break sheltered clans out
- * (Battle Frenzy) before the clash checks whether it continues.
+ * (Kullervo’s Rage) before the clash checks whether it continues.
  */
 function endCitadelsStep(state, events) {
   const clash = state.clash;
@@ -169,7 +169,7 @@ function endCitadelsStep(state, events) {
     !clash.noTriskels &&
     getShelteredTotal(clash) > 0 &&
     state.players.some(
-      (p) => p.hand.includes('epic.battle_frenzy') && getClansIn(territory, p.color) > 0
+      (p) => p.hand.includes('epic.kullervos_rage') && getClansIn(territory, p.color) > 0
     );
   if (canFrenzy) {
     clash.stage = 'CITADELS_END';
@@ -194,7 +194,7 @@ function endCitadelsStep(state, events) {
 export function applyClashShelter(state, playerId, payload = {}, events = null) {
   const clash = state.clash;
   if (!clash || state.pending?.kind !== 'CLASH_SHELTER') {
-    throw new Error('Not currently in Citadel shelter step.');
+    throw new Error('Not currently in Hillfort shelter step.');
   }
   if (state.pending.playerId !== playerId) {
     throw new Error(`It is not ${playerId}'s turn to shelter.`);
@@ -217,7 +217,7 @@ export function applyClashShelter(state, playerId, payload = {}, events = null) 
     addLog(
       state,
       'CLASH',
-      `${player.name} sheltered ${count} clan${count > 1 ? 's' : ''} in Citadel(s) in ${tName}.`
+      `${player.name} sheltered ${count} settler${count > 1 ? 's' : ''} in Hillfort(s) in ${tName}.`
     );
     pushEvent(events, 'CLAN_SHELTERED', {
       playerId,
@@ -237,7 +237,7 @@ export function applyClashShelter(state, playerId, payload = {}, events = null) 
 
 export function beginClashResolution(state, events) {
   const clash = state.clash;
-  // Critical Inis Rule: Clash immediately ends as soon as <= 1 player has exposed clans remaining!
+  // Critical rule: Clash immediately ends as soon as <= 1 player has exposed clans remaining!
   if (getExposedPlayers(state, clash).length <= 1) {
     endClash(state, events);
     return;
@@ -248,7 +248,7 @@ export function beginClashResolution(state, events) {
   clash.agreedToEnd = [];
 
   const territory = getTerritory(state, clash.territoryId);
-  if (!clash.noTriskels && territory.defId === 'territory.highlands') {
+  if (!clash.noTriskels && territory.defId === 'territory.esker') {
     openReactionWindow(
       state,
       {
@@ -275,14 +275,14 @@ export function promptNextManeuver(state, events = null) {
 
   clash.stage = 'MANEUVER';
 
-  // Critical Inis Rule: Clash ends IMMEDIATELY as soon as <= 1 player has exposed clans!
+  // Critical rule: Clash ends IMMEDIATELY as soon as <= 1 player has exposed clans!
   const exposedPlayers = getExposedPlayers(state, clash);
   if (exposedPlayers.length <= 1) {
     endClash(state, events);
     return;
   }
 
-  // Highlands / Warlord / Battle Frenzy / Lug's Spear forced next player
+  // Esker / Sword Bearer / Kullervo’s Rage / Sung into the Swamp forced next player
   if (clash.nextManeuverPlayerId) {
     const forcedId = clash.nextManeuverPlayerId;
     clash.nextManeuverPlayerId = null;
@@ -333,16 +333,16 @@ export function getManeuverTriskels(state, player, clash) {
     }
   };
 
-  offer('epic.ogmas_eloquence', true);
-  offer('epic.tale_of_cuchulain', myExposed === 1 && opponentsExposed);
+  offer('epic.vainamoinens_word', true);
+  offer('epic.lemminkainens_duel', myExposed === 1 && opponentsExposed);
   offer(
-    'epic.battle_of_moytura',
+    'epic.theft_of_the_sampo',
     territory.adjacent.some((id) => getClansIn(state.territories[id], player.color) > 0) ||
       player.clanReserve > 0
   );
-  offer('epic.the_fianna', getClansIn(territory, player.color) > 0 && territory.adjacent.length > 0);
-  offer('action.warlord', player.clanReserve > 0);
-  offer('epic.lugs_spear', true);
+  offer('epic.lemminkainens_skis', getClansIn(territory, player.color) > 0 && territory.adjacent.length > 0);
+  offer('action.sword_bearer', player.clanReserve > 0);
+  offer('epic.sung_into_the_swamp', true);
   return list;
 }
 
@@ -359,15 +359,15 @@ export function getDefenceTriskels(state, target, clash) {
     }
   };
 
-  offer('advantage.hills', territory.defId === 'territory.hills');
-  offer('epic.dagdas_club', true);
+  offer('advantage.birch_hill', territory.defId === 'territory.birch_hill');
+  offer('epic.ilmarinens_armour', true);
   offer(
-    'epic.diarmuid_grainne',
+    'epic.lemminkainens_escape',
     Object.values(state.territories).some(
       (t) => t.id !== territory.id && getClansIn(t, target.color) > 0
     )
   );
-  offer('epic.dagdas_cauldron', clash.cauldronColor === null);
+  offer('epic.lemminkainens_mother', clash.cauldronColor === null);
   return list;
 }
 
@@ -381,7 +381,7 @@ export function getDefenceTriskels(state, target, clash) {
 export function applyClashManeuver(state, playerId, action, events = null) {
   const clash = state.clash;
   if (!clash || state.pending?.kind !== 'CLASH_MANEUVER') {
-    throw new Error('Not currently waiting for a clash maneuver.');
+    throw new Error('Not currently waiting for a feud maneuver.');
   }
   if (state.pending.playerId !== playerId) {
     throw new Error(`It is not ${playerId}'s turn to maneuver.`);
@@ -401,7 +401,7 @@ export function applyClashManeuver(state, playerId, action, events = null) {
 
       const involved = getExposedPlayers(state, clash).map((p) => p.id);
       if (involved.every((id) => clash.agreedToEnd.includes(id))) {
-        addLog(state, 'CLASH', 'All involved players agreed to peace. The clash ends.');
+        addLog(state, 'CLASH', 'All involved players agreed to peace. The feud ends.');
         endClash(state, events);
         return;
       }
@@ -412,21 +412,21 @@ export function applyClashManeuver(state, playerId, action, events = null) {
     case 'CLASH_ATTACK': {
       const target = getPlayer(state, payload.targetPlayerId);
       if (!target || target.id === playerId || getExposedCount(state, clash, target.color) <= 0) {
-        throw new Error('Invalid Attack target: target must be an opponent with exposed clans.');
+        throw new Error('Invalid Strike target: target must be an opponent with exposed settlers.');
       }
 
       let ironMine = false;
       if (payload.useIronMine) {
-        if (clash.noTriskels || !player.hand.includes('advantage.iron_mine')) {
-          throw new Error('Cannot use Iron Mine Advantage on this attack.');
+        if (clash.noTriskels || !player.hand.includes('advantage.bog_iron_works')) {
+          throw new Error('Cannot use Bog Iron Works Homestead on this strike.');
         }
-        removeCardFromHand(player, 'advantage.iron_mine');
-        discardCardToZone(state, 'advantage.iron_mine');
+        removeCardFromHand(player, 'advantage.bog_iron_works');
+        discardCardToZone(state, 'advantage.bog_iron_works');
         ironMine = true;
-        addLog(state, 'CARD', `${player.name} triggered Iron Mine Advantage on the attack!`);
+        addLog(state, 'CARD', `${player.name} triggered Bog Iron Works Homestead on the strike!`);
         pushEvent(events, 'CARD_PLAYED', {
           playerId,
-          cardId: 'advantage.iron_mine',
+          cardId: 'advantage.bog_iron_works',
           triskel: true,
         });
       }
@@ -441,7 +441,7 @@ export function applyClashManeuver(state, playerId, action, events = null) {
       addLog(
         state,
         'CLASH',
-        `${player.name} attacked ${target.name}${ironMine ? ' (with Iron Mine!)' : ''}.`
+        `${player.name} struck ${target.name}${ironMine ? ' (with Bog Iron Works!)' : ''}.`
       );
       pushEvent(events, 'ATTACK_DECLARED', {
         attackerId: playerId,
@@ -458,7 +458,7 @@ export function applyClashManeuver(state, playerId, action, events = null) {
         return;
       }
 
-      // No choice (no Action card / Iron Mine and no defence Triskels) -> resolve immediately
+      // No choice (no Action card / Bog Iron Works and no defence Triskels) -> resolve immediately
       resolveAttackOutcome(state, target, { choice: 'REMOVE_CLAN' }, events);
       return;
     }
@@ -466,28 +466,28 @@ export function applyClashManeuver(state, playerId, action, events = null) {
     case 'CLASH_WITHDRAW': {
       const legalDests = getAdjacentChieftainTerritories(state, player, territory);
       if (legalDests.length === 0) {
-        throw new Error('Cannot Withdraw: you are not Chieftain of any adjacent territory.');
+        throw new Error('Cannot Retreat: you are not Leader of any adjacent territory.');
       }
       const to = payload.toTerritoryId
         ? legalDests.find((t) => t.id === payload.toTerritoryId)
         : legalDests[0];
       if (!to) {
         throw new Error(
-          'Invalid Withdraw destination: must be an adjacent territory where you are Chieftain.'
+          'Invalid Retreat destination: must be an adjacent territory where you are Leader.'
         );
       }
 
       const exposed = getExposedCount(state, clash, player.color);
       const amount = payload.amount !== undefined ? Number(payload.amount) : exposed;
       if (!Number.isInteger(amount) || amount < 1 || amount > exposed) {
-        throw new Error(`Invalid Withdraw amount ${amount} (must be 1..${exposed}).`);
+        throw new Error(`Invalid Retreat amount ${amount} (must be 1..${exposed}).`);
       }
 
       clash.agreedToEnd = [];
       deltaClansIn(territory, player.color, -amount);
       deltaClansIn(to, player.color, amount);
       const toName = getTerritoryDef(to.defId)?.name || to.id;
-      addLog(state, 'CLASH', `${player.name} withdrew ${amount} clan${amount > 1 ? 's' : ''} to ${toName}.`);
+      addLog(state, 'CLASH', `${player.name} pulled back ${amount} settler${amount > 1 ? 's' : ''} to ${toName}.`);
       pushEvent(events, 'CLASH_WITHDRAW', {
         playerId,
         fromTerritoryId: territory.id,
@@ -496,8 +496,8 @@ export function applyClashManeuver(state, playerId, action, events = null) {
       });
       clash.maneuversMade += 1;
 
-      // Mountains toll applies even on Withdrawal if withdrawing into Mountains
-      if (to.defId === 'territory.mountains') {
+      // Fells toll applies even on Withdrawal if withdrawing into Fells
+      if (to.defId === 'territory.fells') {
         handleMountainsEntry(
           state,
           player,
@@ -517,14 +517,14 @@ export function applyClashManeuver(state, playerId, action, events = null) {
       const cardId = payload.cardId;
       const legal = getManeuverTriskels(state, player, clash);
       if (!cardId || !legal.includes(cardId)) {
-        throw new Error(`Card ${cardId} cannot be played as a clash Triskel right now.`);
+        throw new Error(`Card ${cardId} cannot be played as a feud Knot right now.`);
       }
       applyClashTriskelCard(state, player, cardId, payload, events);
       return;
     }
 
     default:
-      throw new Error(`Illegal clash maneuver action: ${action.type}`);
+      throw new Error(`Illegal feud maneuver action: ${action.type}`);
   }
 }
 
@@ -536,17 +536,17 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
   removeCardFromHand(player, cardId);
   discardCardToZone(state, cardId);
   clash.agreedToEnd = [];
-  addLog(state, 'CARD', `${player.name} played ${def.name} (Triskel) in the clash.`);
+  addLog(state, 'CARD', `${player.name} played ${def.name} (Knot) in the feud.`);
   pushEvent(events, 'CARD_PLAYED', { playerId: player.id, cardId, triskel: true });
 
   switch (cardId) {
-    case 'epic.ogmas_eloquence': {
-      addLog(state, 'CLASH', "Ogma's Eloquence immediately ends the clash!");
+    case 'epic.vainamoinens_word': {
+      addLog(state, 'CLASH', "Väinämöinen’s Word immediately ends the feud!");
       endClash(state, events);
       return;
     }
 
-    case 'epic.tale_of_cuchulain': {
+    case 'epic.lemminkainens_duel': {
       let removedAny = false;
       for (let k = 0; k < 2; k++) {
         let victim = null;
@@ -566,12 +566,12 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
         removedAny = true;
       }
       clash.maneuversMade += 1;
-      // Bard Triskel can trigger if Tale of Cúchulain removed opposing clan(s)!
-      if (removedAny && !clash.noTriskels && player.hand.includes('action.bard') && state.deedsRemaining > 0) {
+      // Kantele Player Triskel can trigger if Lemminkäinen’s Duel removed opposing clan(s)!
+      if (removedAny && !clash.noTriskels && player.hand.includes('action.kantele_player') && state.deedsRemaining > 0) {
         openReactionWindow(
           state,
           {
-            trigger: 'AFTER_CUCHULAIN',
+            trigger: 'AFTER_DUEL',
             queue: [player.id],
             subjectPlayerId: player.id,
             subjectCardId: cardId,
@@ -585,7 +585,7 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
       return;
     }
 
-    case 'epic.battle_of_moytura': {
+    case 'epic.theft_of_the_sampo': {
       const adjList = getAdjacentTerritories(state, territory);
       let moved = 0;
       if (Array.isArray(payload.moves) && payload.moves.length > 0) {
@@ -611,7 +611,7 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
         }
       }
       if (moved > 0) {
-        addLog(state, 'CLASH', `${player.name} brought ${moved} clan${moved > 1 ? 's' : ''} into the battle.`);
+        addLog(state, 'CLASH', `${player.name} brought ${moved} settler${moved > 1 ? 's' : ''} into the battle.`);
       }
       placeClans(state, player, territory, 1, events);
       clash.maneuversMade += 1;
@@ -619,7 +619,7 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
       return;
     }
 
-    case 'epic.the_fianna': {
+    case 'epic.lemminkainens_skis': {
       const adjList = getAdjacentTerritories(state, territory);
       let dest = payload.toTerritoryId
         ? adjList.find((t) => t.id === payload.toTerritoryId)
@@ -644,7 +644,7 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
             clash.sheltered[player.color] = rem;
           }
           const destName = getTerritoryDef(dest.defId)?.name || dest.id;
-          addLog(state, 'CLASH', `${player.name} moved ${amount} clan(s) to ${destName} via The Fianna (no clash).`);
+          addLog(state, 'CLASH', `${player.name} moved ${amount} settler(s) to ${destName} via Lemminkäinen’s Skis (no feud).`);
           pushEvent(events, 'CLANS_MOVED', {
             playerId: player.id,
             fromTerritoryId: territory.id,
@@ -658,7 +658,7 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
       return;
     }
 
-    case 'action.warlord': {
+    case 'action.sword_bearer': {
       placeClans(state, player, territory, 1, events);
       const chosen = payload.targetPlayerId ? getPlayer(state, payload.targetPlayerId) : null;
       if (chosen && getExposedCount(state, clash, chosen.color) > 0) {
@@ -670,9 +670,9 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
       return;
     }
 
-    case 'epic.lugs_spear': {
+    case 'epic.sung_into_the_swamp': {
       clash.noTriskels = true;
-      addLog(state, 'CLASH', "Lug's Spear forbids all Triskel cards for the rest of this clash!");
+      addLog(state, 'CLASH', "Sung into the Swamp forbids all Knot cards for the rest of this feud!");
       pushEvent(events, 'TRISKELS_LOCKED', { territoryId: territory.id });
       clash.nextManeuverPlayerId = player.id;
       promptNextManeuver(state, events);
@@ -690,10 +690,10 @@ function applyClashTriskelCard(state, player, cardId, payload, events) {
 export function applyAttackResponse(state, playerId, payload = {}, events = null) {
   const clash = state.clash;
   if (!clash || state.pending?.kind !== 'ATTACK_RESPONSE' || !clash.pendingAttack) {
-    throw new Error('Not currently waiting for an Attack response.');
+    throw new Error('Not currently waiting for a Strike response.');
   }
   if (state.pending.playerId !== playerId) {
-    throw new Error(`It is not ${playerId}'s turn to respond to the Attack.`);
+    throw new Error(`It is not ${playerId}'s turn to respond to the Strike.`);
   }
   const target = getPlayer(state, playerId);
   resolveAttackOutcome(state, target, payload, events);
@@ -713,12 +713,12 @@ function resolveAttackOutcome(state, target, payload, events) {
     if (actions.length === 0) return false;
     let cid = preferredCardId && actions.includes(preferredCardId) ? preferredCardId : null;
     if (!cid && preferredCardId) {
-      throw new Error(`Card ${preferredCardId} is not an Action card in your hand.`);
+      throw new Error(`Card ${preferredCardId} is not a Village card in your hand.`);
     }
     if (!cid) cid = actions[0];
     removeCardFromHand(target, cid);
     discardCardToZone(state, cid);
-    addLog(state, 'CLASH', `${target.name} discarded an Action card to defend.`);
+    addLog(state, 'CLASH', `${target.name} discarded a Village card to defend.`);
     pushEvent(events, 'DISCARDED_TO_ATTACK', { playerId: target.id, cardId: cid });
     return true;
   };
@@ -727,18 +727,18 @@ function resolveAttackOutcome(state, target, payload, events) {
     const cardId = payload.cardId;
     const legalDef = getDefenceTriskels(state, target, clash);
     if (!cardId || !legalDef.includes(cardId)) {
-      throw new Error(`Card ${cardId} cannot be played to defend this attack.`);
+      throw new Error(`Card ${cardId} cannot be played to defend this strike.`);
     }
     const def = getCardDef(cardId);
     removeCardFromHand(target, cardId);
     discardCardToZone(state, cardId);
-    addLog(state, 'CARD', `${target.name} played ${def.name} (Triskel) to answer the attack!`);
+    addLog(state, 'CARD', `${target.name} played ${def.name} (Knot) to answer the strike!`);
     pushEvent(events, 'CARD_PLAYED', { playerId: target.id, cardId, triskel: true });
 
-    if (cardId === 'advantage.hills' || cardId === 'epic.dagdas_club') {
-      addLog(state, 'CLASH', `${target.name} ignored the attack!`);
+    if (cardId === 'advantage.birch_hill' || cardId === 'epic.ilmarinens_armour') {
+      addLog(state, 'CLASH', `${target.name} ignored the strike!`);
       pushEvent(events, 'ATTACK_IGNORED', { playerId: target.id, territoryId: territory.id });
-    } else if (cardId === 'epic.diarmuid_grainne') {
+    } else if (cardId === 'epic.lemminkainens_escape') {
       const validDests = Object.values(state.territories).filter(
         (t) => t.id !== territory.id && getClansIn(t, target.color) > 0
       );
@@ -753,7 +753,7 @@ function resolveAttackOutcome(state, target, payload, events) {
         addLog(
           state,
           'CLASH',
-          `${target.name}'s clan escaped to ${dName} via Diarmuid and Gráinne (no clash).`
+          `${target.name}'s settler escaped to ${dName} via Lemminkäinen’s Escape (no feud).`
         );
         pushEvent(events, 'CLANS_MOVED', {
           playerId: target.id,
@@ -763,7 +763,7 @@ function resolveAttackOutcome(state, target, payload, events) {
         });
       }
       if (ironMine) discardTargetAction(payload.discardCardId);
-    } else if (cardId === 'epic.dagdas_cauldron') {
+    } else if (cardId === 'epic.lemminkainens_mother') {
       clash.cauldronColor = target.color;
       removeClan(state, territory, target.color, events);
       removedOpposing = true;
@@ -771,10 +771,10 @@ function resolveAttackOutcome(state, target, payload, events) {
     }
   } else if (choice === 'DISCARD_ACTION') {
     if (ironMine) {
-      throw new Error('Iron Mine forces removing a clan AND discarding an Action card.');
+      throw new Error('Bog Iron Works forces removing a settler AND discarding a Village card.');
     }
     if (getActionCardsInHand(target).length === 0) {
-      throw new Error('You have no Action cards to discard.');
+      throw new Error('You have no Village cards to discard.');
     }
     discardTargetAction(payload.cardId);
   } else if (choice === 'REMOVE_CLAN') {
@@ -784,7 +784,7 @@ function resolveAttackOutcome(state, target, payload, events) {
       discardTargetAction(payload.cardId);
     }
   } else {
-    throw new Error(`Invalid attack response choice: ${choice}`);
+    throw new Error(`Invalid strike response choice: ${choice}`);
   }
 
   clash.pendingAttack = null;
@@ -810,7 +810,7 @@ function resolveAttackOutcome(state, target, payload, events) {
 }
 
 /**
- * Ends the active clash, resolves Dagda's Cauldron, launches any queued clashes, or finishes the Season turn.
+ * Ends the active clash, resolves Lemminkäinen’s Mother, launches any queued clashes, or finishes the Season turn.
  */
 export function endClash(state, events = null) {
   const clash = state.clash;
@@ -827,7 +827,7 @@ export function endClash(state, events = null) {
     addLog(
       state,
       'CLASH',
-      `Dagda's Cauldron returned ${back} clan${back > 1 ? 's' : ''} of ${owner ? owner.name : clash.cauldronColor} to ${tName}.`
+      `Lemminkäinen’s Mother returned ${back} settler${back > 1 ? 's' : ''} of ${owner ? owner.name : clash.cauldronColor} to ${tName}.`
     );
     pushEvent(events, 'CAULDRON_RETURNED', {
       playerId: owner?.id || null,
@@ -839,11 +839,11 @@ export function endClash(state, events = null) {
   const queued = [...clash.queuedTerritories];
   const instigatorId = clash.instigatorId;
   const tName = getTerritoryDef(territory.defId)?.name || territory.id;
-  addLog(state, 'CLASH', `Clash in ${tName} ended.`);
+  addLog(state, 'CLASH', `Feud in ${tName} ended.`);
   pushEvent(events, 'CLASH_ENDED', { territoryId: territory.id });
   state.clash = null;
 
-  // Resolve any queued clashes (e.g. from Migration spreading into multiple enemy territories).
+  // Resolve any queued clashes (e.g. from Slash and Burn spreading into multiple enemy territories).
   // The rest of the queue travels with the new clash, so if it ends instantly its own endClash
   // carries on with the remaining territories before the turn finishes.
   while (queued.length > 0) {

@@ -32,7 +32,7 @@ import {
   triggerInstallPrompt,
 } from './pwa.js';
 
-const BASE_DOCUMENT_TITLE = 'INIS — Celtic Strategy Board Game';
+const BASE_DOCUMENT_TITLE = 'Finnish: Race for the Sampo';
 
 const hudEl = document.getElementById('hud-top');
 const boardViewportEl = document.getElementById('board-viewport');
@@ -242,7 +242,7 @@ async function copyInviteLink() {
 
 function updateDocumentTitle() {
   if (uiState.mode === 'ONLINE' && currentView && currentView.legal?.isMyTurn) {
-    document.title = '● Your Turn — INIS';
+    document.title = '● Your Turn — Finnish';
   } else {
     document.title = BASE_DOCUMENT_TITLE;
   }
@@ -527,7 +527,7 @@ function handleTerritoryTap(territoryId) {
       uiState.withdrawToId = territoryId;
       renderAll();
     } else {
-      showToast('You can only Withdraw to an adjacent territory where you are Chieftain.', true);
+      showToast('You can only Retreat to an adjacent territory where you are Leader.', true);
     }
     return;
   }
@@ -546,7 +546,7 @@ function handleTerritoryTap(territoryId) {
 function handleExploreHexTap(hex) {
   if (!currentView || !uiState.targeting) return;
   const cid = uiState.targeting.cardId;
-  if (cid === 'action.exploration' || cid === 'epic.tailtus_land') {
+  if (cid === 'action.into_the_wild' || cid === 'epic.the_world_egg') {
     uiState.targeting.exploreHex = hex;
     renderAll();
   }
@@ -558,7 +558,7 @@ function handleTargetingTerritoryTap(territoryId) {
   const highlights = computeBoardHighlights(currentView, uiState);
   const me = currentView.players.find((p) => p.id === currentView.viewerId);
 
-  if (cid === 'action.new_clans') {
+  if (cid === 'action.new_settlers') {
     if (!highlights.validTerritoryIds.includes(territoryId)) {
       showToast('Must pick a territory where you are present.', true);
       return;
@@ -577,9 +577,9 @@ function handleTargetingTerritoryTap(territoryId) {
     return;
   }
 
-  if (cid === 'action.conquest') {
+  if (cid === 'action.muster') {
     if (!highlights.validTerritoryIds.includes(territoryId)) {
-      showToast('Pick a territory adjacent to your clans.', true);
+      showToast('Pick a territory adjacent to your settlers.', true);
       return;
     }
     tg.territoryId = territoryId;
@@ -597,11 +597,11 @@ function handleTargetingTerritoryTap(territoryId) {
   }
 
   if (
-    cid === 'action.migration' ||
-    cid === 'action.emissaries' ||
-    cid === 'action.scouts_spies' ||
-    cid === 'epic.manannans_horses' ||
-    cid === 'epic.breas_tyranny'
+    cid === 'action.slash_and_burn' ||
+    cid === 'action.ski_runner' ||
+    cid === 'action.trackers' ||
+    cid === 'epic.the_copper_boat' ||
+    cid === 'epic.hiisis_elk'
   ) {
     if (!tg.fromTerritoryId) {
       if (!highlights.validTerritoryIds.includes(territoryId)) {
@@ -611,7 +611,7 @@ function handleTargetingTerritoryTap(territoryId) {
       tg.fromTerritoryId = territoryId;
       tg.toTerritoryId = null;
       const mine = (currentView.territories[territoryId]?.clans?.[me.color]) || 1;
-      tg.amount = cid === 'epic.manannans_horses' ? Math.min(3, mine) : mine > 1 ? mine - 1 : 1;
+      tg.amount = cid === 'epic.the_copper_boat' ? Math.min(3, mine) : mine > 1 ? mine - 1 : 1;
       renderAll();
       return;
     }
@@ -631,9 +631,9 @@ function handleTargetingTerritoryTap(territoryId) {
     return;
   }
 
-  if (cid === 'advantage.plains') {
+  if (cid === 'advantage.open_fields') {
     if (!highlights.validTerritoryIds.includes(territoryId)) {
-      showToast('Select a territory adjacent to the Plains.', true);
+      showToast('Select a territory adjacent to the Open Fields.', true);
       return;
     }
     tg.toTerritoryId = territoryId;
@@ -662,29 +662,29 @@ function startPlayCard(cardId) {
   const tg = { cardId };
 
   // Pre-populate sensible defaults for cards with fixed source or pickers
-  if (cardId === 'advantage.plains') {
-    const plains = Object.values(currentView.territories).find((t) => t.defId === 'territory.plains');
+  if (cardId === 'advantage.open_fields') {
+    const plains = Object.values(currentView.territories).find((t) => t.defId === 'territory.open_fields');
     if (plains) {
       tg.fromTerritoryId = plains.id;
       const mine = plains.clans?.[me.color] || 1;
       tg.amount = mine > 1 ? mine - 1 : 1;
     }
-  } else if (cardId === 'action.exploration' || cardId === 'epic.tailtus_land') {
+  } else if (cardId === 'action.into_the_wild' || cardId === 'epic.the_world_egg') {
     const hexes = currentView.validExploreHexes || [];
     if (hexes.length > 0) tg.exploreHex = { q: hexes[0].q, r: hexes[0].r };
-  } else if (cardId === 'action.druid') {
-    const disc = (currentView.actionDiscard || []).filter((c) => c !== 'action.druid');
+  } else if (cardId === 'action.sage') {
+    const disc = (currentView.actionDiscard || []).filter((c) => c !== 'action.sage');
     if (disc.length > 0) tg.pickCardId = disc[disc.length - 1];
-  } else if (cardId === 'action.master_craftsman') {
+  } else if (cardId === 'action.forge_hand') {
     const others = me.hand.filter((c) => c !== cardId);
     if (others.length > 0) tg.discardCardId = others[0];
-  } else if (cardId === 'advantage.misty_lands') {
+  } else if (cardId === 'advantage.foggy_lake') {
     const acts = me.hand.filter((c) => c.startsWith('action.'));
     tg.cardIds = acts.length > 0 ? [acts[0]] : [];
-  } else if (cardId === 'action.scouts_spies' || cardId === 'advantage.moor') {
+  } else if (cardId === 'action.trackers' || cardId === 'advantage.pine_heath') {
     const opp = currentView.players.find((p) => p.id !== me.id);
     if (opp) tg.targetPlayerId = opp.id;
-  } else if (cardId === 'action.new_alliance') {
+  } else if (cardId === 'action.wedding_guests') {
     tg.mode = 'REPLACE';
   }
 
@@ -697,44 +697,44 @@ function confirmTargeting() {
   const tg = uiState.targeting;
   const payload = { cardId: tg.cardId };
 
-  if (tg.cardId === 'action.exploration' || tg.cardId === 'epic.tailtus_land') {
+  if (tg.cardId === 'action.into_the_wild' || tg.cardId === 'epic.the_world_egg') {
     if (tg.exploreHex) payload.exploreHex = tg.exploreHex;
-  } else if (tg.cardId === 'action.new_clans') {
+  } else if (tg.cardId === 'action.new_settlers') {
     payload.territoryIds = tg.territoryIds;
-  } else if (tg.cardId === 'action.conquest') {
+  } else if (tg.cardId === 'action.muster') {
     payload.toTerritoryId = tg.territoryId;
     payload.moves = Object.entries(tg.conquestMoves || {})
       .filter(([, amt]) => amt > 0)
       .map(([fromTerritoryId, amount]) => ({ fromTerritoryId, amount }));
   } else if (
-    tg.cardId === 'action.migration' ||
-    tg.cardId === 'advantage.plains' ||
-    tg.cardId === 'epic.manannans_horses' ||
-    tg.cardId === 'action.emissaries' ||
-    tg.cardId === 'epic.breas_tyranny'
+    tg.cardId === 'action.slash_and_burn' ||
+    tg.cardId === 'advantage.open_fields' ||
+    tg.cardId === 'epic.the_copper_boat' ||
+    tg.cardId === 'action.ski_runner' ||
+    tg.cardId === 'epic.hiisis_elk'
   ) {
     payload.fromTerritoryId = tg.fromTerritoryId;
     payload.toTerritoryId = tg.toTerritoryId;
     if (tg.amount) payload.amount = tg.amount;
-  } else if (tg.cardId === 'action.druid') {
+  } else if (tg.cardId === 'action.sage') {
     payload.pickCardId = tg.pickCardId;
-  } else if (tg.cardId === 'action.master_craftsman') {
+  } else if (tg.cardId === 'action.forge_hand') {
     payload.discardCardId = tg.discardCardId;
-  } else if (tg.cardId === 'advantage.misty_lands') {
+  } else if (tg.cardId === 'advantage.foggy_lake') {
     payload.cardIds = tg.cardIds;
-  } else if (tg.cardId === 'action.scouts_spies') {
+  } else if (tg.cardId === 'action.trackers') {
     payload.targetPlayerId = tg.targetPlayerId;
     if (tg.fromTerritoryId && tg.toTerritoryId) {
       payload.fromTerritoryId = tg.fromTerritoryId;
       payload.toTerritoryId = tg.toTerritoryId;
       if (tg.amount) payload.amount = tg.amount;
     }
-  } else if (tg.cardId === 'advantage.moor') {
+  } else if (tg.cardId === 'advantage.pine_heath') {
     payload.targetPlayerId = tg.targetPlayerId;
-  } else if (tg.cardId === 'action.new_alliance') {
+  } else if (tg.cardId === 'action.wedding_guests') {
     payload.territoryId = tg.territoryId;
     payload.mode = tg.mode || 'REPLACE';
-  } else if (tg.cardId === 'epic.the_morrigan') {
+  } else if (tg.cardId === 'epic.louhi_of_the_north') {
     payload.reverseOrder = Boolean(tg.reverseOrder);
     if (tg.territoryId) payload.territoryId = tg.territoryId;
     else payload.skipClash = true;
@@ -939,7 +939,7 @@ function renderModalsOnly() {
       const outcome = await triggerInstallPrompt();
       uiState.canInstallApp = canPromptInstall();
       if (outcome === 'accepted') {
-        showToast('Installing INIS…');
+        showToast('Installing Finnish…');
       }
       renderModalsOnly();
     },
@@ -1036,7 +1036,7 @@ function renderAll() {
       const me = currentView.players.find((p) => p.id === currentView.viewerId);
       const fromT = currentView.territories[uiState.targeting.fromTerritoryId];
       const maxRaw = fromT?.clans?.[me.color] || 1;
-      const maxMove = uiState.targeting.cardId === 'epic.manannans_horses' ? Math.min(3, maxRaw) : maxRaw;
+      const maxMove = uiState.targeting.cardId === 'epic.the_copper_boat' ? Math.min(3, maxRaw) : maxRaw;
       const cur = uiState.targeting.amount || 1;
       uiState.targeting.amount = Math.max(1, Math.min(maxMove, cur + delta));
       renderAll();
@@ -1101,7 +1101,7 @@ initPwa({
   onInstalled() {
     uiState.canInstallApp = false;
     uiState.showIosInstallHint = false;
-    showToast('INIS installed — launch anytime from your home screen!');
+    showToast('Finnish installed — launch anytime from your home screen!');
     renderModalsOnly();
   },
 });

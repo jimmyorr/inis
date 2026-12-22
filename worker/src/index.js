@@ -1,8 +1,8 @@
 /**
- * Cloudflare Worker + Durable Object authoritative server for Inis (`worker/src/index.js`).
+ * Cloudflare Worker + Durable Object authoritative server for Finnish (`worker/src/index.js`).
  *
  * One SQLite-backed Durable Object (`InisRoom`) per room code:
- * - Authoritative Inis rules engine & hidden-information redaction per connected WebSocket.
+ * - Authoritative Finnish rules engine & hidden-information redaction per connected WebSocket.
  * - WebSocket Hibernation API + auto-response for keep-alive pings (rooms sleep between moves).
  * - Server-side AI bot turns driven by Durable Object Alarms.
  * - Automatic idle room cleanup so abandoned lobbies/games don't linger in storage.
@@ -22,6 +22,7 @@ import {
   applyRoomAction,
   cleanSpectatorName,
   createRoom,
+  dropOutdatedGame,
   freeSeat,
   getBotDelayMs,
   handSeatToBot,
@@ -116,6 +117,7 @@ export class InisRoom {
   async loadRoom() {
     if (!this.room) {
       this.room = (await this.ctx.storage.get(ROOM_KEY)) || null;
+      dropOutdatedGame(this.room);
     }
     return this.room;
   }

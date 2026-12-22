@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-End-to-End Headless Browser Verification for Inis (Desktop 1280x800 & Mobile 390x844).
+End-to-End Headless Browser Verification for Finnish (Desktop 1280x800 & Mobile 390x844).
 Verifies:
 - Zero console errors / page errors
 - Zero horizontal overflow on mobile and desktop
@@ -108,8 +108,8 @@ def step_human_through_gameplay(page, label, max_actions=60):
             confirm_btn = page.locator("[data-confirm-draft]")
             cards = page.locator("[data-draft-card]")
             card_count = cards.count()
-            # Prefer Conquest / Warlord / Migration / New Clans so we trigger a Clash quickly!
-            preferred = ["action.warlord", "action.conquest", "action.migration", "action.new_clans", "action.sanctuary"]
+            # Prefer Conquest / Sword Bearer / Migration / New Settlers so we trigger a Clash quickly!
+            preferred = ["action.sword_bearer", "action.muster", "action.slash_and_burn", "action.new_settlers", "action.hallow_grove"]
             ordered_indices = []
             for pref in preferred:
                 for i in range(card_count):
@@ -129,7 +129,7 @@ def step_human_through_gameplay(page, label, max_actions=60):
             confirm_btn.click()
             continue
 
-        # 2. Choice Modal (Mountains toll / Epic Keep / Action Swap)
+        # 2. Choice Modal (Fells toll / Epic Keep / Action Swap)
         choice_modal = page.locator("[data-testid='choice-modal']")
         if choice_modal.count() > 0:
             for sel in ["[data-keep-card]", "[data-give-card]", "[data-choice-clan]"]:
@@ -195,11 +195,11 @@ def step_human_through_gameplay(page, label, max_actions=60):
                 valid_tiles = page.locator("g.hex-tile.is-valid")
                 explore_slots = page.locator("g.explore-slot")
                 if valid_tiles.count() > 0:
-                    # Prefer a non-Mountains valid tile (e.g. Lost Vale) so Conquest starts a Clash!
+                    # Prefer a non-Mountains valid tile (e.g. Hidden Lake) so Conquest starts a Clash!
                     picked_tile = valid_tiles.first
                     for i in range(valid_tiles.count()):
                         txt = valid_tiles.nth(i).text_content() or ""
-                        if "Mountains" not in txt and "Gates" not in txt:
+                        if "Fells" not in txt and "Gates" not in txt:
                             picked_tile = valid_tiles.nth(i)
                             break
                     picked_tile.click()
@@ -224,7 +224,7 @@ def step_human_through_gameplay(page, label, max_actions=60):
             # Prefer Conquest / Migration (which moves into an enemy tile to start a Clash!)
             chosen_idx = 0
             if not saw_clash:
-                for pref in ["action.conquest", "action.migration", "action.new_clans", "action.sanctuary", "action.bard"]:
+                for pref in ["action.muster", "action.slash_and_burn", "action.new_settlers", "action.hallow_grove", "action.kantele_player"]:
                     found = False
                     for i in range(playable_cards.count()):
                         if playable_cards.nth(i).get_attribute("data-card-id") == pref:
@@ -298,13 +298,13 @@ def run_viewport_suite(browser, url, label, width, height):
     time.sleep(0.2)
     assert_no_overflow(page, f"{label}:started")
 
-    # Test long-press on HUD Flock of Crows badge -> opens Flock of Crows help sheet!
+    # Test long-press on HUD Cranes badge -> opens Cranes help sheet!
     flock_badge = page.locator("[data-help='flock']")
     assert flock_badge.count() == 1
     long_press(page, flock_badge)
     help_ov = page.locator("[data-testid='help-overlay']")
-    assert help_ov.count() == 1, f"[{label}] Long-pressing Flock of Crows badge must open help overlay"
-    assert "Flock of Crows" in (help_ov.text_content() or "")
+    assert help_ov.count() == 1, f"[{label}] Long-pressing Cranes badge must open help overlay"
+    assert "Cranes" in (help_ov.text_content() or "")
     help_ov.locator("[data-close-modal]").first.click()
     time.sleep(0.05)
 
@@ -347,7 +347,7 @@ def run_viewport_suite(browser, url, label, width, height):
 
     page.locator("button[data-inspect-player]").first.click()
     time.sleep(0.08)
-    assert page.locator(".stat-lbl", has_text="Land").count() >= 1
+    assert page.locator(".stat-lbl", has_text="Reach").count() >= 1
     page.locator("[data-close-modal]").first.click()
     time.sleep(0.05)
 

@@ -3,7 +3,7 @@
  *
  * Guarantees:
  * - Players are ONLY prompted when they hold a genuinely legal Triskel trigger; everyone else auto-passes silently.
- * - Multiple Triskel cards may respond to the same trigger in Flock of Crows order.
+ * - Multiple Triskel cards may respond to the same trigger in Cranes order.
  * - All continuations (`resume`) are plain JSON objects stored inside `state` so the entire engine
  *   survives JSON serialization (localStorage & Cloudflare Durable Objects) mid-interrupt.
  */
@@ -69,12 +69,12 @@ export function getLegalReactionCards(state, player) {
     case 'COUNTER_PLAY': {
       if (player.id !== w.subjectPlayerId && !w.countered && subjectDef) {
         if (subjectDef.type === CARD_TYPE.ACTION) {
-          offer('action.geis', true);
+          offer('action.binding_spell', true);
         } else if (
           subjectDef.type === CARD_TYPE.EPIC_TALE ||
           subjectDef.type === CARD_TYPE.ADVANTAGE
         ) {
-          offer('epic.the_dagda', true);
+          offer('epic.ukko_the_thunderer', true);
         }
       }
       break;
@@ -84,51 +84,51 @@ export function getLegalReactionCards(state, player) {
       // Only fire "After you play a Season card..." if player played an uncountered Season card!
       if (player.id === w.subjectPlayerId && subjectCard && subjectDef) {
         offer(
-          'advantage.valley',
+          'advantage.rapids',
           player.clanReserve > 0 &&
             Object.values(state.territories).some((t) => getClansIn(t, player.color) > 0)
         );
-        offer('advantage.cove', Boolean(state.setAsideActionCard));
+        offer('advantage.archipelago', Boolean(state.setAsideActionCard));
         offer(
-          'advantage.salt_mine',
+          'advantage.tar_kiln',
           state.players.some((o) => o.id !== player.id && getActionCardsInHand(o).length > 0)
         );
-        offer('advantage.lost_vale', findLostValeSources(state).length > 0);
+        offer('advantage.hidden_lake', findLostValeSources(state).length > 0);
 
         if (subjectDef.type === CARD_TYPE.EPIC_TALE) {
-          offer('advantage.forest', true);
+          offer('advantage.spruce_wood', true);
           const inDiscard = state.epicDiscard.includes(subjectCard);
-          const sc = getTerritoryByDef(state, 'territory.stone_circle');
-          offer('advantage.stone_circle', inDiscard && Boolean(sc && getClansIn(sc, player.color) > 0));
-          offer('action.master_craftsman', inDiscard);
+          const sc = getTerritoryByDef(state, 'territory.rock_paintings');
+          offer('advantage.rock_paintings', inDiscard && Boolean(sc && getClansIn(sc, player.color) > 0));
+          offer('action.forge_hand', inDiscard);
         }
       }
       if (player.id !== w.subjectPlayerId) {
         offer(
-          'epic.lug_samildanach',
+          'epic.ilmarinen_the_smith',
           Boolean(
             subjectDef &&
               subjectDef.type === CARD_TYPE.ACTION &&
               state.actionDiscard.includes(subjectCard)
           )
         );
-        offer('epic.oengus_ploy', !w.nextTurnPlayerId);
+        offer('epic.joukahainens_challenge', !w.nextTurnPlayerId);
       }
       break;
     }
 
     case 'AFTER_ATTACK': {
       if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        offer('epic.strengs_resolve', state.deedsRemaining > 0);
-        offer('action.raid', Boolean(w.targetPlayerId));
-        offer('action.bard', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
+        offer('epic.lemminkainens_boast', state.deedsRemaining > 0);
+        offer('action.ambush', Boolean(w.targetPlayerId));
+        offer('action.kantele_player', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
       }
       break;
     }
 
-    case 'AFTER_CUCHULAIN': {
+    case 'AFTER_DUEL': {
       if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        offer('action.bard', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
+        offer('action.kantele_player', Boolean(w.removedOpposing) && state.deedsRemaining > 0);
       }
       break;
     }
@@ -137,7 +137,7 @@ export function getLegalReactionCards(state, player) {
       const c = state.clash;
       if (c && !c.noTriskels && getShelteredTotal(c) > 0) {
         const t = getTerritory(state, c.territoryId);
-        offer('epic.battle_frenzy', Boolean(t) && getClansIn(t, player.color) > 0);
+        offer('epic.kullervos_rage', Boolean(t) && getClansIn(t, player.color) > 0);
       }
       break;
     }
@@ -145,8 +145,8 @@ export function getLegalReactionCards(state, player) {
     case 'RESOLUTION_START': {
       if (state.clash && !state.clash.noTriskels) {
         const t = getTerritory(state, state.clash.territoryId);
-        if (t && t.defId === 'territory.highlands') {
-          offer('advantage.highlands', true);
+        if (t && t.defId === 'territory.esker') {
+          offer('advantage.esker', true);
         }
       }
       break;
@@ -154,25 +154,25 @@ export function getLegalReactionCards(state, player) {
 
     case 'DRAFT_END': {
       offer(
-        'epic.cathbads_word',
+        'epic.the_bleeding_brush',
         Boolean(state.setAsideActionCard) && getActionCardsInHand(player).length > 0
       );
       break;
     }
 
-    case 'MOUNTAINS_ENTRY': {
+    case 'FELLS_ENTRY': {
       if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        offer('advantage.mountains', true);
+        offer('advantage.fells', true);
       }
       break;
     }
 
     case 'EPIC_DRAW_MODIFIER': {
       if (player.id === w.subjectPlayerId && !(state.clash && state.clash.noTriskels)) {
-        if (w.context?.source === 'TIR_NA_NOG') {
-          offer('advantage.tir_na_nog', true);
+        if (w.context?.source === 'RIVER_OF_TUONELA') {
+          offer('advantage.river_of_tuonela', true);
         }
-        offer('advantage.meadows', true);
+        offer('advantage.hay_field', true);
       }
       break;
     }
@@ -182,7 +182,7 @@ export function getLegalReactionCards(state, player) {
 }
 
 export function findLostValeSources(state) {
-  const vale = getTerritoryByDef(state, 'territory.lost_vale');
+  const vale = getTerritoryByDef(state, 'territory.hidden_lake');
   if (!vale) return [];
   const results = [];
   for (const adj of getAdjacentTerritories(state, vale)) {
@@ -327,7 +327,7 @@ function closeReactionWindow(state, w, events) {
     }
 
     case 'AFTER_ATTACK':
-    case 'AFTER_CUCHULAIN': {
+    case 'AFTER_DUEL': {
       afterManeuver(state, events);
       return;
     }
@@ -347,22 +347,22 @@ function closeReactionWindow(state, w, events) {
       return;
     }
 
-    case 'MOUNTAINS_ENTRY': {
+    case 'FELLS_ENTRY': {
       const ctx = w.context;
       const mover = getPlayer(state, ctx.moverId);
       const territory = getTerritory(state, ctx.territoryId);
       if (w.countered) {
-        // Ignored via Mountains Advantage!
-        addLog(state, 'CARD', `${mover.name} ignored the Mountains entry penalty.`);
+        // Ignored via Fells Advantage!
+        addLog(state, 'CARD', `${mover.name} ignored the Fells entry penalty.`);
         continueReactionOrResume(state, ctx.resume, events);
         return;
       }
-      // Must pay Mountains toll: discard 1 Action card OR remove 1 moving clan
+      // Must pay Fells toll: discard 1 Action card OR remove 1 moving clan
       const actions = getActionCardsInHand(mover);
       if (actions.length === 0) {
-        addLog(state, 'TERRITORY', `Mountains toll: ${mover.name} removes 1 moving clan.`);
+        addLog(state, 'TERRITORY', `Fells toll: ${mover.name} removes 1 moving settler.`);
         removeClan(state, territory, mover.color, events);
-        pushEvent(events, 'MOUNTAINS_TOLL', {
+        pushEvent(events, 'FELLS_TOLL', {
           playerId: mover.id,
           territoryId: territory.id,
           paid: 'CLAN',
@@ -371,7 +371,7 @@ function closeReactionWindow(state, w, events) {
         return;
       }
       state.pendingChoice = {
-        kind: 'MOUNTAINS_TOLL',
+        kind: 'FELLS_TOLL',
         playerId: mover.id,
         territoryId: territory.id,
         actionCardIds: actions,
@@ -396,17 +396,17 @@ function closeReactionWindow(state, w, events) {
       }
       if (drawn.length === 1) {
         player.hand.push(drawn[0]);
-        addLog(state, 'CARD', `${player.name} drew an Epic Tale card.`);
+        addLog(state, 'CARD', `${player.name} drew a Rune Song card.`);
         pushEvent(events, 'DREW_EPIC', { playerId: player.id, cardId: drawn[0] });
         continueReactionOrResume(state, ctx.resume, events);
         return;
       }
-      // Multiple drawn via Meadows / Gates of Tír na nÓg Advantage -> prompt player to keep 1
+      // Multiple drawn via Hay Field / River of Tuonela Advantage -> prompt player to keep 1
       state.pendingChoice = {
         kind: 'CHOOSE_EPIC_KEEP',
         playerId: player.id,
         cards: drawn,
-        sourceName: ctx.source === 'TIR_NA_NOG' ? 'Gates of Tír na nÓg' : 'Meadows',
+        sourceName: ctx.source === 'RIVER_OF_TUONELA' ? 'River of Tuonela' : 'Hay Field',
         resume: ctx.resume,
       };
       state.pending = { kind: 'CHOICE', playerId: player.id };
@@ -416,17 +416,17 @@ function closeReactionWindow(state, w, events) {
 }
 
 /**
- * Initiates a Mountains entry check (Advantage Triskel -> Choice -> Resume).
+ * Initiates a Fells entry check (Advantage Triskel -> Choice -> Resume).
  */
 export function handleMountainsEntry(state, mover, territory, movedAmount, resume, events = null) {
-  if (!territory || territory.defId !== 'territory.mountains' || movedAmount <= 0) {
+  if (!territory || territory.defId !== 'territory.fells' || movedAmount <= 0) {
     continueReactionOrResume(state, resume, events);
     return;
   }
   openReactionWindow(
     state,
     {
-      trigger: 'MOUNTAINS_ENTRY',
+      trigger: 'FELLS_ENTRY',
       queue: [mover.id],
       subjectPlayerId: mover.id,
       context: {
@@ -441,7 +441,7 @@ export function handleMountainsEntry(state, mover, territory, movedAmount, resum
 }
 
 /**
- * Draws 1 Epic Tale for `player`, offering Meadows (or Tir na nOg) Triskel if held, then resumes `resume`.
+ * Draws 1 Epic Tale for `player`, offering Hay Field (or River of Tuonela) Triskel if held, then resumes `resume`.
  */
 export function drawEpicWithModifiers(state, player, resume, events = null, source = 'NORMAL') {
   openReactionWindow(
@@ -490,7 +490,7 @@ export function applyReactionAction(state, playerId, payload = {}, events = null
   const def = getCardDef(cardId);
   removeCardFromHand(player, cardId);
   w.usedCards.push(cardId);
-  addLog(state, 'CARD', `${player.name} reacted with ${def.name} (Triskel)!`);
+  addLog(state, 'CARD', `${player.name} reacted with ${def.name} (Knot)!`);
   pushEvent(events, 'CARD_PLAYED', { playerId, cardId, triskel: true });
 
   const pausedForChoice = applyWindowTriskelEffect(state, player, cardId, payload, w, events);
@@ -498,7 +498,7 @@ export function applyReactionAction(state, playerId, payload = {}, events = null
 
   if (w.trigger === 'COUNTER_PLAY') {
     w.queue = [];
-  } else if (w.trigger === 'MOUNTAINS_ENTRY') {
+  } else if (w.trigger === 'FELLS_ENTRY') {
     w.queue = [];
   }
 
@@ -514,24 +514,24 @@ export function applyReactionAction(state, playerId, payload = {}, events = null
  */
 function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
   switch (cardId) {
-    case 'action.geis':
-    case 'epic.the_dagda': {
+    case 'action.binding_spell':
+    case 'epic.ukko_the_thunderer': {
       w.countered = true;
       return false;
     }
 
-    case 'advantage.mountains': {
+    case 'advantage.fells': {
       w.countered = true;
       return false;
     }
 
-    case 'advantage.meadows':
-    case 'advantage.tir_na_nog': {
+    case 'advantage.hay_field':
+    case 'advantage.river_of_tuonela': {
       w.context.extraDraws = (w.context.extraDraws || 0) + 1;
       return false;
     }
 
-    case 'advantage.valley': {
+    case 'advantage.rapids': {
       let target = payload.territoryId ? getTerritory(state, payload.territoryId) : null;
       if (!target || getClansIn(target, player.color) <= 0) {
         target = Object.values(state.territories)
@@ -542,20 +542,20 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.cove':
-    case 'epic.cathbads_word': {
+    case 'advantage.archipelago':
+    case 'epic.the_bleeding_brush': {
       if (!state.setAsideActionCard) return false;
       const aside = state.setAsideActionCard;
       state.setAsideActionCard = null;
       player.hand.push(aside);
-      addLog(state, 'CARD', `${player.name} took the set-aside Action card.`);
+      addLog(state, 'CARD', `${player.name} took the set-aside Village card.`);
       pushEvent(events, 'TOOK_SET_ASIDE', { playerId: player.id, cardId: aside });
 
       const actions = getActionCardsInHand(player);
       if (payload.giveBackCardId && actions.includes(payload.giveBackCardId)) {
         removeCardFromHand(player, payload.giveBackCardId);
         state.setAsideActionCard = payload.giveBackCardId;
-        addLog(state, 'CARD', `${player.name} set aside 1 Action card.`);
+        addLog(state, 'CARD', `${player.name} set aside 1 Village card.`);
         pushEvent(events, 'SET_ASIDE', { playerId: player.id, cardId: payload.giveBackCardId });
         return false;
       }
@@ -579,7 +579,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.salt_mine': {
+    case 'advantage.tar_kiln': {
       const candidates = state.players.filter(
         (o) => o.id !== player.id && getActionCardsInHand(o).length > 0
       );
@@ -591,14 +591,14 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       const stolen = victimActions[nextInt(state, victimActions.length)];
       removeCardFromHand(victim, stolen);
       player.hand.push(stolen);
-      addLog(state, 'CARD', `${player.name} took a random Action card from ${victim.name} (Salt Mine).`);
+      addLog(state, 'CARD', `${player.name} took a random Village card from ${victim.name} (Tar Kiln).`);
       pushEvent(events, 'CARD_TAKEN', { playerId: player.id, fromPlayerId: victim.id, cardId: stolen });
 
       const myActions = getActionCardsInHand(player);
       if (payload.giveBackCardId && myActions.includes(payload.giveBackCardId)) {
         removeCardFromHand(player, payload.giveBackCardId);
         victim.hand.push(payload.giveBackCardId);
-        addLog(state, 'CARD', `${player.name} gave 1 Action card back to ${victim.name}.`);
+        addLog(state, 'CARD', `${player.name} gave 1 Village card back to ${victim.name}.`);
         pushEvent(events, 'CARD_GIVEN', {
           playerId: player.id,
           toPlayerId: victim.id,
@@ -617,7 +617,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
           mode: 'GIVE_PLAYER',
           targetPlayerId: victim.id,
           playerId: player.id,
-          sourceName: 'Salt Mine',
+          sourceName: 'Tar Kiln',
           actionCardIds: myActions,
           resume: { kind: 'CONTINUE_REACTION' },
         };
@@ -627,8 +627,8 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.lost_vale': {
-      const vale = getTerritoryByDef(state, 'territory.lost_vale');
+    case 'advantage.hidden_lake': {
+      const vale = getTerritoryByDef(state, 'territory.hidden_lake');
       if (!vale) return false;
       const sources = findLostValeSources(state);
       if (sources.length === 0) return false;
@@ -652,7 +652,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       addLog(
         state,
         'CLANS',
-        `Lost Vale pulled 1 clan of ${owner ? owner.name : chosen.color} into Lost Vale (no clash).`
+        `Hidden Lake pulled 1 settler of ${owner ? owner.name : chosen.color} into Hidden Lake (no feud).`
       );
       pushEvent(events, 'CLANS_MOVED', {
         playerId: owner?.id || null,
@@ -663,13 +663,13 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'advantage.forest': {
+    case 'advantage.spruce_wood': {
       drawEpicWithModifiers(state, player, { kind: 'CONTINUE_REACTION' }, events);
       return true;
     }
 
-    case 'advantage.stone_circle': {
-      const sc = getTerritoryByDef(state, 'territory.stone_circle');
+    case 'advantage.rock_paintings': {
+      const sc = getTerritoryByDef(state, 'territory.rock_paintings');
       if (sc && getClansIn(sc, player.color) > 0) {
         removeClan(state, sc, player.color, events);
         const idx = state.epicDiscard.indexOf(w.subjectCardId);
@@ -679,7 +679,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
           addLog(
             state,
             'CARD',
-            `${player.name} reclaimed ${getCardDef(w.subjectCardId).name} via Stone Circle.`
+            `${player.name} reclaimed ${getCardDef(w.subjectCardId).name} via Rock Paintings.`
           );
           pushEvent(events, 'CARD_RECLAIMED', { playerId: player.id, cardId: w.subjectCardId });
         }
@@ -687,7 +687,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'action.master_craftsman': {
+    case 'action.forge_hand': {
       const idx = state.epicDiscard.indexOf(w.subjectCardId);
       if (idx >= 0) {
         state.epicDiscard.splice(idx, 1);
@@ -699,7 +699,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
         addLog(
           state,
           'CARD',
-          `${player.name} gifted ${getCardDef(w.subjectCardId).name} to ${recipient.name} via Master Craftsman.`
+          `${player.name} gifted ${getCardDef(w.subjectCardId).name} to ${recipient.name} via Forge Hand.`
         );
         pushEvent(events, 'CARD_GIVEN', {
           playerId: player.id,
@@ -711,7 +711,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'epic.lug_samildanach': {
+    case 'epic.ilmarinen_the_smith': {
       const idx = state.actionDiscard.indexOf(w.subjectCardId);
       if (idx >= 0) {
         state.actionDiscard.splice(idx, 1);
@@ -719,26 +719,26 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
         addLog(
           state,
           'CARD',
-          `${player.name} took ${getCardDef(w.subjectCardId).name} into hand via Lug Samildanach!`
+          `${player.name} took ${getCardDef(w.subjectCardId).name} into hand via Ilmarinen the Smith!`
         );
         pushEvent(events, 'CARD_RECLAIMED', { playerId: player.id, cardId: w.subjectCardId });
       }
       return false;
     }
 
-    case 'epic.oengus_ploy': {
+    case 'epic.joukahainens_challenge': {
       w.nextTurnPlayerId = player.id;
-      addLog(state, 'CARD', `${player.name} will take the next turn via Oengus's Ploy!`);
+      addLog(state, 'CARD', `${player.name} will take the next turn via Joukahainen’s Challenge!`);
       return false;
     }
 
-    case 'epic.strengs_resolve':
-    case 'action.bard': {
+    case 'epic.lemminkainens_boast':
+    case 'action.kantele_player': {
       gainDeed(state, player, events);
       return false;
     }
 
-    case 'action.raid': {
+    case 'action.ambush': {
       const victim = getPlayer(state, w.targetPlayerId);
       if (!victim) return false;
       const vActions = getActionCardsInHand(victim);
@@ -746,7 +746,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
         const stolen = vActions[nextInt(state, vActions.length)];
         removeCardFromHand(victim, stolen);
         player.hand.push(stolen);
-        addLog(state, 'CARD', `${player.name} raided a random Action card from ${victim.name}!`);
+        addLog(state, 'CARD', `${player.name} ambushed ${victim.name} and took a random Village card!`);
         pushEvent(events, 'CARD_TAKEN', {
           playerId: player.id,
           fromPlayerId: victim.id,
@@ -759,17 +759,17 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
       return false;
     }
 
-    case 'epic.battle_frenzy': {
+    case 'epic.kullervos_rage': {
       const clash = state.clash;
       if (!clash) return false;
       clash.sheltered = {};
-      addLog(state, 'CLASH', 'Battle Frenzy forces all sheltered clans out of Citadels!');
+      addLog(state, 'CLASH', 'Kullervo’s Rage forces all sheltered settlers out of Hillforts!');
       pushEvent(events, 'SHELTER_BROKEN', { territoryId: clash.territoryId });
       w.queue = [];
       return false;
     }
 
-    case 'advantage.highlands': {
+    case 'advantage.esker': {
       const clash = state.clash;
       if (!clash) return false;
       const chosen =
@@ -782,7 +782,7 @@ function applyWindowTriskelEffect(state, player, cardId, payload, w, events) {
           : state.players.find((o) => getExposedCount(state, clash, o.color) > 0));
       if (chosen) {
         clash.nextManeuverPlayerId = chosen.id;
-        addLog(state, 'CLASH', `Highlands Advantage: ${chosen.name} makes the first maneuver.`);
+        addLog(state, 'CLASH', `Esker Homestead: ${chosen.name} makes the first maneuver.`);
       }
       return false;
     }
@@ -807,19 +807,19 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
   const player = getPlayer(state, playerId);
 
   switch (choice.kind) {
-    case 'MOUNTAINS_TOLL': {
+    case 'FELLS_TOLL': {
       const territory = getTerritory(state, choice.territoryId);
       const mode = payload.choice || 'REMOVE_CLAN';
       if (mode === 'DISCARD_ACTION') {
         const cid = payload.cardId;
         const actions = getActionCardsInHand(player);
         if (!cid || !actions.includes(cid)) {
-          throw new Error(`Must choose a valid Action card from your hand to discard.`);
+          throw new Error(`Must choose a valid Village card from your hand to discard.`);
         }
         removeCardFromHand(player, cid);
         discardCardToZone(state, cid);
-        addLog(state, 'TERRITORY', `Mountains toll: ${player.name} discarded an Action card.`);
-        pushEvent(events, 'MOUNTAINS_TOLL', {
+        addLog(state, 'TERRITORY', `Fells toll: ${player.name} discarded a Village card.`);
+        pushEvent(events, 'FELLS_TOLL', {
           playerId,
           territoryId: territory.id,
           paid: 'ACTION',
@@ -827,14 +827,14 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
         });
       } else if (mode === 'REMOVE_CLAN') {
         removeClan(state, territory, player.color, events);
-        addLog(state, 'TERRITORY', `Mountains toll: ${player.name} removed 1 moving clan.`);
-        pushEvent(events, 'MOUNTAINS_TOLL', {
+        addLog(state, 'TERRITORY', `Fells toll: ${player.name} removed 1 moving settler.`);
+        pushEvent(events, 'FELLS_TOLL', {
           playerId,
           territoryId: territory.id,
           paid: 'CLAN',
         });
       } else {
-        throw new Error(`Invalid Mountains toll choice: ${mode}`);
+        throw new Error(`Invalid Fells toll choice: ${mode}`);
       }
       const resume = choice.resume;
       state.pendingChoice = null;
@@ -845,7 +845,7 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
     case 'CHOOSE_EPIC_KEEP': {
       const cid = payload.cardId;
       if (!cid || !choice.cards.includes(cid)) {
-        throw new Error(`Must choose one of the drawn Epic Tale cards to keep.`);
+        throw new Error(`Must choose one of the drawn Rune Song cards to keep.`);
       }
       player.hand.push(cid);
       for (const other of choice.cards) {
@@ -856,7 +856,7 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
       addLog(
         state,
         'CARD',
-        `${player.name} kept 1 Epic Tale (${choice.sourceName}) and discarded ${choice.cards.length - 1}.`
+        `${player.name} kept 1 Rune Song (${choice.sourceName}) and discarded ${choice.cards.length - 1}.`
       );
       pushEvent(events, 'DREW_EPIC', { playerId, cardId: cid });
       const resume = choice.resume;
@@ -869,17 +869,17 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
       const cid = payload.cardId;
       const actions = getActionCardsInHand(player);
       if (!cid || !actions.includes(cid)) {
-        throw new Error('Must select an Action card from your hand.');
+        throw new Error('Must select a Village card from your hand.');
       }
       removeCardFromHand(player, cid);
       if (choice.mode === 'SET_ASIDE') {
         state.setAsideActionCard = cid;
-        addLog(state, 'CARD', `${player.name} set aside 1 Action card.`);
+        addLog(state, 'CARD', `${player.name} set aside 1 Village card.`);
         pushEvent(events, 'SET_ASIDE', { playerId, cardId: cid });
       } else if (choice.mode === 'GIVE_PLAYER') {
         const target = getPlayer(state, choice.targetPlayerId);
         target.hand.push(cid);
-        addLog(state, 'CARD', `${player.name} gave 1 Action card to ${target.name}.`);
+        addLog(state, 'CARD', `${player.name} gave 1 Village card to ${target.name}.`);
         pushEvent(events, 'CARD_GIVEN', { playerId, toPlayerId: target.id, cardId: cid });
       }
       const resume = choice.resume;
@@ -892,13 +892,13 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
       const cid = payload.cardId;
       const actions = getActionCardsInHand(player);
       if (!cid || !actions.includes(cid)) {
-        throw new Error('Must select an Action card from your hand to return.');
+        throw new Error('Must select a Village card from your hand to return.');
       }
       const nextTargetId = choice.recipientIds[0];
       const recipient = getPlayer(state, nextTargetId);
       removeCardFromHand(player, cid);
       recipient.hand.push(cid);
-      addLog(state, 'CARD', `${player.name} returned 1 Action card to ${recipient.name}.`);
+      addLog(state, 'CARD', `${player.name} returned 1 Village card to ${recipient.name}.`);
       pushEvent(events, 'CARD_GIVEN', { playerId, toPlayerId: recipient.id, cardId: cid });
 
       const remaining = choice.recipientIds.slice(1);
@@ -932,7 +932,7 @@ export function applyPendingChoice(state, playerId, payload = {}, events = null)
     case 'ZERO_CLANS_RECOVERY': {
       const territory = getTerritory(state, payload.territoryId);
       if (!territory) {
-        throw new Error('Must choose a valid territory to place your recovery clan.');
+        throw new Error('Must choose a valid territory to place your recovery settler.');
       }
       placeClans(state, player, territory, 1, events);
       const rem = choice.remaining - 1;

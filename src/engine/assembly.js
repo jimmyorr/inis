@@ -6,7 +6,7 @@
  * 2. Check for Victory (Pretender holders only; each Deed is a wild +1 toward one condition;
  *    tiebreaker: most conditions -> Brenn -> game continues; return all Pretender tokens)
  * 3. Take Advantage Cards (each territory's Chieftain takes its Advantage card; unclaimed stay on table)
- * 4. Flip Flock of Crows (sets CW/CCW direction; if it changed and Gates of Tír na nÓg is in play, trigger it!)
+ * 4. Flip Cranes (sets CW/CCW direction; if it changed and River of Tuonela is in play, trigger it!)
  * 5. Deal Action Cards (13 for 2–3p, 17 for 4p; set 1 aside facedown; deal 4 each in 3–4p or 3 each in 2p)
  * 6. Action Card Draft:
  *    - 3–4p: Hold 1 / pass 3 -> Hold 2 / pass 2 -> Hold 3 / pass 1
@@ -38,18 +38,18 @@ import { triggerGatesOfTirNaNog } from './cardResolver.js';
 
 export function applySetupCapital(state, playerId, payload = {}, events = null) {
   if (state.phase !== 'SETUP_CAPITAL' || state.pending?.kind !== 'SETUP_CAPITAL') {
-    throw new Error('Not currently choosing the Capital.');
+    throw new Error('Not currently choosing the First Hearth.');
   }
   if (state.pending.playerId !== playerId) {
-    throw new Error(`Only the Brenn (${state.pending.playerId}) may place the Capital.`);
+    throw new Error(`Only the Elder (${state.pending.playerId}) may place the First Hearth.`);
   }
   const territory = getTerritory(state, payload.territoryId);
   if (!territory) {
-    throw new Error('Must choose a valid starting territory for the Capital.');
+    throw new Error('Must choose a valid starting territory for the First Hearth.');
   }
   const def = getTerritoryDef(territory.defId);
   if (def && !def.canBuildCitadel) {
-    throw new Error('The Capital cannot be placed in the Swamp.');
+    throw new Error('The First Hearth cannot be placed in the Mire.');
   }
 
   territory.hasCapital = true;
@@ -62,10 +62,10 @@ export function applySetupCapital(state, playerId, payload = {}, events = null) 
   }
 
   const brenn = getPlayer(state, playerId);
-  addLog(state, 'SETUP', `${brenn.name} established the Capital (+1 Sanctuary) in ${def.name}.`);
+  addLog(state, 'SETUP', `${brenn.name} established the First Hearth (+1 Sacred Grove) in ${def.name}.`);
   pushEvent(events, 'CAPITAL_PLACED', { playerId, territoryId: territory.id });
 
-  // Move to Starting Clans placement (2 rounds of 1 clan each in Flock of Crows order)
+  // Move to Starting Clans placement (2 rounds of 1 clan each in Cranes order)
   state.phase = 'SETUP_CLANS';
   state.setup = {
     clanRound: 0,
@@ -80,14 +80,14 @@ export function applySetupCapital(state, playerId, payload = {}, events = null) 
 
 export function applySetupClan(state, playerId, payload = {}, events = null) {
   if (state.phase !== 'SETUP_CLANS' || state.pending?.kind !== 'SETUP_CLAN') {
-    throw new Error('Not currently placing starting clans.');
+    throw new Error('Not currently placing starting settlers.');
   }
   if (state.pending.playerId !== playerId) {
-    throw new Error(`It is not ${playerId}'s turn to place a starting clan.`);
+    throw new Error(`It is not ${playerId}'s turn to place a starting settler.`);
   }
   const territory = getTerritory(state, payload.territoryId);
   if (!territory) {
-    throw new Error('Must choose a valid territory to place a starting clan.');
+    throw new Error('Must choose a valid territory to place a starting settler.');
   }
   const player = getPlayer(state, playerId);
   placeClans(state, player, territory, 1, events);
@@ -124,7 +124,7 @@ export function beginAssembly(state, events = null) {
     p.revealedInfo = [];
   }
 
-  addLog(state, 'PHASE', `— Round ${state.round}: Assembly Phase —`);
+  addLog(state, 'PHASE', `— Round ${state.round}: Winter Phase —`);
   pushEvent(events, 'ASSEMBLY_STARTED', { round: state.round });
 
   // Step 1: Assign Brenn
@@ -138,7 +138,7 @@ export function beginAssembly(state, events = null) {
   // Step 3: Take Advantage Cards
   step3TakeAdvantageCards(state, events);
 
-  // Step 4: Flip Flock of Crows (and trigger Gates of Tír na nÓg if the direction changed)
+  // Step 4: Flip Cranes (and trigger River of Tuonela if the direction changed)
   const pausedForTirNaNog = step4FlipFlockOfCrows(state, events);
   if (pausedForTirNaNog) {
     return;
@@ -157,16 +157,16 @@ function step1AssignBrenn(state, events) {
   if (!cap) return;
   const chieftainColor = getChieftainColor(cap);
   if (!chieftainColor) {
-    addLog(state, 'ASSEMBLY', `Capital has no clear Chieftain; ${state.players[state.brennIndex].name} remains Brenn.`);
+    addLog(state, 'ASSEMBLY', `First Hearth has no clear Leader; ${state.players[state.brennIndex].name} remains Elder.`);
     return;
   }
   const idx = state.players.findIndex((p) => p.color === chieftainColor);
   if (idx >= 0 && idx !== state.brennIndex) {
     state.brennIndex = idx;
-    addLog(state, 'ASSEMBLY', `${state.players[idx].name} is Chieftain of the Capital and becomes the new Brenn!`);
+    addLog(state, 'ASSEMBLY', `${state.players[idx].name} is Leader of the First Hearth and becomes the new Elder!`);
     pushEvent(events, 'BRENN_CHANGED', { playerId: state.players[idx].id });
   } else if (idx >= 0) {
-    addLog(state, 'ASSEMBLY', `${state.players[idx].name} holds the Capital and remains Brenn.`);
+    addLog(state, 'ASSEMBLY', `${state.players[idx].name} holds the First Hearth and remains Elder.`);
   }
 }
 
@@ -179,7 +179,7 @@ function step2CheckForVictory(state, events) {
     state.winReason = result.reason;
     state.phase = 'GAME_OVER';
     state.pending = { kind: 'GAME_OVER', playerId: winner.id };
-    addLog(state, 'VICTORY', `${winner.name} is crowned Ard-Rí (High King)! ${result.reason}.`);
+    addLog(state, 'VICTORY', `${winner.name} wins the Sampo! ${result.reason}.`);
     pushEvent(events, 'GAME_OVER', { winnerId: winner.id, reason: result.reason });
     return true;
   }
@@ -188,7 +188,7 @@ function step2CheckForVictory(state, events) {
     addLog(
       state,
       'ASSEMBLY',
-      'Pretenders tied for victory without the Brenn — no High King is crowned! The game continues.'
+      'Sampo Seekers tied for victory without the Elder — nobody wins the Sampo! The game continues.'
     );
     pushEvent(events, 'VICTORY_TIED', { contenders: result.contenders });
   }
@@ -233,13 +233,13 @@ function step3TakeAdvantageCards(state, events) {
 function step4FlipFlockOfCrows(state, events) {
   const previousDirection = state.direction;
   state.direction = nextInt(state, 2) === 0 ? 1 : -1;
-  const label = state.direction === 1 ? 'Clockwise (Day)' : 'Counterclockwise (Night)';
-  addLog(state, 'ASSEMBLY', `Flock of Crows flipped: ${label}.`);
+  const label = state.direction === 1 ? 'Clockwise (North)' : 'Counterclockwise (South)';
+  addLog(state, 'ASSEMBLY', `The cranes set off: ${label}.`);
   pushEvent(events, 'FLOCK_FLIPPED', { direction: state.direction });
 
-  // Gates of Tír na nÓg territory effect triggers whenever turn order changes direction
+  // River of Tuonela territory effect triggers whenever turn order changes direction
   if (state.direction !== previousDirection) {
-    const tir = getTerritoryByDef(state, 'territory.tir_na_nog');
+    const tir = getTerritoryByDef(state, 'territory.river_of_tuonela');
     if (tir && Object.keys(tir.clans).length > 0) {
       triggerGatesOfTirNaNog(state, tir.id, events, null, { kind: 'ASSEMBLY_CONTINUE' });
       return true;
@@ -296,8 +296,8 @@ function step5And6DealAndStartDraft(state, events) {
   addLog(
     state,
     'ASSEMBLY',
-    `Action cards dealt (1 set aside facedown). Beginning ${
-      isTwoPlayer ? '2-player Draft (Set 1 of 2)' : 'Action Card Draft'
+    `Village cards dealt (1 set aside facedown). Beginning ${
+      isTwoPlayer ? '2-player Draft (Set 1 of 2)' : 'Village Card Draft'
     }.`
   );
   pushEvent(events, 'DRAFT_STARTED', { round: state.round, subDraft: 0 });
@@ -316,7 +316,7 @@ function step5And6DealAndStartDraft(state, events) {
 export function applyDraftPick(state, playerId, payload = {}, events = null) {
   const draft = state.draft;
   if (!draft || state.pending?.kind !== 'DRAFT') {
-    throw new Error('Not currently in the Action Card Draft.');
+    throw new Error('Not currently in the Village Card Draft.');
   }
   draft.picked = draft.picked || [];
   if (draft.picked.includes(playerId)) {
@@ -357,7 +357,7 @@ export function applyDraftPick(state, playerId, payload = {}, events = null) {
     return;
   }
 
-  // All players picked for this step -> pass remaining cards in Flock of Crows direction & combine!
+  // All players picked for this step -> pass remaining cards in Cranes direction & combine!
   rotateDraftHands(state, events);
 }
 
@@ -438,10 +438,10 @@ function rotateDraftHands(state, events) {
     p.hand.push(...draft.accumulated[p.id]);
   }
   state.draft = null;
-  addLog(state, 'ASSEMBLY', 'Action Card Draft complete.');
+  addLog(state, 'ASSEMBLY', 'Village Card Draft complete.');
   pushEvent(events, 'DRAFT_COMPLETED', { round: state.round });
 
-  // Open DRAFT_END reaction window (Cathbad's Word) before starting Season
+  // Open DRAFT_END reaction window (The Bleeding Brush) before starting Season
   openReactionWindow(
     state,
     {

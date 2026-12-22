@@ -42,7 +42,7 @@ export function hexNeighbors(q, r) {
 
 /**
  * Returns all legal empty hex coordinates for placing a new territory tile.
- * Inis placement rule: if >= 2 territories exist, a new tile MUST touch at least 2 existing territories.
+ * Finnish placement rule: if >= 2 territories exist, a new tile MUST touch at least 2 existing territories.
  * If `anchorId` is specified, the hex must also be adjacent to that anchor territory.
  */
 export function getValidExploreHexes(state, anchorId = null) {
@@ -125,7 +125,7 @@ export function placeHexTerritory(state, defId, q, r) {
     }
   }
 
-  // Gates of Tír na nÓg begins with 1 Sanctuary (if any remain in supply)
+  // River of Tuonela begins with 1 Sanctuary (if any remain in supply)
   if (def && def.startsWithSanctuary && state.sanctuariesRemaining > 0) {
     territory.sanctuaries += 1;
     state.sanctuariesRemaining -= 1;
@@ -135,20 +135,20 @@ export function placeHexTerritory(state, defId, q, r) {
 }
 
 /**
- * Creates a fresh, deterministic Inis game state (2–4 players).
+ * Creates a fresh, deterministic Finnish game state (2–4 players).
  */
 export function createInitialState({
   playerCount = 3,
   seed = Date.now(),
   humanName = 'You',
-  botNames = ['Bres', 'Fionn', 'Maeve'],
+  botNames = ['Aino', 'Eero', 'Helmi'],
   allBots = false,
   seats = null,
   gameId = null,
 } = {}) {
   const effectiveCount = Array.isArray(seats) && seats.length > 0 ? seats.length : playerCount;
   if (effectiveCount < 2 || effectiveCount > 4) {
-    throw new Error(`Inis base game supports 2 to 4 players (got ${effectiveCount}).`);
+    throw new Error(`Finnish supports 2 to 4 players (got ${effectiveCount}).`);
   }
 
   const normalizedSeed = normalizeSeed(seed);
@@ -182,7 +182,7 @@ export function createInitialState({
 
   const state = {
     version: 1,
-    gameId: gameId || `inis-${normalizedSeed}`,
+    gameId: gameId || `finnish-${normalizedSeed}`,
     seed: normalizedSeed,
     rngState: normalizedSeed,
     round: 1,
@@ -243,7 +243,7 @@ export function createInitialState({
   }
   state.unexploredTerritories = tilePool;
 
-  // Assign random Brenn & flip Flock of Crows for setup clan placement
+  // Assign random Brenn & flip Cranes for setup clan placement
   state.brennIndex = nextInt(state, playerCount);
   state.direction = nextInt(state, 2) === 0 ? 1 : -1;
   state.currentPlayerIndex = state.brennIndex;
@@ -252,7 +252,7 @@ export function createInitialState({
   addLog(
     state,
     'SYSTEM',
-    `A new ${playerCount}-player game begins. ${brenn.name} is chosen as the first Brenn.`
+    `A new ${playerCount}-player game begins. ${brenn.name} is chosen as the first Elder.`
   );
 
   state.pending = {
@@ -414,7 +414,7 @@ export function deltaClansIn(territory, color, delta) {
 
 /**
  * Places up to `amount` clans from player's reserve onto `territory`.
- * Placing NEVER triggers Mountains toll or Clashes.
+ * Placing NEVER triggers Fells toll or Clashes.
  */
 export function placeClans(state, player, territory, amount, events = null) {
   const actual = Math.min(amount, player.clanReserve);
@@ -422,7 +422,7 @@ export function placeClans(state, player, territory, amount, events = null) {
   deltaClansIn(territory, player.color, actual);
   player.clanReserve -= actual;
   const tName = getTerritoryDef(territory.defId)?.name || territory.id;
-  addLog(state, 'CLANS', `${player.name} placed ${actual} clan${actual > 1 ? 's' : ''} in ${tName}.`);
+  addLog(state, 'CLANS', `${player.name} placed ${actual} settler${actual > 1 ? 's' : ''} in ${tName}.`);
   pushEvent(events, 'CLANS_PLACED', {
     playerId: player.id,
     territoryId: territory.id,
@@ -432,7 +432,7 @@ export function placeClans(state, player, territory, amount, events = null) {
 }
 
 /**
- * Removes 1 clan of `color` from `territory`, honoring Dagda's Cauldron if active in a clash.
+ * Removes 1 clan of `color` from `territory`, honoring Lemminkäinen’s Mother if active in a clash.
  */
 export function removeClan(state, territory, color, events = null) {
   if (getClansIn(territory, color) <= 0) return false;
@@ -451,7 +451,7 @@ export function removeClan(state, territory, color, events = null) {
       addLog(
         state,
         'CLASH',
-        `${owner ? owner.name : color}'s clan in ${tName} was saved by Dagda's Cauldron.`
+        `${owner ? owner.name : color}'s settler in ${tName} was saved by Lemminkäinen’s Mother.`
       );
       pushEvent(events, 'CLAN_REMOVED', {
         playerId: owner?.id || null,
@@ -465,7 +465,7 @@ export function removeClan(state, territory, color, events = null) {
   if (owner) {
     owner.clanReserve += 1;
   }
-  addLog(state, 'CLANS', `${owner ? owner.name : color} lost 1 clan in ${tName}.`);
+  addLog(state, 'CLANS', `${owner ? owner.name : color} lost 1 settler in ${tName}.`);
   pushEvent(events, 'CLAN_REMOVED', {
     playerId: owner?.id || null,
     territoryId: territory.id,
@@ -478,7 +478,7 @@ export function buildCitadel(state, territory, events = null) {
   if (state.citadelsRemaining <= 0 || (def && !def.canBuildCitadel)) return false;
   territory.citadels += 1;
   state.citadelsRemaining -= 1;
-  addLog(state, 'BUILD', `A Citadel was built in ${def ? def.name : territory.id}.`);
+  addLog(state, 'BUILD', `A Hillfort was built in ${def ? def.name : territory.id}.`);
   pushEvent(events, 'CITADEL_BUILT', { territoryId: territory.id });
   return true;
 }
@@ -488,7 +488,7 @@ export function buildSanctuary(state, territory, events = null) {
   const def = getTerritoryDef(territory.defId);
   territory.sanctuaries += 1;
   state.sanctuariesRemaining -= 1;
-  addLog(state, 'BUILD', `A Sanctuary was built in ${def ? def.name : territory.id}.`);
+  addLog(state, 'BUILD', `A Sacred Grove was built in ${def ? def.name : territory.id}.`);
   pushEvent(events, 'SANCTUARY_BUILT', { territoryId: territory.id });
   return true;
 }
@@ -497,7 +497,7 @@ export function gainDeed(state, player, events = null) {
   if (state.deedsRemaining <= 0) return false;
   player.deeds += 1;
   state.deedsRemaining -= 1;
-  addLog(state, 'DEED', `${player.name} gained a Deed (${player.deeds} total).`);
+  addLog(state, 'DEED', `${player.name} gained a Verse (${player.deeds} total).`);
   pushEvent(events, 'DEED_GAINED', { playerId: player.id, deeds: player.deeds });
   return true;
 }
@@ -532,7 +532,7 @@ export function drawRawEpicCard(state, events = null) {
     if (pool.length === 0) return null;
     state.epicDeck = shuffleInPlace(state, pool);
     state.epicDiscard = held;
-    addLog(state, 'SYSTEM', 'Epic Tale discard pile reshuffled into a new deck.');
+    addLog(state, 'SYSTEM', 'Rune Song discard pile reshuffled into a new deck.');
     pushEvent(events, 'EPIC_DECK_RESHUFFLED', {});
   }
   return state.epicDeck.shift() || null;

@@ -36,6 +36,7 @@ import {
   stepRoomBot,
   toPlayerPayload,
   updateConfig,
+  dropOutdatedGame,
 } from '../src/mp/room.js';
 import { chooseBotAction } from '../src/ai/bot.js';
 import workerDefault, { InisRoom } from '../worker/src/index.js';
@@ -203,7 +204,7 @@ test('Protocol helpers: room codes, normalization, seat IDs, and seed hashing', 
   assert.equal(playerIdForSeat(null), null);
   assert.equal(hashSeedString(''), null);
   assert.equal(hashSeedString('42'), 42);
-  assert.equal(hashSeedString('celtic'), hashSeedString('celtic'));
+  assert.equal(hashSeedString('finnish'), hashSeedString('finnish'));
 });
 
 test('Worker HTTP API creates rooms, enforces 404 on missing rooms, and returns room info', async () => {
@@ -263,7 +264,7 @@ test('Lobby permissions, seat claiming, spectator overflow, and zero hidden-info
 
   // Host (Player 0) connects and joins
   const { ws: ws0, entry } = await connectSocket(code);
-  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'join', name: 'Aodh' }));
+  await entry.instance.webSocketMessage(ws0, JSON.stringify({ type: 'join', name: 'Ilta' }));
   const w0 = ws0.sent.find((m) => m.type === 'welcome');
   assert.equal(w0.seat, 0);
   assert.equal(w0.playerId, 'p0');
@@ -277,7 +278,7 @@ test('Lobby permissions, seat claiming, spectator overflow, and zero hidden-info
 
   // Guest (Player 1) connects and joins
   const { ws: ws1 } = await connectSocket(code);
-  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'join', name: 'Niamh' }));
+  await entry.instance.webSocketMessage(ws1, JSON.stringify({ type: 'join', name: 'Vilho' }));
   const w1 = ws1.sent.find((m) => m.type === 'welcome');
   assert.equal(w1.seat, 1);
   assert.equal(w1.playerId, 'p1');
@@ -913,4 +914,20 @@ test('A malformed seat list is refused instead of throwing', () => {
   joinSeat(room, { name: 'Host' });
   assert.equal(updateConfig(room, 0, { seats: [{ kind: 'human' }, null] }), 'Invalid seat list.');
   assert.equal(room.seats.length, 3);
+});
+
+test('A stored game from an older protocol goes back to the lobby instead of breaking', () => {
+  const room = createRoom('OLDG', { playerCount: 2 });
+  joinSeat(room, { name: 'Host' });
+  updateConfig(room, 0, { seats: [{ kind: 'human' }, { kind: 'bot' }] });
+  assert.equal(startRoomGame(room, 0), null);
+  assert.equal(dropOutdatedGame(room), false, 'Current games are kept');
+  assert.ok(room.state);
+
+  delete room.protocolVersion; // rooms saved before versions were recorded
+  room.seats[1].coveredForHuman = true;
+  assert.equal(dropOutdatedGame(room), true);
+  assert.equal(room.state, null);
+  assert.equal(room.seats[1].kind, 'human', 'A seat the AI was covering opens up again');
+  assert.equal(startRoomGame(room, 0), 'Waiting for all human seats to be filled.');
 });

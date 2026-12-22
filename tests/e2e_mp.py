@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-End-to-End Live Multiplayer Verification for Inis against real Cloudflare Wrangler Durable Objects.
+End-to-End Live Multiplayer Verification for Finnish against real Cloudflare Wrangler Durable Objects.
 
 Spins up:
-  1. Static HTTP server for the Inis web app
+  1. Static HTTP server for the Finnish web app
   2. Real local Cloudflare Workers runtime (`wrangler dev`) running `worker/src/index.js` (InisRoom DO)
   3. Two independent Playwright browser contexts:
      - Host (Desktop 1280x800)
@@ -170,7 +170,7 @@ def main():
             # 1. Host opens app -> Online Multiplayer tab -> verify nonexistent room fails cleanly
             host_page.goto(base_url, wait_until="networkidle")
             host_page.locator("[data-menu-tab='ONLINE']").click()
-            host_page.fill("#input-online-name", "Aodh")
+            host_page.fill("#input-online-name", "Ilta")
             host_page.fill("#input-room-code", "ZZZZ")
             host_page.locator("[data-join-room]").click()
             host_page.locator(".toast.is-error").wait_for(timeout=5000)
@@ -191,11 +191,11 @@ def main():
             guest_page.goto(invite_url, wait_until="networkidle")
             assert_no_overflow(guest_page, "guest-invite")
             assert guest_page.locator("#input-room-code").input_value() == room_code
-            guest_page.fill("#input-online-name", "Niamh")
+            guest_page.fill("#input-online-name", "Vilho")
             guest_page.locator("[data-join-room]").click()
             guest_page.locator("[data-testid='lobby-modal']").wait_for(timeout=8000)
             guest_page.wait_for_function(
-                "() => document.body.innerText.includes('Aodh') && document.body.innerText.includes('Niamh')",
+                "() => document.body.innerText.includes('Ilta') && document.body.innerText.includes('Vilho')",
                 timeout=8000,
             )
             assert_no_overflow(guest_page, "guest-lobby")
@@ -209,11 +209,11 @@ def main():
 
             # 5. Drive both players cleanly through Setup -> 2-player Draft -> Season phase!
             host_page.wait_for_function(
-                "() => document.body.innerText.includes('Setup:')",
+                "() => document.body.innerText.includes('First Hearth')",
                 timeout=8000,
             )
             guest_page.wait_for_function(
-                "() => document.body.innerText.includes('Setup:')",
+                "() => document.body.innerText.includes('First Hearth')",
                 timeout=8000,
             )
 
@@ -222,7 +222,7 @@ def main():
             for _ in range(40):
                 h_text = host_page.locator(".hud-top").inner_text()
                 g_text = guest_page.locator(".hud-top").inner_text()
-                if "Season" in h_text and "Season" in g_text:
+                if "Summer" in h_text and "Summer" in g_text:
                     reached_season = True
                     break
                 if "Draft" in h_text:

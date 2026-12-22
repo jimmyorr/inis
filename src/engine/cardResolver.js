@@ -3,9 +3,9 @@
  *
  * Implements:
  * - Card Optimization Rule (resolve as much of a card's effect as legally possible).
- * - Movement batching with Mountains entry tolls resolved BEFORE Clashes begin.
- * - Gates of Tír na nÓg placement & trigger handling.
- * - Human-readable declaration summaries (shown during Geis / The Dagda counter windows).
+ * - Movement batching with Fells entry tolls resolved BEFORE Clashes begin.
+ * - River of Tuonela placement & trigger handling.
+ * - Human-readable declaration summaries (shown during Binding Spell / Ukko the Thunderer counter windows).
  */
 
 import { CARD_TYPE, getCardDef, hasSeasonHalf, worstCard } from '../data/cards.js';
@@ -53,11 +53,11 @@ export function canPlayCardAsSeason(state, player, cardId) {
   if (!player || !player.hand.includes(cardId)) return false;
   if (!hasSeasonHalf(cardId)) return false;
 
-  if (cardId === 'action.druid') {
+  if (cardId === 'action.sage') {
     // Druid CANNOT be played as your last Action card
     return getActionCardsInHand(player).length > 1;
   }
-  if (cardId === 'epic.deirdres_beauty') {
+  if (cardId === 'epic.maiden_of_pohjola') {
     // Requires removing 1 of your own clans
     return Object.values(state.territories).some((t) => getClansIn(t, player.color) > 0);
   }
@@ -109,153 +109,153 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
   };
 
   switch (cardId) {
-    case 'action.conquest': {
+    case 'action.muster': {
       const toId = payload.toTerritoryId || payload.territoryId;
       if (!toId) break;
-      const to = terr(toId, 'Conquest destination');
+      const to = terr(toId, 'Muster destination');
       const sources = to.adjacent.map((id) => state.territories[id]).filter((a) => a && mine(a));
-      if (sources.length === 0) fail('Conquest destination must be adjacent to a territory where you have clans.');
+      if (sources.length === 0) fail('Muster destination must be adjacent to a territory where you have settlers.');
       const srcIds = sources.map((a) => a.id);
       if (has('fromTerritoryId') && !srcIds.includes(payload.fromTerritoryId)) {
-        fail('Conquest must move clans from a territory adjacent to the destination.');
+        fail('Muster must move settlers from a territory adjacent to the destination.');
       }
       if (Array.isArray(payload.moves)) {
         for (const mv of payload.moves) {
           if (!mv || !srcIds.includes(mv.fromTerritoryId)) {
-            fail('Conquest must move clans from territories adjacent to the destination.');
+            fail('Muster must move settlers from territories adjacent to the destination.');
           }
         }
       }
       break;
     }
-    case 'action.migration': {
+    case 'action.slash_and_burn': {
       const fromId = payload.fromTerritoryId || payload.territoryId;
-      if (fromId) checkMovesOutOf(terr(fromId, 'Migration source'));
+      if (fromId) checkMovesOutOf(terr(fromId, 'Slash and Burn source'));
       break;
     }
-    case 'advantage.plains': {
-      const plains = getTerritoryByDef(state, 'territory.plains');
+    case 'advantage.open_fields': {
+      const plains = getTerritoryByDef(state, 'territory.open_fields');
       if (plains) checkMovesOutOf(plains);
       break;
     }
-    case 'action.new_alliance': {
+    case 'action.wedding_guests': {
       if (has('targetColor') && payload.mode !== 'PLACE' && has('territoryId')) {
-        const t = terr(payload.territoryId, 'New Alliance');
+        const t = terr(payload.territoryId, 'Wedding Guests');
         if (payload.targetColor === color || getClansIn(t, payload.targetColor) < 2) {
-          fail('New Alliance can only replace a clan of an opponent with 2+ clans there.');
+          fail('Wedding Guests can only replace a settler of an opponent with 2+ settlers there.');
         }
       }
       break;
     }
-    case 'action.emissaries': {
+    case 'action.ski_runner': {
       if (has('fromTerritoryId')) {
-        const f = terr(payload.fromTerritoryId, 'Emissaries source');
-        if (!mine(f)) fail('Emissaries must move one of your clans.');
+        const f = terr(payload.fromTerritoryId, 'Ski Runner source');
+        if (!mine(f)) fail('Ski Runner must move one of your settlers.');
         if (has('toTerritoryId') && !f.adjacent.includes(payload.toTerritoryId)) {
-          fail('Emissaries must move to an adjacent territory.');
+          fail('Ski Runner must move to an adjacent territory.');
         }
       } else if (has('toTerritoryId')) {
-        terr(payload.toTerritoryId, 'Emissaries destination');
+        terr(payload.toTerritoryId, 'Ski Runner destination');
       }
       break;
     }
-    case 'action.scouts_spies': {
+    case 'action.trackers': {
       checkTargetPlayer();
       if (has('fromTerritoryId')) {
-        const f = terr(payload.fromTerritoryId, 'Scouts & Spies source');
-        if (!mine(f)) fail('You can only move your own clans.');
+        const f = terr(payload.fromTerritoryId, 'Trackers source');
+        if (!mine(f)) fail('You can only move your own settlers.');
         if (!has('toTerritoryId') || !f.adjacent.includes(payload.toTerritoryId)) {
-          fail('Scouts & Spies must move to an adjacent territory.');
+          fail('Trackers must move to an adjacent territory.');
         }
       }
       break;
     }
-    case 'action.exploration':
+    case 'action.into_the_wild':
       checkExploreHex();
       break;
-    case 'action.master_craftsman':
+    case 'action.forge_hand':
       if (has('discardCardId') && (!player.hand.includes(payload.discardCardId) || payload.discardCardId === cardId)) {
-        fail('Master Craftsman must discard a card from your hand.');
+        fail('Forge Hand must discard a card from your hand.');
       }
       break;
-    case 'advantage.misty_lands':
+    case 'advantage.foggy_lake':
       if (Array.isArray(payload.cardIds)) {
         const acts = getActionCardsInHand(player);
-        if (payload.cardIds.some((cid) => !acts.includes(cid))) fail('Misty Lands can only discard your Action cards.');
+        if (payload.cardIds.some((cid) => !acts.includes(cid))) fail('Foggy Lake can only discard your Village cards.');
       }
       break;
-    case 'advantage.moor':
+    case 'advantage.pine_heath':
       checkTargetPlayer();
       break;
-    case 'epic.manannans_horses': {
-      if (has('fromTerritoryId') && !mine(terr(payload.fromTerritoryId, "Manannan's Horses source"))) {
-        fail("Manannan's Horses must move your own clans.");
+    case 'epic.the_copper_boat': {
+      if (has('fromTerritoryId') && !mine(terr(payload.fromTerritoryId, "The Copper Boat source"))) {
+        fail("The Copper Boat must move your own settlers.");
       }
       const toId = payload.toTerritoryId || payload.territoryId;
       if (toId) {
-        terr(toId, "Manannan's Horses destination");
+        terr(toId, "The Copper Boat destination");
         if (toId === payload.fromTerritoryId) fail('Destination must differ from the starting territory.');
       }
       break;
     }
-    case 'epic.balors_eye': {
+    case 'epic.louhis_plague': {
       if (has('territoryId')) {
-        const t = terr(payload.territoryId, "Balor's Eye");
-        if (Object.keys(t.clans).length === 0) fail("Balor's Eye needs a territory with clans.");
-        if (has('targetColor') && getClansIn(t, payload.targetColor) <= 0) fail('That color has no clans there.');
+        const t = terr(payload.territoryId, "Louhi’s Plague");
+        if (Object.keys(t.clans).length === 0) fail("Louhi’s Plague needs a territory with settlers.");
+        if (has('targetColor') && getClansIn(t, payload.targetColor) <= 0) fail('That color has no settlers there.');
       }
       break;
     }
-    case 'epic.children_of_dana':
-      if (has('territoryId')) terr(payload.territoryId, 'Children of Dana');
+    case 'epic.sampsa_sows_the_land':
+      if (has('territoryId')) terr(payload.territoryId, 'Sampsa Sows the Land');
       break;
-    case 'epic.kernunos_sanctuary':
+    case 'epic.tapios_grove':
       if (has('territoryId')) {
-        const t = terr(payload.territoryId, "Kernunnos's Sanctuary");
-        if (!mine(t) || t.sanctuaries > 0) fail('Choose a territory where you are present that has no Sanctuary.');
+        const t = terr(payload.territoryId, "Tapio’s Grove");
+        if (!mine(t) || t.sanctuaries > 0) fail('Choose a territory where you are present that has no Sacred Grove.');
       }
       break;
-    case 'epic.the_otherworld':
+    case 'epic.the_sampo':
       if (has('territoryId')) {
-        const t = terr(payload.territoryId, 'The Otherworld');
-        if (!mine(t) || t.sanctuaries <= 0) fail('Choose a territory where you are present that has a Sanctuary.');
+        const t = terr(payload.territoryId, 'The Sampo');
+        if (!mine(t) || t.sanctuaries <= 0) fail('Choose a territory where you are present that has a Sacred Grove.');
         if (has('targetColor') && (payload.targetColor === color || getClansIn(t, payload.targetColor) <= 0)) {
-          fail('That opponent has no clans there.');
+          fail('That opponent has no settlers there.');
         }
       }
       break;
-    case 'epic.dagdas_harp':
-    case 'epic.deirdres_beauty':
+    case 'epic.vainamoinens_kantele':
+    case 'epic.maiden_of_pohjola':
       if (has('territoryId') && !mine(terr(payload.territoryId, 'target'))) {
         fail('Choose a territory where you are present.');
       }
       break;
-    case 'epic.the_morrigan':
+    case 'epic.louhi_of_the_north':
       if (has('territoryId') && !payload.skipClash) {
-        const t = terr(payload.territoryId, 'The Morrigan');
-        if (Object.keys(t.clans).length < 2) fail('The Morrigan needs a territory with 2+ players present.');
+        const t = terr(payload.territoryId, 'Louhi of the North');
+        if (Object.keys(t.clans).length < 2) fail('Louhi of the North needs a territory with 2+ players present.');
         if (has('instigatorId')) {
           const inst = getPlayer(state, payload.instigatorId);
-          if (!inst || getClansIn(t, inst.color) <= 0) fail('The instigator must be present there.');
+          if (!inst || getClansIn(t, inst.color) <= 0) fail('The aggressor must be present there.');
         }
       }
       break;
-    case 'epic.stone_of_fal':
-      if (has('amount') && (payload.amount < 1 || payload.amount > 2)) fail('Stone of Fál places 1 or 2 clans.');
+    case 'epic.the_great_oak':
+      if (has('amount') && (payload.amount < 1 || payload.amount > 2)) fail('The Great Oak places 1 or 2 settlers.');
       break;
-    case 'epic.tailtus_land':
+    case 'epic.the_world_egg':
       checkExploreHex();
       break;
-    case 'epic.breas_tyranny': {
+    case 'epic.hiisis_elk': {
       const fromId = payload.fromTerritoryId || payload.territoryId;
       if (fromId) {
-        const f = terr(fromId, "Breas' Tyranny source");
+        const f = terr(fromId, "Hiisi’s Elk source");
         if (!mine(f) || !hasOpponentsIn(f, color)) fail('Choose a territory where you and an opponent are present.');
         if (has('targetColor') && (payload.targetColor === color || getClansIn(f, payload.targetColor) <= 0)) {
-          fail('That opponent has no clans there.');
+          fail('That opponent has no settlers there.');
         }
         if (has('toTerritoryId') && !f.adjacent.includes(payload.toTerritoryId)) {
-          fail("Breas' Tyranny must move the clan to an adjacent territory.");
+          fail("Hiisi’s Elk must move the settler to an adjacent territory.");
         }
       }
       break;
@@ -266,7 +266,7 @@ function assertExplicitTargetsLegal(state, player, cardId, payload = {}) {
 }
 
 /**
- * Validates explicit target fields in `payload` before opening a CounterPlay (Geis / The Dagda) window,
+ * Validates explicit target fields in `payload` before opening a CounterPlay (Binding Spell / Ukko the Thunderer) window,
  * and returns a clear declaration summary so opponents know what is being declared.
  */
 export function validateAndSummarizeDeclaration(state, player, cardId, payload = {}) {
@@ -280,61 +280,61 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
   const pName = (pid) => getPlayer(state, pid)?.name || pid;
 
   switch (cardId) {
-    case 'action.citadel': {
+    case 'action.build_hillfort': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getClansIn(t, player.color) <= 0) {
-          throw new Error('Citadel must target a territory where you are present.');
+          throw new Error('Build a Hillfort must target a territory where you are present.');
         }
         if (!getTerritoryDef(t.defId)?.canBuildCitadel) {
-          throw new Error('Cannot build a Citadel in the Swamp.');
+          throw new Error('Cannot build a Hillfort in the Mire.');
         }
-        return `${player.name} declares Citadel in ${tName(t.id)}.`;
+        return `${player.name} declares Build a Hillfort in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Citadel.`;
+      return `${player.name} declares Build a Hillfort.`;
     }
-    case 'action.sanctuary': {
+    case 'action.hallow_grove': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getClansIn(t, player.color) <= 0) {
-          throw new Error('Sanctuary must target a territory where you are present.');
+          throw new Error('Hallow a Grove must target a territory where you are present.');
         }
-        return `${player.name} declares Sanctuary in ${tName(t.id)}.`;
+        return `${player.name} declares Hallow a Grove in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Sanctuary.`;
+      return `${player.name} declares Hallow a Grove.`;
     }
-    case 'action.festival': {
+    case 'action.juhannus': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getClansIn(t, player.color) <= 0 || t.sanctuaries <= 0) {
-          throw new Error('Festival must target a territory where you are present with a Sanctuary.');
+          throw new Error('Juhannus must target a territory where you are present with a Sacred Grove.');
         }
-        return `${player.name} declares Festival in ${tName(t.id)}.`;
+        return `${player.name} declares Juhannus in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Festival.`;
+      return `${player.name} declares Juhannus.`;
     }
-    case 'action.conquest': {
+    case 'action.muster': {
       const to = payload.toTerritoryId || payload.territoryId;
       if (to) {
         const t = getTerritory(state, to);
-        if (!t) throw new Error('Invalid Conquest destination territory.');
-        return `${player.name} declares Conquest into ${tName(t.id)}.`;
+        if (!t) throw new Error('Invalid Muster destination territory.');
+        return `${player.name} declares Muster into ${tName(t.id)}.`;
       }
-      return `${player.name} declares Conquest.`;
+      return `${player.name} declares Muster.`;
     }
-    case 'action.migration': {
+    case 'action.slash_and_burn': {
       const from = payload.fromTerritoryId || payload.territoryId;
       if (from) {
         const t = getTerritory(state, from);
         if (!t || getClansIn(t, player.color) <= 0) {
-          throw new Error('Migration must start from a territory where you have clans.');
+          throw new Error('Slash and Burn must start from a territory where you have settlers.');
         }
         const destTxt = payload.toTerritoryId ? ` → ${tName(payload.toTerritoryId)}` : '';
-        return `${player.name} declares Migration from ${tName(t.id)}${destTxt}.`;
+        return `${player.name} declares Slash and Burn from ${tName(t.id)}${destTxt}.`;
       }
-      return `${player.name} declares Migration.`;
+      return `${player.name} declares Slash and Burn.`;
     }
-    case 'action.new_clans': {
+    case 'action.new_settlers': {
       const ids = Array.isArray(payload.territoryIds)
         ? payload.territoryIds
         : payload.territoryId
@@ -343,70 +343,70 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
       for (const id of ids) {
         const t = getTerritory(state, id);
         if (!t || getClansIn(t, player.color) <= 0) {
-          throw new Error('New Clans must place clans in territories where you are present.');
+          throw new Error('New Settlers must place settlers in territories where you are present.');
         }
       }
       const where = ids.length ? ` in ${ids.map(tName).join(' & ')}` : '';
-      return `${player.name} declares New Clans${where}.`;
+      return `${player.name} declares New Settlers${where}.`;
     }
-    case 'action.new_alliance': {
+    case 'action.wedding_guests': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getClansIn(t, player.color) <= 0) {
-          throw new Error('New Alliance must target a territory where you are present.');
+          throw new Error('Wedding Guests must target a territory where you are present.');
         }
-        return `${player.name} declares New Alliance in ${tName(t.id)}.`;
+        return `${player.name} declares Wedding Guests in ${tName(t.id)}.`;
       }
-      return `${player.name} declares New Alliance.`;
+      return `${player.name} declares Wedding Guests.`;
     }
-    case 'action.druid': {
+    case 'action.sage': {
       if (payload.pickCardId && !state.actionDiscard.includes(payload.pickCardId)) {
-        throw new Error('Selected Druid card is not in the Action discard pile.');
+        throw new Error('Selected Sage card is not in the Village discard pile.');
       }
-      return `${player.name} declares Druid.`;
+      return `${player.name} declares Sage.`;
     }
-    case 'action.warlord': {
+    case 'action.sword_bearer': {
       if (payload.territoryId) {
         const t = getTerritory(state, payload.territoryId);
         if (!t || getClansIn(t, player.color) <= 0 || !hasOpponentsIn(t, player.color)) {
-          throw new Error('Warlord must target a contested territory where you are present.');
+          throw new Error('Sword Bearer must target a contested territory where you are present.');
         }
-        return `${player.name} declares Warlord clash in ${tName(t.id)}.`;
+        return `${player.name} declares Sword Bearer in ${tName(t.id)}.`;
       }
-      return `${player.name} declares Warlord.`;
+      return `${player.name} declares Sword Bearer.`;
     }
-    case 'action.emissaries': {
+    case 'action.ski_runner': {
       if (payload.fromTerritoryId && payload.toTerritoryId) {
         const f = getTerritory(state, payload.fromTerritoryId);
         const to = getTerritory(state, payload.toTerritoryId);
         if (!f || !to || getClansIn(f, player.color) <= 0 || !f.adjacent.includes(to.id)) {
-          throw new Error('Emissaries must move 1 clan to an adjacent territory.');
+          throw new Error('Ski Runner must move 1 settler to an adjacent territory.');
         }
-        return `${player.name} declares Emissaries (${tName(f.id)} → ${tName(to.id)}).`;
+        return `${player.name} declares Ski Runner (${tName(f.id)} → ${tName(to.id)}).`;
       }
-      return `${player.name} declares Emissaries.`;
+      return `${player.name} declares Ski Runner.`;
     }
-    case 'action.scouts_spies': {
+    case 'action.trackers': {
       const targetTxt = payload.targetPlayerId ? ` on ${pName(payload.targetPlayerId)}` : '';
-      return `${player.name} declares Scouts & Spies${targetTxt}.`;
+      return `${player.name} declares Trackers${targetTxt}.`;
     }
-    case 'epic.manannans_horses': {
+    case 'epic.the_copper_boat': {
       if (payload.fromTerritoryId && payload.toTerritoryId) {
-        return `${player.name} declares Manannan's Horses (${tName(payload.fromTerritoryId)} → ${tName(payload.toTerritoryId)}).`;
+        return `${player.name} declares The Copper Boat (${tName(payload.fromTerritoryId)} → ${tName(payload.toTerritoryId)}).`;
       }
-      return `${player.name} declares Manannan's Horses.`;
+      return `${player.name} declares The Copper Boat.`;
     }
-    case 'epic.balors_eye': {
+    case 'epic.louhis_plague': {
       if (payload.territoryId) {
-        return `${player.name} declares Balor's Eye in ${tName(payload.territoryId)}.`;
+        return `${player.name} declares Louhi’s Plague in ${tName(payload.territoryId)}.`;
       }
-      return `${player.name} declares Balor's Eye.`;
+      return `${player.name} declares Louhi’s Plague.`;
     }
-    case 'epic.children_of_dana': {
+    case 'epic.sampsa_sows_the_land': {
       if (payload.territoryId) {
-        return `${player.name} declares Children of Dana in ${tName(payload.territoryId)}.`;
+        return `${player.name} declares Sampsa Sows the Land in ${tName(payload.territoryId)}.`;
       }
-      return `${player.name} declares Children of Dana.`;
+      return `${player.name} declares Sampsa Sows the Land.`;
     }
     default:
       return `${player.name} declares ${def.name}.`;
@@ -418,7 +418,7 @@ export function validateAndSummarizeDeclaration(state, player, cardId, payload =
  */
 export function resolveSeasonCardPlay(state, player, cardId, payload = {}, events = null) {
   // Discard first: many effects finish the turn themselves, and the end-of-turn reactions
-  // (Lug Samildanach, Stone Circle, Master Craftsman) look for the played card in the discard pile.
+  // (Ilmarinen the Smith, Rock Paintings, Forge Hand) look for the played card in the discard pile.
   discardCardToZone(state, cardId);
   state.resolvingCardId = cardId;
   const paused = executeCardEffect(state, player, cardId, payload, events);
@@ -431,7 +431,7 @@ export function resolveSeasonCardPlay(state, player, cardId, payload = {}, event
 }
 
 /**
- * Executes a batch of clan movements from `player`, resolving any Mountains entry tolls BEFORE
+ * Executes a batch of clan movements from `player`, resolving any Fells entry tolls BEFORE
  * triggering clashes in destination territories.
  */
 export function startMovementBatch(state, player, moves, startClashFlag, afterAllMoves, events = null) {
@@ -470,7 +470,7 @@ export function continueMovementBatch(state, batch, events = null) {
     addLog(
       state,
       'CLANS',
-      `${player.name} moved ${actual} clan${actual > 1 ? 's' : ''} from ${fromName} to ${toName}.`
+      `${player.name} moved ${actual} settler${actual > 1 ? 's' : ''} from ${fromName} to ${toName}.`
     );
     pushEvent(events, 'CLANS_MOVED', {
       playerId: player.id,
@@ -483,8 +483,8 @@ export function continueMovementBatch(state, batch, events = null) {
       batch.touchedDestinations.push(to.id);
     }
 
-    // Mountains entry toll MUST resolve before any clash in Mountains!
-    if (to.defId === 'territory.mountains') {
+    // Fells entry toll MUST resolve before any clash in Fells!
+    if (to.defId === 'territory.fells') {
       handleMountainsEntry(
         state,
         player,
@@ -497,7 +497,7 @@ export function continueMovementBatch(state, batch, events = null) {
     }
   }
 
-  // All moves & Mountains tolls finished -> trigger clashes if applicable
+  // All moves & Fells tolls finished -> trigger clashes if applicable
   if (batch.startClash) {
     const clashTargets = batch.touchedDestinations.filter((tid) => {
       const t = getTerritory(state, tid);
@@ -514,7 +514,7 @@ export function continueMovementBatch(state, batch, events = null) {
 }
 
 /**
- * The Morrigan's optional clash: start a clash in a contested territory with a chosen instigator.
+ * Louhi of the North's optional clash: start a clash in a contested territory with a chosen instigator.
  * Returns true if a clash started (flow paused), false otherwise.
  */
 export function resolveMorriganClash(state, player, payload, events = null) {
@@ -545,9 +545,9 @@ export function resolveMorriganClash(state, player, payload, events = null) {
 }
 
 /**
- * Triggers the Gates of Tír na nÓg territory effect:
- * Each player present in Gates of Tír na nÓg removes 1 clan from it and draws 1 Epic Tale card (if able),
- * respecting the Gates of Tír na nÓg Advantage & Meadows Advantage Triskels.
+ * Triggers the River of Tuonela territory effect:
+ * Each player present in River of Tuonela removes 1 clan from it and draws 1 Epic Tale card (if able),
+ * respecting the River of Tuonela Advantage & Hay Field Advantage Triskels.
  */
 export function triggerGatesOfTirNaNog(
   state,
@@ -558,7 +558,7 @@ export function triggerGatesOfTirNaNog(
 ) {
   const territory = territoryId
     ? getTerritory(state, territoryId)
-    : getTerritoryByDef(state, 'territory.tir_na_nog');
+    : getTerritoryByDef(state, 'territory.river_of_tuonela');
 
   const finishAfter = () => {
     if (!afterTirNaNog) return;
@@ -585,7 +585,7 @@ export function triggerGatesOfTirNaNog(
       addLog(
         state,
         'TERRITORY',
-        'Gates of Tír na nÓg opens! Each player present removes 1 clan and draws an Epic Tale.'
+        'River of Tuonela opens! Each player present removes 1 settler and draws a Rune Song.'
       );
       pushEvent(events, 'TIR_NA_NOG_TRIGGERED', {
         territoryId: territory.id,
@@ -610,7 +610,7 @@ export function triggerGatesOfTirNaNog(
         afterTirNaNog,
       },
       events,
-      'TIR_NA_NOG'
+      'RIVER_OF_TUONELA'
     );
     return;
   }
@@ -673,12 +673,12 @@ function executeCardEffect(state, player, cardId, payload, events) {
   switch (cardId) {
     // ===================== ACTION CARDS =====================
 
-    case 'action.bard': {
+    case 'action.kantele_player': {
       drawEpicWithModifiers(state, player, { kind: 'FINISH_SEASON_TURN' }, events);
       return true;
     }
 
-    case 'action.citadel': {
+    case 'action.build_hillfort': {
       const candidates = getPresentTerritories(state, color).filter(
         (t) => getTerritoryDef(t.defId)?.canBuildCitadel
       );
@@ -697,7 +697,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
           addLog(
             state,
             'CARD',
-            `${player.name} claimed the ${getCardDef(advId).name} Advantage card.`
+            `${player.name} claimed the ${getCardDef(advId).name} Homestead card.`
           );
           pushEvent(events, 'ADVANTAGE_TAKEN', { playerId: player.id, cardId: advId });
         }
@@ -705,7 +705,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'action.conquest': {
+    case 'action.muster': {
       const allTerritories = Object.values(state.territories);
       const reachable = allTerritories.filter((t) =>
         getAdjacentTerritories(state, t).some((a) => getClansIn(a, color) > 0)
@@ -747,7 +747,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'action.craftsmen_peasants': {
+    case 'action.talkoot': {
       for (const t of getPresentTerritories(state, color)) {
         const cits = getTotalCitadels(t);
         if (cits > 0 && player.clanReserve > 0) {
@@ -757,8 +757,8 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'action.druid': {
-      const options = state.actionDiscard.filter((cid) => cid !== 'action.druid');
+    case 'action.sage': {
+      const options = state.actionDiscard.filter((cid) => cid !== 'action.sage');
       if (options.length === 0) return false;
       const pick =
         (payload.pickCardId && options.includes(payload.pickCardId) && payload.pickCardId) ||
@@ -768,27 +768,27 @@ function executeCardEffect(state, player, cardId, payload, events) {
         state.actionDiscard.splice(idx, 1);
         player.hand.push(pick);
         // Which card was taken stays private (discarded Action cards are face down)
-        addLog(state, 'CARD', `${player.name} took an Action card from the discard pile with Druid.`);
-        addLog(state, 'PRIVATE', `Druid: you took ${getCardDef(pick).name}.`, player.id);
+        addLog(state, 'CARD', `${player.name} took a Village card from the discard pile with Sage.`);
+        addLog(state, 'PRIVATE', `Sage: you took ${getCardDef(pick).name}.`, player.id);
         pushEvent(events, 'CARD_RECLAIMED', { playerId: player.id, cardId: pick, hidden: true });
       }
       return false;
     }
 
-    case 'action.exploration': {
+    case 'action.into_the_wild': {
       const tile = exploreNewTile(state, payload, events);
       if (!tile) return false;
       placeClans(state, player, tile, 1, events);
       return false;
     }
 
-    case 'action.festival': {
+    case 'action.juhannus': {
       const candidates = getPresentTerritories(state, color).filter((t) => t.sanctuaries > 0);
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
         candidates[0];
       if (!t) return false;
-      // Only 1 Festival marker exists on the board
+      // Only 1 Juhannus marker exists on the board
       for (const other of Object.values(state.territories)) {
         other.hasFestival = false;
         other.festivalUsed = false;
@@ -797,12 +797,12 @@ function executeCardEffect(state, player, cardId, payload, events) {
       t.festivalUsed = false;
       placeClans(state, player, t, 1, events);
       const tName = getTerritoryDef(t.defId)?.name || t.id;
-      addLog(state, 'TERRITORY', `${player.name} placed the Festival marker in ${tName}.`);
+      addLog(state, 'TERRITORY', `${player.name} placed the Juhannus marker in ${tName}.`);
       pushEvent(events, 'FESTIVAL_PLACED', { playerId: player.id, territoryId: t.id });
       return false;
     }
 
-    case 'action.master_craftsman': {
+    case 'action.forge_hand': {
       let discardId = null;
       if (payload.discardCardId && player.hand.includes(payload.discardCardId)) {
         discardId = payload.discardCardId;
@@ -812,13 +812,13 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (discardId) {
         removeCardFromHand(player, discardId);
         discardCardToZone(state, discardId);
-        addLog(state, 'CARD', `${player.name} discarded 1 card for Master Craftsman.`);
+        addLog(state, 'CARD', `${player.name} discarded 1 card for Forge Hand.`);
       }
       drawEpicWithModifiers(state, player, { kind: 'FINISH_SEASON_TURN' }, events);
       return true;
     }
 
-    case 'action.migration': {
+    case 'action.slash_and_burn': {
       const present = getPresentTerritories(state, color).filter((t) => t.adjacent.length > 0);
       const fromId = payload.fromTerritoryId || payload.territoryId;
       const from =
@@ -831,7 +831,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'action.new_alliance': {
+    case 'action.wedding_guests': {
       if (player.clanReserve <= 0) return false;
       const present = getPresentTerritories(state, color);
       const canReplaceIn = (t, oppColor) => oppColor !== color && getClansIn(t, oppColor) >= 2;
@@ -858,7 +858,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'action.new_clans': {
+    case 'action.new_settlers': {
       const ids = Array.isArray(payload.territoryIds)
         ? payload.territoryIds
         : payload.territoryId
@@ -888,7 +888,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'action.sanctuary': {
+    case 'action.hallow_grove': {
       const present = getPresentTerritories(state, color);
       const t =
         (payload.territoryId && present.find((x) => x.id === payload.territoryId)) ||
@@ -904,7 +904,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'action.scouts_spies': {
+    case 'action.trackers': {
       const opponents = state.players.filter((o) => o.id !== player.id);
       const target =
         (payload.targetPlayerId && opponents.find((o) => o.id === payload.targetPlayerId)) ||
@@ -914,16 +914,16 @@ function executeCardEffect(state, player, cardId, payload, events) {
         const names = revealedIds.map((cid) => getCardDef(cid).name);
         player.revealedInfo.push({
           round: state.round,
-          source: 'Scouts & Spies',
+          source: 'Trackers',
           targetPlayerId: target.id,
           cardType: CARD_TYPE.ACTION,
           cardIds: revealedIds,
         });
-        addLog(state, 'CARD', `${player.name} inspected ${target.name}'s Action cards.`);
+        addLog(state, 'CARD', `${player.name} inspected ${target.name}'s Village cards.`);
         addLog(
           state,
           'PRIVATE',
-          `Scouts & Spies (${target.name}): ${names.length ? names.join(', ') : 'No Action cards'}.`,
+          `Trackers (${target.name}): ${names.length ? names.join(', ') : 'No Village cards'}.`,
           player.id
         );
         pushEvent(events, 'REVEALED_HAND', {
@@ -955,7 +955,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'action.warlord': {
+    case 'action.sword_bearer': {
       const candidates = getPresentTerritories(state, color).filter((t) => hasOpponentsIn(t, color));
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
@@ -965,7 +965,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'action.emissaries': {
+    case 'action.ski_runner': {
       let from = payload.fromTerritoryId ? getTerritory(state, payload.fromTerritoryId) : null;
       let to = payload.toTerritoryId ? getTerritory(state, payload.toTerritoryId) : null;
       if (!from || getClansIn(from, color) <= 0) {
@@ -993,13 +993,13 @@ function executeCardEffect(state, player, cardId, payload, events) {
 
     // ===================== ADVANTAGE CARDS (Season) =====================
 
-    case 'advantage.swamp': {
-      addLog(state, 'CARD', `${player.name} played Swamp Advantage (no effect).`);
+    case 'advantage.mire': {
+      addLog(state, 'CARD', `${player.name} played Mire Homestead (no effect).`);
       return false;
     }
 
-    case 'advantage.plains': {
-      const plains = getTerritoryByDef(state, 'territory.plains');
+    case 'advantage.open_fields': {
+      const plains = getTerritoryByDef(state, 'territory.open_fields');
       if (!plains || getClansIn(plains, color) <= 0) return false;
       const moves = buildMoveOutMoves(state, player, plains, payload);
       if (moves.length === 0) return false;
@@ -1007,7 +1007,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'advantage.misty_lands': {
+    case 'advantage.foggy_lake': {
       const myActions = getActionCardsInHand(player);
       let chosen = Array.isArray(payload.cardIds)
         ? payload.cardIds.filter((cid) => myActions.includes(cid))
@@ -1020,7 +1020,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         removeCardFromHand(player, cid);
         discardCardToZone(state, cid);
       }
-      addLog(state, 'CARD', `${player.name} discarded ${chosen.length} Action card(s) to Misty Lands.`);
+      addLog(state, 'CARD', `${player.name} discarded ${chosen.length} Village card(s) to Foggy Lake.`);
       const drawn = [];
       for (let i = 0; i < chosen.length; i++) {
         const c = drawRawEpicCard(state, events);
@@ -1029,7 +1029,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (drawn.length === 0) return false;
       if (drawn.length === 1) {
         player.hand.push(drawn[0]);
-        addLog(state, 'CARD', `${player.name} kept 1 Epic Tale from Misty Lands.`);
+        addLog(state, 'CARD', `${player.name} kept 1 Rune Song from Foggy Lake.`);
         pushEvent(events, 'DREW_EPIC', { playerId: player.id, cardId: drawn[0] });
         return false;
       }
@@ -1037,7 +1037,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         kind: 'CHOOSE_EPIC_KEEP',
         playerId: player.id,
         cards: drawn,
-        sourceName: 'Misty Lands',
+        sourceName: 'Foggy Lake',
         resume: { kind: 'FINISH_SEASON_TURN' },
       };
       state.pending = { kind: 'CHOICE', playerId: player.id };
@@ -1046,7 +1046,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
 
     // ===================== EPIC TALE CARDS (Season) =====================
 
-    case 'epic.eriu': {
+    case 'epic.mielikkis_blessing': {
       let placed = 0;
       const targets = getPresentTerritories(state, color)
         .filter((t) => t.sanctuaries > 0)
@@ -1058,7 +1058,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.kernunos_sanctuary': {
+    case 'epic.tapios_grove': {
       const candidates = getPresentTerritories(state, color).filter((t) => t.sanctuaries === 0);
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
@@ -1069,7 +1069,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.the_otherworld': {
+    case 'epic.the_sampo': {
       const candidates = getPresentTerritories(state, color).filter((t) => t.sanctuaries > 0);
       const t =
         (payload.territoryId && candidates.find((x) => x.id === payload.territoryId)) ||
@@ -1097,7 +1097,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.balors_eye': {
+    case 'epic.louhis_plague': {
       let t = payload.territoryId ? getTerritory(state, payload.territoryId) : null;
       if (!t || Object.keys(t.clans).length === 0) {
         t = Object.values(state.territories)
@@ -1120,7 +1120,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.deirdres_beauty': {
+    case 'epic.maiden_of_pohjola': {
       const revealed = [];
       for (const opp of state.players) {
         if (opp.id === player.id) continue;
@@ -1132,7 +1132,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         addLog(
           state,
           'CARD',
-          `${opp.name} revealed ${getCardDef(pick).name} for Deirdre's Beauty.`
+          `${opp.name} revealed ${getCardDef(pick).name} for The Maiden of Pohjola.`
         );
       }
       const removeOwn = () => {
@@ -1158,7 +1158,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         kind: 'CHOOSE_EPIC_KEEP',
         playerId: player.id,
         cards: revealed,
-        sourceName: "Deirdre's Beauty",
+        sourceName: "The Maiden of Pohjola",
         resume: {
           kind: 'DEIRDRE_REMOVE_CLAN',
           playerId: player.id,
@@ -1169,7 +1169,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'epic.dagdas_harp': {
+    case 'epic.vainamoinens_kantele': {
       const count = Math.min(3, getEpicCardsInHand(player).length);
       for (let i = 0; i < count; i++) {
         if (player.clanReserve <= 0) break;
@@ -1184,7 +1184,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.tuans_memory': {
+    case 'epic.antero_vipunen': {
       const drawn = [];
       for (let i = 0; i < 3; i++) {
         const c = drawRawEpicCard(state, events);
@@ -1193,7 +1193,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       if (drawn.length === 0) return false;
       if (drawn.length === 1) {
         player.hand.push(drawn[0]);
-        addLog(state, 'CARD', `${player.name} drew 1 Epic Tale with Tuan's Memory.`);
+        addLog(state, 'CARD', `${player.name} drew 1 Rune Song with Antero Vipunen.`);
         pushEvent(events, 'DREW_EPIC', { playerId: player.id, cardId: drawn[0] });
         return false;
       }
@@ -1201,26 +1201,26 @@ function executeCardEffect(state, player, cardId, payload, events) {
         kind: 'CHOOSE_EPIC_KEEP',
         playerId: player.id,
         cards: drawn,
-        sourceName: "Tuan's Memory",
+        sourceName: "Antero Vipunen",
         resume: { kind: 'FINISH_SEASON_TURN' },
       };
       state.pending = { kind: 'CHOICE', playerId: player.id };
       return true;
     }
 
-    case 'epic.the_morrigan': {
+    case 'epic.louhi_of_the_north': {
       if (payload.reverseOrder) {
         state.direction = state.direction === 1 ? -1 : 1;
         addLog(
           state,
           'SYSTEM',
-          `${player.name} reversed turn order via The Morrigan (${
+          `${player.name} reversed turn order via Louhi of the North (${
             state.direction === 1 ? 'Clockwise' : 'Counterclockwise'
           }).`
         );
         pushEvent(events, 'DIRECTION_REVERSED', { direction: state.direction });
-        // Turn order changed direction: Gates of Tír na nÓg's territory effect fires first.
-        const tir = getTerritoryByDef(state, 'territory.tir_na_nog');
+        // Turn order changed direction: River of Tuonela's territory effect fires first.
+        const tir = getTerritoryByDef(state, 'territory.river_of_tuonela');
         if (tir && Object.keys(tir.clans).length > 0) {
           triggerGatesOfTirNaNog(state, tir.id, events, null, {
             kind: 'MORRIGAN_CLASH',
@@ -1233,17 +1233,17 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return resolveMorriganClash(state, player, payload, events);
     }
 
-    case 'epic.champions_share': {
+    case 'epic.wedding_at_pohjola': {
       if (!state.setAsideActionCard) return false;
       const aside = state.setAsideActionCard;
       state.setAsideActionCard = null;
       player.hand.push(aside);
-      addLog(state, 'CARD', `${player.name} claimed the set-aside Action card (Champion's Share).`);
+      addLog(state, 'CARD', `${player.name} claimed the set-aside Village card (The Wedding at Pohjola).`);
       pushEvent(events, 'TOOK_SET_ASIDE', { playerId: player.id, cardId: aside });
       return false;
     }
 
-    case 'epic.stone_of_fal': {
+    case 'epic.the_great_oak': {
       const cap = getTerritory(state, state.capitalTerritoryId);
       if (cap) {
         const amt = payload.amount > 0 && payload.amount <= 2 ? Number(payload.amount) : 2;
@@ -1252,7 +1252,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.tailtus_land': {
+    case 'epic.the_world_egg': {
       const tile = exploreNewTile(state, payload, events);
       if (!tile) return false;
       const adjFeeders = getAdjacentTerritories(state, tile).filter((a) => getClansIn(a, color) > 0);
@@ -1273,7 +1273,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.breas_tyranny': {
+    case 'epic.hiisis_elk': {
       const candidates = getPresentTerritories(state, color).filter(
         (t) => hasOpponentsIn(t, color) && t.adjacent.length > 0
       );
@@ -1299,14 +1299,14 @@ function executeCardEffect(state, player, cardId, payload, events) {
       addLog(
         state,
         'CLANS',
-        `Breas' Tyranny moved 1 clan of ${owner ? owner.name : victimColor} from ${
+        `Hiisi’s Elk moved 1 settler of ${owner ? owner.name : victimColor} from ${
           getTerritoryDef(from.defId).name
-        } to ${getTerritoryDef(to.defId).name} (no clash).`
+        } to ${getTerritoryDef(to.defId).name} (no feud).`
       );
       return false;
     }
 
-    case 'epic.manannans_horses': {
+    case 'epic.the_copper_boat': {
       const present = getPresentTerritories(state, color);
       const all = Object.values(state.territories);
       let from = payload.fromTerritoryId ? present.find((t) => t.id === payload.fromTerritoryId) : null;
@@ -1339,7 +1339,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'epic.children_of_dana': {
+    case 'epic.sampsa_sows_the_land': {
       const all = Object.values(state.territories);
       const t =
         (payload.territoryId && all.find((x) => x.id === payload.territoryId)) ||
@@ -1348,7 +1348,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return false;
     }
 
-    case 'epic.maeves_wealth': {
+    case 'epic.the_golden_bride': {
       const givers = [];
       for (const opp of state.players) {
         if (opp.id === player.id) continue;
@@ -1358,7 +1358,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
         removeCardFromHand(opp, given);
         player.hand.push(given);
         givers.push(opp.id);
-        addLog(state, 'CARD', `${opp.name} gave 1 Action card to ${player.name} (Maeve's Wealth).`);
+        addLog(state, 'CARD', `${opp.name} gave 1 Village card to ${player.name} (The Golden Bride).`);
         pushEvent(events, 'CARD_GIVEN', { playerId: opp.id, toPlayerId: player.id, cardId: given });
       }
       if (givers.length === 0) return false;
@@ -1374,7 +1374,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
           const recipient = getPlayer(state, gid);
           removeCardFromHand(player, back);
           recipient.hand.push(back);
-          addLog(state, 'CARD', `${player.name} returned 1 Action card to ${recipient.name}.`);
+          addLog(state, 'CARD', `${player.name} returned 1 Village card to ${recipient.name}.`);
         }
         return false;
       }
@@ -1390,7 +1390,7 @@ function executeCardEffect(state, player, cardId, payload, events) {
       return true;
     }
 
-    case 'epic.nuada_silverhand': {
+    case 'epic.vainamoinens_return': {
       for (const t of Object.values(state.territories)) {
         if (getChieftainColor(t) !== color) continue;
         const oppCount = Object.entries(t.clans).filter(([c, cnt]) => c !== color && cnt > 0).length;

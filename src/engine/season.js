@@ -1,14 +1,14 @@
 /**
- * Inis Season Phase state machine.
+ * Finnish Season Phase state machine.
  *
  * Handles:
  * - Zero-Clans Recovery Rule at start of turn (discard 1 Deed if any, place 2 clans anywhere, no clash)
- * - Playing a Season card (declaration -> CounterPlay Geis / The Dagda -> resolve -> Clash -> TURN_END Triskels)
+ * - Playing a Season card (declaration -> CounterPlay Binding Spell / Ukko the Thunderer -> resolve -> Clash -> TURN_END Triskels)
  * - Free Triskel action: Moor Advantage (look at opponent's Epic Tales without ending turn)
  * - Claiming a Pretender token (entire turn action; persists until next Assembly)
  * - Passing (does NOT eliminate player; round ends only when all players pass consecutively; Brenn must open)
  * - End of Season cleanup (discard Action cards, keep Epic Tales, return Advantage cards if no longer Chieftain,
- *   remove Festival marker, advance round -> Assembly Phase)
+ *   remove Juhannus marker, advance round -> Assembly Phase)
  */
 
 import { CARD_TYPE, getCardDef } from '../data/cards.js';
@@ -45,7 +45,7 @@ export function beginSeason(state, events = null) {
   }
 
   const brenn = state.players[state.brennIndex];
-  addLog(state, 'PHASE', `— Round ${state.round}: Season Phase (${brenn.name} opens as Brenn) —`);
+  addLog(state, 'PHASE', `— Round ${state.round}: Summer Phase (${brenn.name} opens as Elder) —`);
   pushEvent(events, 'SEASON_STARTED', { round: state.round, brennId: brenn.id });
 
   startSeasonTurn(state, events);
@@ -66,14 +66,14 @@ export function startSeasonTurn(state, events = null) {
       addLog(
         state,
         'SYSTEM',
-        `${player.name} has 0 clans on the board: discarded 1 Deed and must place 2 recovery clans.`
+        `${player.name} has 0 settlers on the board: discarded 1 Verse and must place 2 recovery settlers.`
       );
       pushEvent(events, 'DEED_LOST', { playerId: player.id, reason: 'ZERO_CLANS' });
     } else {
       addLog(
         state,
         'SYSTEM',
-        `${player.name} has 0 clans on the board and must place 2 recovery clans.`
+        `${player.name} has 0 settlers on the board and must place 2 recovery settlers.`
       );
     }
 
@@ -99,7 +99,7 @@ export function startSeasonTurn(state, events = null) {
  */
 export function applySeasonAction(state, playerId, action, events = null) {
   if (state.phase !== 'SEASON' || state.pending?.kind !== 'SEASON_TURN') {
-    throw new Error('Not currently waiting for a Season turn action.');
+    throw new Error('Not currently waiting for a Summer turn action.');
   }
   if (state.pending.playerId !== playerId) {
     throw new Error(`It is not ${playerId}'s turn.`);
@@ -115,7 +115,7 @@ export function applySeasonAction(state, playerId, action, events = null) {
         // Only forbid passing if the Brenn actually has a playable Season card!
         const hasAnySeasonCard = player.hand.some((cid) => canPlayCardAsSeason(state, player, cid));
         if (hasAnySeasonCard) {
-          throw new Error('The Brenn cannot pass on the opening turn of the Season.');
+          throw new Error('The Elder cannot pass on the opening turn of the Summer.');
         }
       }
       player.hasPassed = true;
@@ -131,14 +131,14 @@ export function applySeasonAction(state, playerId, action, events = null) {
       if (player.id === brenn.id && !state.brennHasOpened) {
         const hasAnySeasonCard = player.hand.some((cid) => canPlayCardAsSeason(state, player, cid));
         if (hasAnySeasonCard) {
-          throw new Error('The Brenn must play a Season card to open the Season.');
+          throw new Error('The Elder must play a Summer card to open the Summer.');
         }
       }
       if (player.hasPretender) {
-        throw new Error('You already hold a Pretender token.');
+        throw new Error('You already hold a Sampo Seeker token.');
       }
       if (state.pretendersRemaining <= 0) {
-        throw new Error('No Pretender tokens remain.');
+        throw new Error('No Sampo Seeker tokens remain.');
       }
       if (!meetsAnyVictory(state, player.id)) {
         throw new Error('You do not currently satisfy any victory condition.');
@@ -151,7 +151,7 @@ export function applySeasonAction(state, playerId, action, events = null) {
       state.lastSeasonPlay = null;
       for (const p of state.players) p.hasPassed = false;
 
-      addLog(state, 'VICTORY', `${player.name} claimed a Pretender token!`);
+      addLog(state, 'VICTORY', `${player.name} claimed a Sampo Seeker token!`);
       pushEvent(events, 'PRETENDER_CLAIMED', { playerId });
       finishSeasonTurn(state, events);
       return;
@@ -164,16 +164,16 @@ export function applySeasonAction(state, playerId, action, events = null) {
       }
 
       // Special case: Moor Advantage is a FREE Triskel action on your own turn
-      if (cardId === 'advantage.moor') {
+      if (cardId === 'advantage.pine_heath') {
         resolveMoorFreeAction(state, player, payload, events);
         return;
       }
 
       if (!canPlayCardAsSeason(state, player, cardId)) {
-        throw new Error(`Card ${getCardDef(cardId)?.name || cardId} cannot be played as a Season card now.`);
+        throw new Error(`Card ${getCardDef(cardId)?.name || cardId} cannot be played as a Summer card now.`);
       }
 
-      // Validate targets & build declaration summary BEFORE Geis / The Dagda window!
+      // Validate targets & build declaration summary BEFORE Binding Spell / Ukko the Thunderer window!
       const declaredSummary = validateAndSummarizeDeclaration(state, player, cardId, payload);
 
       state.consecutivePasses = 0;
@@ -195,14 +195,14 @@ export function applySeasonAction(state, playerId, action, events = null) {
         summary: declaredSummary,
       });
 
-      // Open CounterPlay window for opponents in Flock of Crows order (Geis for Action, The Dagda for Epic/Advantage)
+      // Open CounterPlay window for opponents in Cranes order (Binding Spell for Action, Ukko the Thunderer for Epic/Advantage)
       const seat = getPlayerIndex(state, player.id);
       const opponentsInOrder = getTurnOrderIds(state, seat).slice(1);
       const hasPotentialCounter = opponentsInOrder.some((oppId) => {
         const opp = getPlayer(state, oppId);
-        if (cardDef.type === CARD_TYPE.ACTION) return opp.hand.includes('action.geis');
+        if (cardDef.type === CARD_TYPE.ACTION) return opp.hand.includes('action.binding_spell');
         if (cardDef.type === CARD_TYPE.EPIC_TALE || cardDef.type === CARD_TYPE.ADVANTAGE) {
-          return opp.hand.includes('epic.the_dagda');
+          return opp.hand.includes('epic.ukko_the_thunderer');
         }
         return false;
       });
@@ -228,7 +228,7 @@ export function applySeasonAction(state, playerId, action, events = null) {
     }
 
     default:
-      throw new Error(`Illegal Season action: ${action.type}`);
+      throw new Error(`Illegal Summer action: ${action.type}`);
   }
 }
 
@@ -238,8 +238,8 @@ function resolveMoorFreeAction(state, player, payload, events) {
     (payload.targetPlayerId && opponents.find((o) => o.id === payload.targetPlayerId)) ||
     opponents.sort((a, b) => getEpicCardsInHand(b).length - getEpicCardsInHand(a).length)[0];
 
-  removeCardFromHand(player, 'advantage.moor');
-  discardCardToZone(state, 'advantage.moor');
+  removeCardFromHand(player, 'advantage.pine_heath');
+  discardCardToZone(state, 'advantage.pine_heath');
 
   if (target) {
     const revealedIds = getEpicCardsInHand(target);
@@ -251,11 +251,11 @@ function resolveMoorFreeAction(state, player, payload, events) {
       cardType: CARD_TYPE.EPIC_TALE,
       cardIds: revealedIds,
     });
-    addLog(state, 'CARD', `${player.name} used Moor Advantage to inspect ${target.name}'s Epic Tales.`);
+    addLog(state, 'CARD', `${player.name} used Pine Heath Homestead to inspect ${target.name}'s Rune Songs.`);
     addLog(
       state,
       'PRIVATE',
-      `Moor (${target.name}): ${names.length ? names.join(', ') : 'No Epic Tale cards'}.`,
+      `Pine Heath (${target.name}): ${names.length ? names.join(', ') : 'No Rune Song cards'}.`,
       player.id
     );
     pushEvent(events, 'REVEALED_HAND', {
@@ -272,7 +272,7 @@ function resolveMoorFreeAction(state, player, payload, events) {
 
 /**
  * Called ONLY after a Season turn's action has completely resolved (including all Clashes!).
- * Opens the TURN_END reaction window ("After you play a Season card...", Lug Samildanach, Oengus's Ploy).
+ * Opens the TURN_END reaction window ("After you play a Season card...", Ilmarinen the Smith, Joukahainen’s Challenge).
  */
 export function finishSeasonTurn(state, events = null) {
   if (state.phase === 'GAME_OVER') return;
@@ -299,7 +299,7 @@ export function finishSeasonTurn(state, events = null) {
 }
 
 /**
- * Called when the TURN_END reaction window closes. Advances to next player (or Oengus's Ploy player)
+ * Called when the TURN_END reaction window closes. Advances to next player (or Joukahainen’s Challenge player)
  * or ends the Season if all players passed consecutively.
  */
 export function completeSeasonTurn(state, nextTurnPlayerId = null, events = null) {
@@ -330,11 +330,11 @@ export function completeSeasonTurn(state, nextTurnPlayerId = null, events = null
  * - Discard all remaining Action cards facedown
  * - Keep all Epic Tale cards
  * - Return any Advantage card in hand to face-up table pool if player is no longer Chieftain of its territory
- * - Remove Festival marker from board
+ * - Remove Juhannus marker from board
  * - Increment round and begin Assembly Phase
  */
 export function endSeason(state, events = null) {
-  addLog(state, 'PHASE', `All players passed consecutively. Round ${state.round} Season ends.`);
+  addLog(state, 'PHASE', `All players passed consecutively. Round ${state.round} Summer ends.`);
   pushEvent(events, 'SEASON_ENDED', { round: state.round });
 
   for (const p of state.players) {
@@ -358,7 +358,7 @@ export function endSeason(state, events = null) {
     p.hand = kept;
   }
 
-  // Remove Festival marker from the board at end of Season
+  // Remove Juhannus marker from the board at end of Season
   for (const t of Object.values(state.territories)) {
     t.hasFestival = false;
     t.festivalUsed = false;

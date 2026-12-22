@@ -27,17 +27,17 @@ function esc(s) {
 function timingBadge(timing, compact = false) {
   if (timing === CARD_TIMING.SEASON) {
     return compact
-      ? '<span class="timing-pill" title="Season card" aria-label="Season">☀</span>'
-      : '<span class="timing-pill">☀ Season</span>';
+      ? '<span class="timing-pill" title="Summer card" aria-label="Summer">☀</span>'
+      : '<span class="timing-pill">☀ Summer</span>';
   }
   if (timing === CARD_TIMING.TRISKEL) {
     return compact
-      ? '<span class="timing-pill triskel" title="Triskel reaction card" aria-label="Triskel">☸</span>'
-      : '<span class="timing-pill triskel">☸ Triskel</span>';
+      ? '<span class="timing-pill triskel" title="Knot reaction card" aria-label="Knot">⌘</span>'
+      : '<span class="timing-pill triskel">⌘ Knot</span>';
   }
   return compact
-    ? '<span class="timing-pill" title="Season or Triskel card" aria-label="Season or Triskel">☀☸</span>'
-    : '<span class="timing-pill">☀/☸ Both</span>';
+    ? '<span class="timing-pill" title="Summer or Knot card" aria-label="Summer or Knot">☀⌘</span>'
+    : '<span class="timing-pill">☀/⌘ Both</span>';
 }
 
 export function renderHandDock(dockEl, view, uiState, callbacks) {
@@ -79,15 +79,15 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
   if (selectedId) {
     const def = getCardDef(selectedId);
     const canPlaySeason = isMySeasonTurn && playableSet.has(selectedId);
-    const isMoorFree = isMySeasonTurn && selectedId === 'advantage.moor' && canPlayMoor;
+    const isMoorFree = isMySeasonTurn && selectedId === 'advantage.pine_heath' && canPlayMoor;
     let playDisabledReason = '';
     if (isMySeasonTurn && !canPlaySeason && !isMoorFree) {
       if (def.timing === CARD_TIMING.TRISKEL) {
-        playDisabledReason = 'Triskel card — triggers automatically when its condition occurs.';
-      } else if (selectedId === 'action.druid') {
-        playDisabledReason = 'Druid cannot be played as your last Action card.';
-      } else if (selectedId === 'epic.deirdres_beauty') {
-        playDisabledReason = 'Requires at least 1 clan on the board.';
+        playDisabledReason = 'Knot card — triggers automatically when its condition occurs.';
+      } else if (selectedId === 'action.sage') {
+        playDisabledReason = 'Sage cannot be played as your last Village card.';
+      } else if (selectedId === 'epic.maiden_of_pohjola') {
+        playDisabledReason = 'Requires at least 1 settler on the board.';
       }
     }
 
@@ -107,7 +107,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
           }
           ${
             isMoorFree
-              ? `<button type="button" class="btn btn-teal" data-play-card="advantage.moor">Use Moor (Free)</button>`
+              ? `<button type="button" class="btn btn-teal" data-play-card="advantage.pine_heath">Use Pine Heath (Free)</button>`
               : ''
           }
           <button type="button" class="btn btn-ghost" data-close-inspector>Close</button>
@@ -124,7 +124,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
       : sortedHand
           .map((cid) => {
             const def = getCardDef(cid);
-            const isPlayable = isMySeasonTurn && (playableSet.has(cid) || (cid === 'advantage.moor' && canPlayMoor));
+            const isPlayable = isMySeasonTurn && (playableSet.has(cid) || (cid === 'advantage.pine_heath' && canPlayMoor));
             const isSel = selectedId === cid;
             const cls = [
               'card-chip',
@@ -149,8 +149,8 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     <div class="hand-header">
       <div class="hand-meta">
         <strong>Your Hand (${sortedHand.length})</strong>
-        <span data-help="reserve" style="cursor:help">Reserve: ${me.clanReserve} clans</span>
-        <span data-help="deeds" style="cursor:help">Deeds: ${me.deeds}</span>
+        <span data-help="reserve" style="cursor:help">Reserve: ${me.clanReserve} settlers</span>
+        <span data-help="deeds" style="cursor:help">Verses: ${me.deeds}</span>
       </div>
       <div class="hand-quick-actions">${quickBtns}</div>
     </div>
