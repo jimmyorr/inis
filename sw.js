@@ -14,7 +14,7 @@
 
 const CACHE_PREFIX = 'finnish-pwa-';
 const LEGACY_CACHE_PREFIX = 'inis-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 
 /** How long to wait for the network before using the saved copy. */
 const NETWORK_TIMEOUT_MS = 3000;

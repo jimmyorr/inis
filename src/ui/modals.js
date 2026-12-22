@@ -188,7 +188,7 @@ function renderMenuModal(modalEl, uiState, callbacks) {
       <div class="modal-panel">
         <div class="modal-body">
           <div class="title-hero">
-            <img class="title-emblem" src="./icons/icon.svg" alt="" width="96" height="96" />
+            <img class="title-emblem" src="./icons/icon-512.png" alt="Finnish foxfire emblem" width="88" height="88" />
             <h1 class="title-heading">FINNISH</h1>
             <p class="title-sub">Race for the Foxfire · 2–4 Players · Solo &amp; Online Multiplayer</p>
           </div>
