@@ -225,8 +225,8 @@ export function renderPrompt(promptEl, view, uiState, callbacks) {
       promptEl.innerHTML = `
         <div class="prompt-card">
           <div class="prompt-header">
-            <h3 class="prompt-title">Peeking at the Map</h3>
-            <button type="button" class="btn btn-primary" data-resume-draft>Resume Draft</button>
+            <h3 class="prompt-title">Peeking at the map</h3>
+            <button type="button" class="btn btn-primary" data-resume-draft>Resume draft</button>
           </div>
         </div>`;
       promptEl.querySelector('[data-resume-draft]')?.addEventListener('click', callbacks.onResumeDraft);
@@ -349,7 +349,7 @@ function renderSetupSettlerPrompt(promptEl, view, uiState, callbacks) {
     <div class="prompt-card is-compact">
       <div class="prompt-compact-main">
         <div class="prompt-header">
-          <h3 class="prompt-title">Place Starting Settler (${placed + 1}/2)</h3>
+          <h3 class="prompt-title">Place starting settler (${placed + 1}/2)</h3>
         </div>
         <p class="prompt-body">
           ${sel ? `Deploy 1 settler to <strong>${esc(tName(view, sel))}</strong>.` : 'Tap any territory to deploy 1 settler.'}
@@ -378,7 +378,7 @@ function renderZeroSettlersPrompt(promptEl, view, uiState, callbacks) {
         </p>
       </div>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Place Settler</button>
+        <button type="button" class="btn btn-primary btn-compact-h" data-confirm ${sel ? '' : 'disabled'}>Place settler</button>
       </div>
     </div>`;
   promptEl.querySelector('[data-confirm]')?.addEventListener('click', () => {
@@ -398,7 +398,7 @@ function renderSummerIdlePrompt(promptEl, view, me, callbacks) {
     <div class="prompt-card is-compact">
       <div class="prompt-compact-main">
         <div class="prompt-header">
-          <h3 class="prompt-title">Your Turn</h3>
+          <h3 class="prompt-title">Your turn</h3>
           ${me.progress.metCount > 0 ? `<span class="badge" data-help="verses">★ ${me.progress.metCount} Met</span>` : ''}
         </div>
         <p class="prompt-body">${esc(hint)}</p>
@@ -411,7 +411,7 @@ function renderSummerIdlePrompt(promptEl, view, me, callbacks) {
         }
         ${
           legal.canPass
-            ? `<button type="button" class="btn btn-ghost btn-compact-h" data-pass data-help="pass">Pass Turn</button>`
+            ? `<button type="button" class="btn btn-ghost btn-compact-h" data-pass data-help="pass">Pass turn</button>`
             : ''
         }
       </div>
@@ -467,13 +467,13 @@ function renderReactionPrompt(promptEl, view, uiState, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-reaction" data-testid="reaction-banner">
       <div class="prompt-header">
-        <h3 class="prompt-title">${esc(titleMap[r.trigger] || 'Knot Reaction')}</h3>
+        <h3 class="prompt-title">${esc(titleMap[r.trigger] || 'Knot reaction')}</h3>
       </div>
       ${contextLine ? `<p class="prompt-body"><strong>${esc(contextLine)}</strong></p>` : ''}
       ${descriptions}
       <div class="prompt-actions">
         ${cardsHtml}
-        <button type="button" class="btn btn-ghost" data-react-pass>Decline / Pass</button>
+        <button type="button" class="btn btn-ghost" data-react-pass>Decline / pass</button>
       </div>
     </div>`;
 
@@ -518,14 +518,14 @@ function renderFeudShelterPrompt(promptEl, view, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-feud" data-testid="feud-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title" data-help="feud_shelter">Feud in ${esc(tName(view, feud.territoryId))} — Hillfort Shelter</h3>
+        <h3 class="prompt-title" data-help="feud_shelter">Feud in ${esc(tName(view, feud.territoryId))} — Hillfort shelter</h3>
       </div>
       <div class="feud-fighters">${renderFeudFightersHtml(view)}</div>
       <p class="prompt-body">You may shelter up to <strong>${max}</strong> exposed settler${max > 1 ? 's' : ''} inside unoccupied Hillforts.</p>
       <div class="prompt-actions">
-        ${max >= 1 ? `<button type="button" class="btn btn-teal" data-shelter="1" data-help="feud_shelter">Shelter 1 Settler</button>` : ''}
-        ${max >= 2 ? `<button type="button" class="btn btn-primary" data-shelter="${max}" data-help="feud_shelter">Shelter All (${max})</button>` : ''}
-        <button type="button" class="btn btn-ghost" data-shelter="0" data-help="feud_shelter">Do Not Shelter</button>
+        ${max >= 1 ? `<button type="button" class="btn btn-teal" data-shelter="1" data-help="feud_shelter">Shelter 1 settler</button>` : ''}
+        ${max >= 2 ? `<button type="button" class="btn btn-primary" data-shelter="${max}" data-help="feud_shelter">Shelter all (${max})</button>` : ''}
+        <button type="button" class="btn btn-ghost" data-shelter="0" data-help="feud_shelter">Do not shelter</button>
       </div>
     </div>`;
 
@@ -556,7 +556,7 @@ function renderFeudManeuverPrompt(promptEl, view, uiState, callbacks) {
           ${sel ? `Destination: <strong>${esc(tName(view, sel))}</strong> (${legal.myExposed} exposed settlers).` : ''}
         </p>
         <div class="prompt-actions">
-          <button type="button" class="btn btn-teal" data-confirm-retreat data-help="feud_retreat" ${sel ? '' : 'disabled'}>Confirm Retreat</button>
+          <button type="button" class="btn btn-teal" data-confirm-retreat data-help="feud_retreat" ${sel ? '' : 'disabled'}>Confirm retreat</button>
           <button type="button" class="btn btn-ghost" data-cancel-retreat>Back</button>
         </div>
       </div>`;
@@ -594,7 +594,7 @@ function renderFeudManeuverPrompt(promptEl, view, uiState, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-feud" data-testid="feud-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title">Feud in ${esc(tName(view, feud.territoryId))} — Your Maneuver</h3>
+        <h3 class="prompt-title">Feud in ${esc(tName(view, feud.territoryId))} — Your maneuver</h3>
         ${feud.noKnots ? '<span class="badge feud-badge" data-help-card="song.sung_into_the_swamp">No Knots</span>' : ''}
       </div>
       <div class="feud-fighters">${renderFeudFightersHtml(view)}</div>
@@ -607,7 +607,7 @@ function renderFeudManeuverPrompt(promptEl, view, uiState, callbacks) {
             : ''
         }
         ${knotBtns}
-        <button type="button" class="btn btn-ghost" data-peace data-help="feud_peace">🕊 Propose Peace</button>
+        <button type="button" class="btn btn-ghost" data-peace data-help="feud_peace">🕊 Propose peace</button>
       </div>
     </div>`;
 
@@ -661,7 +661,7 @@ function renderStrikeResponsePrompt(promptEl, view, me, callbacks) {
   promptEl.innerHTML = `
     <div class="prompt-card is-reaction" data-testid="feud-panel">
       <div class="prompt-header">
-        <h3 class="prompt-title">${esc(strikerName)} Strikes!</h3>
+        <h3 class="prompt-title">${esc(strikerName)} strikes!</h3>
       </div>
       <p class="prompt-body">
         ${
@@ -671,7 +671,7 @@ function renderStrikeResponsePrompt(promptEl, view, me, callbacks) {
         }
       </p>
       <div class="prompt-actions">
-        <button type="button" class="btn btn-danger" data-def-remove data-help="strike_remove">Remove 1 Exposed Settler</button>
+        <button type="button" class="btn btn-danger" data-def-remove data-help="strike_remove">Remove 1 exposed settler</button>
         ${discardBtns}
         ${defBtns}
       </div>
@@ -847,8 +847,8 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       const t = view.territories[tg.territoryId];
       const canReplace = Object.entries(t.settlers || {}).some(([c, cnt]) => c !== me.color && cnt >= 2);
       extraControls = `<div class="prompt-actions">
-        <button type="button" class="btn ${tg.mode === 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-guests-mode="PLACE">Place +1 Settler</button>
-        ${canReplace ? `<button type="button" class="btn ${tg.mode !== 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-guests-mode="REPLACE">Replace Opponent Settler</button>` : ''}
+        <button type="button" class="btn ${tg.mode === 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-guests-mode="PLACE">Place +1 settler</button>
+        ${canReplace ? `<button type="button" class="btn ${tg.mode !== 'PLACE' ? 'btn-primary' : 'btn-ghost'}" data-guests-mode="REPLACE">Replace opponent settler</button>` : ''}
       </div>`;
     }
     canConfirm = Boolean(tg.territoryId);
@@ -857,7 +857,7 @@ function renderCardTargetingPrompt(promptEl, view, me, tg, callbacks) {
       tg.territoryId ? ` Feud in: <strong>${esc(tName(view, tg.territoryId))}</strong>.` : ''
     }`;
     extraControls = `<div class="prompt-actions">
-      <button type="button" class="btn ${tg.reverseOrder ? 'btn-primary' : 'btn-ghost'}" data-toggle-reverse>${tg.reverseOrder ? '✓ Reverse Turn Order' : 'Reverse Turn Order'}</button>
+      <button type="button" class="btn ${tg.reverseOrder ? 'btn-primary' : 'btn-ghost'}" data-toggle-reverse>${tg.reverseOrder ? '✓ Reverse turn order' : 'Reverse turn order'}</button>
     </div>`;
     canConfirm = true;
   } else {

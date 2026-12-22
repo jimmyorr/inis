@@ -1044,11 +1044,6 @@ button {
   letter-spacing: 0.14em;
   color: var(--gold-bright);
 }
-.title-sub {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--parchment-dim);
-}
 
 .segmented {
   display: grid;

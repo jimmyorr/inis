@@ -32,7 +32,7 @@ import {
   triggerInstallPrompt,
 } from './pwa.js';
 
-const BASE_DOCUMENT_TITLE = 'Finnish: Race for the Foxfire';
+const BASE_DOCUMENT_TITLE = 'Finnish';
 
 const hudEl = document.getElementById('hud-top');
 const boardViewportEl = document.getElementById('board-viewport');
@@ -242,7 +242,7 @@ async function copyInviteLink() {
 
 function updateDocumentTitle() {
   if (uiState.mode === 'ONLINE' && currentView && currentView.legal?.isMyTurn) {
-    document.title = '● Your Turn — Finnish';
+    document.title = '● Your turn — Finnish';
   } else {
     document.title = BASE_DOCUMENT_TITLE;
   }

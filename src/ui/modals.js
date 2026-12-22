@@ -105,19 +105,19 @@ function renderMenuModal(modalEl, uiState, callbacks) {
 
   const soloBodyHtml = `
     <div class="form-field">
-      <label>Player Count</label>
+      <label>Player count</label>
       <div class="segmented">
         ${[2, 3, 4]
           .map(
             (n) =>
-              `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} Players</button>`
+              `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} players</button>`
           )
           .join('')}
       </div>
     </div>
 
     <div class="form-field">
-      <label for="input-player-name">Your Leader Name</label>
+      <label for="input-player-name">Your name</label>
       <input id="input-player-name" type="text" maxlength="16" value="${esc(uiState.menuHumanName || 'You')}" />
     </div>
 
@@ -140,31 +140,31 @@ function renderMenuModal(modalEl, uiState, callbacks) {
     }
 
     <div class="form-field">
-      <label for="input-online-name">Your Leader Name</label>
+      <label for="input-online-name">Your name</label>
       <input id="input-online-name" type="text" maxlength="16" placeholder="Enter your name" value="${esc(uiState.menuOnlineName || '')}" />
     </div>
 
     <div class="online-card">
-      <div class="online-card-title">Host a New Room</div>
+      <div class="online-card-title">Host a new room</div>
       <div class="segmented">
         ${[2, 3, 4]
           .map(
             (n) =>
-              `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} Players</button>`
+              `<button type="button" class="${pc === n ? 'is-selected' : ''}" data-pc="${n}">${n} players</button>`
           )
           .join('')}
       </div>
       <button type="button" class="btn btn-primary" data-create-room ${busy ? 'disabled' : ''}>
-        ${busy && uiState.onlineBusy === 'create' ? 'Creating Room…' : 'Create Online Room'}
+        ${busy && uiState.onlineBusy === 'create' ? 'Creating room…' : 'Create online room'}
       </button>
     </div>
 
     <div class="online-card">
-      <div class="online-card-title">Join with Room Code</div>
+      <div class="online-card-title">Join with room code</div>
       <div class="join-row">
         <input id="input-room-code" class="code-input" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="${esc(uiState.menuRoomCode || '')}" />
         <button type="button" class="btn btn-teal" data-join-room ${busy ? 'disabled' : ''}>
-          ${busy && uiState.onlineBusy === 'join' ? 'Joining…' : 'Join Room'}
+          ${busy && uiState.onlineBusy === 'join' ? 'Joining…' : 'Join room'}
         </button>
       </div>
       <button type="button" class="btn btn-ghost watch-btn" data-watch-room ${busy ? 'disabled' : ''}>Just watch (don't take a seat)</button>
@@ -173,14 +173,14 @@ function renderMenuModal(modalEl, uiState, callbacks) {
   const footerHtml =
     tab === 'SOLO'
       ? `
-          ${inOnlineSession ? `<button type="button" class="btn btn-danger" data-leave-online>Leave Room</button>` : ''}
-          ${hasActive || inOnlineSession ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to ${hasActive ? 'Game' : 'Lobby'}</button>` : ''}
-          ${!hasActive && !inOnlineSession && hasSave ? `<button type="button" class="btn btn-teal" data-resume-save>Resume Saved Game</button>` : ''}
-          <button type="button" class="btn btn-primary" data-start-game>Start New Game</button>
+          ${inOnlineSession ? `<button type="button" class="btn btn-danger" data-leave-online>Leave room</button>` : ''}
+          ${hasActive || inOnlineSession ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to ${hasActive ? 'game' : 'lobby'}</button>` : ''}
+          ${!hasActive && !inOnlineSession && hasSave ? `<button type="button" class="btn btn-teal" data-resume-save>Resume saved game</button>` : ''}
+          <button type="button" class="btn btn-primary" data-start-game>Start new game</button>
         `
       : `
-          ${inOnlineSession ? `<button type="button" class="btn btn-danger" data-leave-online>Leave Room</button>` : ''}
-          ${hasActive || inOnlineSession ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to ${hasActive ? 'Game' : 'Lobby'}</button>` : ''}
+          ${inOnlineSession ? `<button type="button" class="btn btn-danger" data-leave-online>Leave room</button>` : ''}
+          ${hasActive || inOnlineSession ? `<button type="button" class="btn btn-ghost" data-close-modal>Return to ${hasActive ? 'game' : 'lobby'}</button>` : ''}
         `;
 
   modalEl.innerHTML = `
@@ -190,12 +190,11 @@ function renderMenuModal(modalEl, uiState, callbacks) {
           <div class="title-hero">
             <img class="title-emblem" src="./icons/icon-512.png" alt="Finnish foxfire emblem" width="88" height="88" />
             <h1 class="title-heading">FINNISH</h1>
-            <p class="title-sub">Race for the Foxfire · 2–4 Players · Solo &amp; Online Multiplayer</p>
           </div>
 
           <div class="mode-tabs" role="tablist">
             <button type="button" role="tab" aria-selected="${tab === 'SOLO'}" class="${tab === 'SOLO' ? 'is-selected' : ''}" data-menu-tab="SOLO">Solo vs. AI</button>
-            <button type="button" role="tab" aria-selected="${tab === 'ONLINE'}" class="${tab === 'ONLINE' ? 'is-selected' : ''}" data-menu-tab="ONLINE">Online Multiplayer</button>
+            <button type="button" role="tab" aria-selected="${tab === 'ONLINE'}" class="${tab === 'ONLINE' ? 'is-selected' : ''}" data-menu-tab="ONLINE">Online multiplayer</button>
           </div>
 
           ${tab === 'SOLO' ? soloBodyHtml : onlineBodyHtml}
@@ -203,7 +202,7 @@ function renderMenuModal(modalEl, uiState, callbacks) {
             uiState.canInstallApp
               ? `<div class="pwa-install-bar" data-testid="pwa-install-bar">
                   <span>Play fullscreen &amp; offline as an app.</span>
-                  <button type="button" class="btn btn-teal btn-compact" data-install-app>Install App</button>
+                  <button type="button" class="btn btn-teal btn-compact" data-install-app>Install app</button>
                 </div>`
               : uiState.showIosInstallHint
               ? `<p class="pwa-ios-hint" data-testid="pwa-ios-hint">To install as an app: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong></p>`
@@ -303,14 +302,14 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
       <div class="modal-backdrop" data-testid="lobby-modal">
         <div class="modal-panel">
           <div class="modal-header">
-            <h2 class="modal-title">Online Room ${esc(code)}</h2>
+            <h2 class="modal-title">Online room ${esc(code)}</h2>
             <span class="badge room-badge is-${esc(status)}"><span class="conn-dot"></span>${esc(statusLabels[status] || status)}</span>
           </div>
           <div class="modal-body">
             <p class="prompt-body">Connecting to room <strong>${esc(code)}</strong>…</p>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
+            <button type="button" class="btn btn-ghost" data-leave-online>Leave room</button>
           </div>
         </div>
       </div>`;
@@ -334,7 +333,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
       else if (s.index === hostSeat) tags.push('<span class="seat-tag is-host" title="Standing in while the host is away">Acting host</span>');
       if (isMe) tags.push('<span class="seat-tag is-you">You</span>');
       if (s.kind === 'bot') {
-        tags.push('<span class="seat-tag is-bot">AI Bot</span>');
+        tags.push('<span class="seat-tag is-bot">AI bot</span>');
       } else if (!s.claimed) {
         tags.push('<span class="seat-tag is-open">Open</span>');
       } else if (s.connected) {
@@ -346,7 +345,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
       const toggleBtn =
         isHost && s.index > 0
           ? `<button type="button" class="btn btn-ghost seat-toggle-btn" data-toggle-seat="${s.index}">
-              ${s.kind === 'bot' ? 'Make Human' : 'Make AI Bot'}
+              ${s.kind === 'bot' ? 'Make human' : 'Make AI bot'}
             </button>`
           : '';
       const kickBtn =
@@ -359,7 +358,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
           : '';
 
       const displayName =
-        s.kind === 'human' && !s.claimed ? `Waiting for Player ${s.index + 1}…` : s.name;
+        s.kind === 'human' && !s.claimed ? `Waiting for player ${s.index + 1}…` : s.name;
 
       return `<div class="seat-row ${isMe ? 'is-me' : ''} ${!s.claimed && s.kind === 'human' ? 'is-open' : ''}" data-seat-row="${s.index}">
         <div class="seat-info">
@@ -373,38 +372,38 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
     .join('');
 
   const startLabel = room.canStart
-    ? 'Start Game'
-    : `Waiting for ${openHumanCount} Player${openHumanCount === 1 ? '' : 's'}…`;
+    ? 'Start game'
+    : `Waiting for ${openHumanCount} player${openHumanCount === 1 ? '' : 's'}…`;
 
   modalEl.innerHTML = `
     <div class="modal-backdrop" data-testid="lobby-modal">
       <div class="modal-panel">
         <div class="modal-header">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <h2 class="modal-title">Online Lobby</h2>
+            <h2 class="modal-title">Online lobby</h2>
             <span class="badge room-badge is-${esc(status)}"><span class="conn-dot"></span>${esc(statusLabels[status] || status)}</span>
           </div>
-          <button type="button" class="btn btn-teal" style="min-height:36px;padding:4px 10px" data-copy-invite>Copy Invite Link</button>
+          <button type="button" class="btn btn-teal" style="min-height:36px;padding:4px 10px" data-copy-invite>Copy invite link</button>
         </div>
 
         <div class="modal-body">
           <div class="room-code-box">
             <div>
-              <div class="room-code-label">Room Code</div>
+              <div class="room-code-label">Room code</div>
               <div class="room-code-value" data-testid="lobby-room-code">${esc(code)}</div>
             </div>
-            <p class="room-code-hint">Share this code or tap <strong>Copy Invite Link</strong> so friends can join on any device.</p>
+            <p class="room-code-hint">Share this code or tap <strong>Copy invite link</strong> so friends can join on any device.</p>
           </div>
 
           ${
             isHost
               ? `<div class="form-field">
-                  <label>Player Count</label>
+                  <label>Player count</label>
                   <div class="segmented">
                     ${[2, 3, 4]
                       .map(
                         (n) =>
-                          `<button type="button" class="${room.seats.length === n ? 'is-selected' : ''}" data-lobby-pc="${n}">${n} Players</button>`
+                          `<button type="button" class="${room.seats.length === n ? 'is-selected' : ''}" data-lobby-pc="${n}">${n} players</button>`
                       )
                       .join('')}
                   </div>
@@ -418,7 +417,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
           ${
             mySeatObj
               ? `<div class="form-field">
-                  <label for="input-lobby-name">Your Leader Name</label>
+                  <label for="input-lobby-name">Your name</label>
                   <div class="join-row">
                     <input id="input-lobby-name" type="text" maxlength="16" value="${esc(mySeatObj.name)}" />
                     <button type="button" class="btn btn-ghost" data-lobby-rename>Update</button>
@@ -434,7 +433,7 @@ function renderLobbyModal(modalEl, uiState, callbacks) {
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
+          <button type="button" class="btn btn-ghost" data-leave-online>Leave room</button>
           ${
             isHost
               ? `<button type="button" class="btn btn-primary" data-start-online ${room.canStart ? '' : 'disabled'}>${esc(startLabel)}</button>`
@@ -500,11 +499,11 @@ function renderConfirmLeaveModal(modalEl, uiState, callbacks) {
         </div>
         <div class="modal-body">
           <p class="prompt-body">The AI will take over your seat right away so the others can keep playing.</p>
-          <p class="prompt-body">To take your seat back, open the same invite link or tap <strong>Rejoin</strong> under Online Multiplayer.</p>
+          <p class="prompt-body">To take your seat back, open the same invite link or tap <strong>Rejoin</strong> under Online multiplayer.</p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close-modal>Stay</button>
-          <button type="button" class="btn btn-danger" data-confirm-leave>Leave Game</button>
+          <button type="button" class="btn btn-danger" data-confirm-leave>Leave game</button>
         </div>
       </div>
     </div>`;
@@ -547,8 +546,8 @@ function renderDraftModal(modalEl, view, uiState, callbacks) {
     <div class="modal-backdrop" data-testid="draft-modal">
       <div class="modal-panel wide">
         <div class="modal-header">
-          <h2 class="modal-title">Village Card Draft${esc(subLabel)}</h2>
-          <button type="button" class="btn btn-ghost" style="min-height:38px;padding:4px 10px" data-peek-map>Peek Map</button>
+          <h2 class="modal-title">Village card draft${esc(subLabel)}</h2>
+          <button type="button" class="btn btn-ghost" style="min-height:38px;padding:4px 10px" data-peek-map>Peek map</button>
         </div>
         <div class="modal-body">
           <p class="prompt-body">
@@ -560,7 +559,7 @@ function renderDraftModal(modalEl, view, uiState, callbacks) {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-primary" data-confirm-draft ${selected.length === keepCount ? '' : 'disabled'}>
-            Keep ${keepCount} &amp; Pass ${passCount}
+            Keep ${keepCount} &amp; pass ${passCount}
           </button>
         </div>
       </div>
@@ -597,11 +596,11 @@ function renderChoiceModal(modalEl, view, callbacks) {
       <div class="modal-backdrop" data-testid="choice-modal">
         <div class="modal-panel">
           <div class="modal-header">
-            <h2 class="modal-title">Fells Entry Penalty</h2>
+            <h2 class="modal-title">Fells entry penalty</h2>
           </div>
           <div class="modal-body">
             <p class="prompt-body">Moving into the Fells requires either removing 1 moving settler OR discarding 1 Village card:</p>
-            <button type="button" class="btn btn-danger" data-choice-settler>Remove 1 Moving Settler</button>
+            <button type="button" class="btn btn-danger" data-choice-settler>Remove 1 moving settler</button>
             <div class="card-grid">${actionsHtml}</div>
           </div>
         </div>
@@ -639,7 +638,7 @@ function renderChoiceModal(modalEl, view, callbacks) {
       <div class="modal-backdrop" data-testid="choice-modal">
         <div class="modal-panel wide">
           <div class="modal-header">
-            <h2 class="modal-title">${esc(ch.sourceName || 'Rune Song')} — Choose 1 to Keep</h2>
+            <h2 class="modal-title">${esc(ch.sourceName || 'Rune Song')} — choose 1 to keep</h2>
           </div>
           <div class="modal-body">
             <p class="prompt-body">Tap the Rune Song card you want to add to your hand (the others will be discarded face-up):</p>
@@ -668,8 +667,8 @@ function renderChoiceModal(modalEl, view, callbacks) {
 
     const title =
       ch.mode === 'SET_ASIDE'
-        ? `${ch.sourceName || 'Swap'} — Set Aside 1 Village Card`
-        : `Return 1 Village Card to ${targetName || 'Opponent'}`;
+        ? `${ch.sourceName || 'Swap'} — set aside 1 Village card`
+        : `Return 1 Village card to ${targetName || 'opponent'}`;
 
     const cardsHtml = (ch.actionCardIds || [])
       .map((cid) => {
@@ -745,7 +744,7 @@ function renderTerritoryModal(modalEl, view, territoryId, callbacks) {
           <div>
             <strong style="font-size:12px;color:var(--parchment-dim)">Leader:</strong>
             <span>${leader ? esc(leader.name) : 'None (empty or tied)'}</span>
-            ${t.hasJuhannus ? ' · <span style="color:#ff9d76">✦ Juhannus Marker Active</span>' : ''}
+            ${t.hasJuhannus ? ' · <span style="color:#ff9d76">✦ Juhannus marker active</span>' : ''}
           </div>
           <div class="feud-fighters">${settlerRows || '<span style="color:var(--parchment-muted)">No settlers present.</span>'}</div>
           ${
@@ -814,11 +813,11 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
           <div class="stat-grid">
             <div class="stat-box">
               <div class="stat-val" style="${pr.reachMet ? 'color:var(--teal)' : ''}">${pr.reach} / ${pr.threshold}</div>
-              <div class="stat-lbl">Reach (Territories)</div>
+              <div class="stat-lbl">Reach (territories)</div>
             </div>
             <div class="stat-box">
               <div class="stat-val" style="${pr.ruleMet ? 'color:var(--teal)' : ''}">${pr.rule} / ${pr.threshold}</div>
-              <div class="stat-lbl">Rule (Settlers)</div>
+              <div class="stat-lbl">Rule (settlers)</div>
             </div>
             <div class="stat-box">
               <div class="stat-val" style="${pr.reverenceMet ? 'color:var(--teal)' : ''}">${pr.reverence} / ${pr.threshold}</div>
@@ -827,10 +826,10 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
           </div>
           <div class="stat-grid">
             <div class="stat-box"><div class="stat-val">${p.verses}</div><div class="stat-lbl">Verses (wild +1 each)</div></div>
-            <div class="stat-box"><div class="stat-val">${p.settlerReserve} / 12</div><div class="stat-lbl">Settlers in Reserve</div></div>
-            <div class="stat-box"><div class="stat-val">${p.actionCount}V · ${p.songCount}S</div><div class="stat-lbl">Hidden Cards</div></div>
+            <div class="stat-box"><div class="stat-val">${p.settlerReserve} / 12</div><div class="stat-lbl">Settlers in reserve</div></div>
+            <div class="stat-box"><div class="stat-val">${p.actionCount}V · ${p.songCount}S</div><div class="stat-lbl">Hidden cards</div></div>
           </div>
-          ${advs ? `<div><strong style="font-size:12px;color:var(--parchment-dim)">Held Homestead Cards:</strong><div class="card-grid" style="margin-top:6px">${advs}</div></div>` : ''}
+          ${advs ? `<div><strong style="font-size:12px;color:var(--parchment-dim)">Held Homestead cards:</strong><div class="card-grid" style="margin-top:6px">${advs}</div></div>` : ''}
           ${coveredNote}
         </div>
         <div class="modal-footer">
@@ -878,24 +877,24 @@ function renderTableModal(modalEl, view, callbacks) {
     <div class="modal-backdrop" data-close-backdrop>
       <div class="modal-panel wide">
         <div class="modal-header">
-          <h2 class="modal-title">Table Supplies &amp; Discards</h2>
+          <h2 class="modal-title">Table supplies &amp; discards</h2>
           <button type="button" class="icon-btn compact" data-close-modal>&times;</button>
         </div>
         <div class="modal-body">
           <div class="stat-grid">
-            <div class="stat-box"><div class="stat-val">${view.hillfortsRemaining} / 10</div><div class="stat-lbl">Hillforts Left</div></div>
-            <div class="stat-box"><div class="stat-val">${view.grovesRemaining} / 10</div><div class="stat-lbl">Sacred Groves Left</div></div>
-            <div class="stat-box"><div class="stat-val">${view.versesRemaining} / 8</div><div class="stat-lbl">Verses Left</div></div>
-            <div class="stat-box"><div class="stat-val">${view.songDeckCount}</div><div class="stat-lbl">Song Deck</div></div>
-            <div class="stat-box"><div class="stat-val">${view.actionDiscardCount}</div><div class="stat-lbl">Village Discard</div></div>
-            <div class="stat-box"><div class="stat-val">${view.unexploredCount}</div><div class="stat-lbl">Unexplored Tiles</div></div>
+            <div class="stat-box"><div class="stat-val">${view.hillfortsRemaining} / 10</div><div class="stat-lbl">Hillforts left</div></div>
+            <div class="stat-box"><div class="stat-val">${view.grovesRemaining} / 10</div><div class="stat-lbl">Sacred Groves left</div></div>
+            <div class="stat-box"><div class="stat-val">${view.versesRemaining} / 8</div><div class="stat-lbl">Verses left</div></div>
+            <div class="stat-box"><div class="stat-val">${view.songDeckCount}</div><div class="stat-lbl">Rune Song deck</div></div>
+            <div class="stat-box"><div class="stat-val">${view.actionDiscardCount}</div><div class="stat-lbl">Village discard</div></div>
+            <div class="stat-box"><div class="stat-val">${view.unexploredCount}</div><div class="stat-lbl">Unexplored tiles</div></div>
           </div>
           <div class="rules-section">
-            <h3>Face-Up Rune Song Discard (${view.songDiscard.length})</h3>
+            <h3>Face-up Rune Song discard (${view.songDiscard.length})</h3>
             ${songDiscardHtml}
           </div>
           <div class="rules-section">
-            <h3>Unclaimed Territory Homesteads (${view.availableHomesteads.length})</h3>
+            <h3>Unclaimed Homestead cards (${view.availableHomesteads.length})</h3>
             ${tableAdvsHtml}
           </div>
         </div>
@@ -913,7 +912,7 @@ function renderRulesModal(modalEl, callbacks) {
     <div class="modal-backdrop" data-close-backdrop>
       <div class="modal-panel wide">
         <div class="modal-header">
-          <h2 class="modal-title">Finnish — Quick Rules &amp; Victory Guide</h2>
+          <h2 class="modal-title">Finnish — quick rules &amp; victory guide</h2>
           <button type="button" class="icon-btn compact" data-close-modal>&times;</button>
         </div>
         <div class="modal-body">
@@ -922,7 +921,7 @@ function renderRulesModal(modalEl, callbacks) {
           </div>
           <div class="rules-section">
             <h3>Winning the Foxfire</h3>
-            <p>During the Summer, if you satisfy at least 1 Victory Condition, spend your turn to claim a <strong>Foxfire Seeker Token (⚜)</strong>. Victory is checked ONLY at Step 2 of the next Winter Phase among Foxfire Seeker holders:</p>
+            <p>During the Summer, if you satisfy at least 1 victory condition, spend your turn to claim a <strong>Foxfire Seeker token (⚜)</strong>. Victory is checked ONLY at step 2 of the next Winter phase among Foxfire Seeker holders:</p>
             <ul>
               <li><strong>Reach (T):</strong> Present (1+ settlers) in <strong>6</strong> different territories.</li>
               <li><strong>Rule (S):</strong> Leader (strictly most settlers) over <strong>6</strong> total opposing settlers.</li>
@@ -932,21 +931,21 @@ function renderRulesModal(modalEl, callbacks) {
             </ul>
           </div>
           <div class="rules-section">
-            <h3>Winter Phase (6 Steps)</h3>
+            <h3>Winter phase (6 steps)</h3>
             <ul>
               <li>1. <strong>Assign Elder:</strong> Leader of the First Hearth becomes Elder (tie/empty = unchanged).</li>
-              <li>2. <strong>Check Victory:</strong> Check Foxfire Seeker holders, then return all Foxfire Seeker tokens.</li>
+              <li>2. <strong>Check victory:</strong> Check Foxfire Seeker holders, then return all Foxfire Seeker tokens.</li>
               <li>3. <strong>Take Homesteads:</strong> Each territory's Leader takes its Homestead card.</li>
               <li>4. <strong>Cranes:</strong> Fly CW (North) or CCW (South) at random. If the direction changed, River of Tuonela triggers.</li>
-              <li>5. <strong>Deal Village Cards:</strong> 1 set aside facedown; 4 each (3–4p) or two 3-card sets (2p).</li>
+              <li>5. <strong>Deal Village cards:</strong> 1 set aside facedown; 4 each (3–4p) or two 3-card sets (2p).</li>
               <li>6. <strong>Draft:</strong> 3–4p: Hold 1/2/3. 2p: Two 3-card drafts (Hold 1 → 2 each).</li>
             </ul>
           </div>
           <div class="rules-section">
-            <h3>Feuds &amp; Key Terrain</h3>
+            <h3>Feuds &amp; key terrain</h3>
             <ul>
-              <li><strong>Placing vs. Moving:</strong> Only <em>moving</em> settlers into opposing settlers triggers a Feud.</li>
-              <li><strong>Hillfort Shelter:</strong> Defenders (not aggressor) may shelter 1 settler per Hillfort. Feud ends immediately when ≤ 1 player has exposed settlers.</li>
+              <li><strong>Placing vs. moving:</strong> Only <em>moving</em> settlers into opposing settlers triggers a Feud.</li>
+              <li><strong>Hillfort shelter:</strong> Defenders (not aggressor) may shelter 1 settler per Hillfort. Feud ends immediately when ≤ 1 player has exposed settlers.</li>
               <li><strong>Strike:</strong> Target loses 1 exposed settler OR discards 1 Village card.</li>
               <li><strong>Retreat:</strong> Move exposed settlers to an adjacent territory where you are strictly Leader.</li>
               <li><strong>Fells:</strong> Moving in costs 1 moving settler or 1 Village card before feud.</li>
@@ -956,7 +955,7 @@ function renderRulesModal(modalEl, callbacks) {
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-primary" data-close-modal>Got It</button>
+          <button type="button" class="btn btn-primary" data-close-modal>Got it</button>
         </div>
       </div>
     </div>`;
@@ -1000,8 +999,8 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
 
   const footerBtns = isOnline
     ? `
-        <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
-        <button type="button" class="btn btn-ghost" data-leave-online>Leave Room</button>
+        <button type="button" class="btn btn-ghost" data-inspect-final>Inspect board</button>
+        <button type="button" class="btn btn-ghost" data-leave-online>Leave room</button>
         ${isHost ? `<button type="button" class="btn btn-teal" data-return-lobby>Lobby</button>` : ''}
         ${isHost && votes.length > 0 && waitingOn.length > 0 ? `<button type="button" class="btn btn-ghost" data-force-rematch>Start now</button>` : ''}
         ${
@@ -1013,8 +1012,8 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
         }
       `
     : `
-        <button type="button" class="btn btn-ghost" data-inspect-final>Inspect Board</button>
-        <button type="button" class="btn btn-primary" data-play-again>New Game</button>
+        <button type="button" class="btn btn-ghost" data-inspect-final>Inspect board</button>
+        <button type="button" class="btn btn-primary" data-play-again>New game</button>
       `;
 
   modalEl.innerHTML = `
@@ -1025,7 +1024,7 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
         </div>
         <div class="modal-body">
           <p class="prompt-body" style="font-size:15px;color:var(--gold-bright)">${esc(view.winReason || 'Victory achieved!')}</p>
-          <p class="prompt-body">Completed in Round ${view.round}.</p>
+          <p class="prompt-body">Completed in round ${view.round}.</p>
           <div style="display:flex;flex-direction:column;gap:6px">${standings}</div>
           ${rematchStatus}
         </div>
@@ -1097,7 +1096,7 @@ export function renderHelpOverlay(helpEl, view, helpState, onClose) {
           ${bulletsHtml}
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-primary" data-close-modal>Got It</button>
+          <button type="button" class="btn btn-primary" data-close-modal>Got it</button>
         </div>
       </div>
     </div>`;

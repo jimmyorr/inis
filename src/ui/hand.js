@@ -51,7 +51,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     dockEl.innerHTML = `
       <div class="hand-header">
         <div class="hand-meta">
-          <strong>Spectating Room ${esc(uiState.onlineRoom?.code || '')}</strong>
+          <strong>Spectating room ${esc(uiState.onlineRoom?.code || '')}</strong>
           <span>Player hands are hidden.</span>
         </div>
       </div>`;
@@ -107,7 +107,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
           }
           ${
             isHeathFree
-              ? `<button type="button" class="btn btn-teal" data-play-card="homestead.pine_heath">Use Pine Heath (Free)</button>`
+              ? `<button type="button" class="btn btn-teal" data-play-card="homestead.pine_heath">Use Pine Heath (free)</button>`
               : ''
           }
           <button type="button" class="btn btn-ghost" data-close-inspector>Close</button>
@@ -148,7 +148,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
     ${inspectorHtml}
     <div class="hand-header">
       <div class="hand-meta">
-        <strong>Your Hand (${sortedHand.length})</strong>
+        <strong>Your hand (${sortedHand.length})</strong>
         <span data-help="reserve" style="cursor:help">Reserve: ${me.settlerReserve} settlers</span>
         <span data-help="verses" style="cursor:help">Verses: ${me.verses}</span>
       </div>
