@@ -118,6 +118,8 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
   // Pass / Claim Seeker live only in the turn prompt above the hand (no duplicate buttons here)
   const quickBtns = '';
 
+  // Nobody has cards during setup, so leave that space to the map
+  const isSetup = view.phase === 'SETUP_HEARTH' || view.phase === 'SETUP_SETTLERS';
   const cardsHtml =
     sortedHand.length === 0
       ? `<div class="hand-empty">No cards in hand yet.</div>`
@@ -154,7 +156,7 @@ export function renderHandDock(dockEl, view, uiState, callbacks) {
       </div>
       <div class="hand-quick-actions">${quickBtns}</div>
     </div>
-    <div class="hand-strip" data-testid="hand-strip">${cardsHtml}</div>
+    ${isSetup && sortedHand.length === 0 ? '' : `<div class="hand-strip" data-testid="hand-strip">${cardsHtml}</div>`}
   `;
 
   dockEl.querySelectorAll('[data-card-id]').forEach((btn) => {

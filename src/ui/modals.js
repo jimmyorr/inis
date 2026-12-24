@@ -13,6 +13,7 @@
 import { CARD_TIMING, getCardDef } from '../data/cards.js';
 import { getTerritoryDef } from '../data/territories.js';
 import { COLOR_META } from '../engine/gameState.js';
+import { icon } from './icons.js';
 
 function esc(s) {
   return String(s)
@@ -813,15 +814,15 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
           <div class="stat-grid">
             <div class="stat-box">
               <div class="stat-val" style="${pr.reachMet ? 'color:var(--teal)' : ''}">${pr.reach} / ${pr.threshold}</div>
-              <div class="stat-lbl">Reach (territories)</div>
+              <div class="stat-lbl">${icon('reach')} Reach (territories)</div>
             </div>
             <div class="stat-box">
               <div class="stat-val" style="${pr.ruleMet ? 'color:var(--teal)' : ''}">${pr.rule} / ${pr.threshold}</div>
-              <div class="stat-lbl">Rule (settlers)</div>
+              <div class="stat-lbl">${icon('rule')} Rule (settlers)</div>
             </div>
             <div class="stat-box">
               <div class="stat-val" style="${pr.reverenceMet ? 'color:var(--teal)' : ''}">${pr.reverence} / ${pr.threshold}</div>
-              <div class="stat-lbl">Reverence (Sacred Groves)</div>
+              <div class="stat-lbl">${icon('grove')} Reverence (Sacred Groves)</div>
             </div>
           </div>
           <div class="stat-grid">
@@ -923,10 +924,11 @@ function renderRulesModal(modalEl, callbacks) {
             <h3>Winning the Foxfire</h3>
             <p>During the Summer, if you satisfy at least 1 victory condition, spend your turn to claim a <strong>Foxfire Seeker token (⚜)</strong>. Victory is checked ONLY at step 2 of the next Winter phase among Foxfire Seeker holders:</p>
             <ul>
-              <li><strong>Reach (T):</strong> Present (1+ settlers) in <strong>6</strong> different territories.</li>
-              <li><strong>Rule (S):</strong> Leader (strictly most settlers) over <strong>6</strong> total opposing settlers.</li>
-              <li><strong>Reverence (G):</strong> Present in territories with <strong>6</strong> total Sacred Groves.</li>
+              <li><strong>${icon('reach')} Reach:</strong> Present (1+ settlers) in <strong>6</strong> different territories.</li>
+              <li><strong>${icon('rule')} Rule:</strong> Leader (strictly most settlers) over <strong>6</strong> total opposing settlers.</li>
+              <li><strong>${icon('grove')} Reverence:</strong> Present in territories with <strong>6</strong> total Sacred Groves.</li>
               <li><strong>Verses (★):</strong> Each Verse is a wild +1 toward <em>one</em> condition, counted only once.</li>
+              <li>On the map: ${icon('hearth')} First Hearth, ${icon('hillfort')} Hillforts, ${icon('grove')} Sacred Groves.</li>
               <li><strong>Tiebreaker:</strong> Most satisfied conditions → Elder wins → otherwise game continues.</li>
             </ul>
           </div>
@@ -992,7 +994,7 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
           <span class="color-dot" style="background:${COLOR_META[p.color].hex}"></span>
           <strong>${esc(p.name)}</strong> ${p.id === view.winnerId ? '👑' : ''} ${p.isElder ? '(Elder)' : ''}
         </span>
-        <span>T:${pr.reach} · S:${pr.rule} · G:${pr.reverence} · ★${pr.verses} (Goal ${pr.threshold})</span>
+        <span class="standing-stats">${icon('reach')} ${pr.reach} · ${icon('rule')} ${pr.rule} · ${icon('grove')} ${pr.reverence} · ★ ${pr.verses} (goal ${pr.threshold})</span>
       </div>`;
     })
     .join('');

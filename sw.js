@@ -14,7 +14,7 @@
 
 const CACHE_PREFIX = 'finnish-pwa-';
 const LEGACY_CACHE_PREFIX = 'inis-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 
 /** How long to wait for the network before using the saved copy. */
 const NETWORK_TIMEOUT_MS = 3000;
@@ -54,6 +54,7 @@ const PRECACHE_URLS = [
   './src/ui/hand.js',
   './src/ui/help.js',
   './src/ui/hud.js',
+  './src/ui/icons.js',
   './src/ui/main.js',
   './src/ui/modals.js',
   './src/ui/prompts.js',

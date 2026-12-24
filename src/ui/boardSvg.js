@@ -12,6 +12,7 @@
 
 import { getTerritoryDef } from '../data/territories.js';
 import { COLOR_META } from '../engine/gameState.js';
+import { iconShape } from './icons.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HEX_SIZE = 78;
@@ -314,8 +315,9 @@ export class BoardController {
     this._lastFitInset = inset;
     this._lastFitSize = { w: rect.width, h: rect.height };
     this._userMoved = false;
-    const padX = 20;
-    const padY = 24;
+    const isPhone = rect.width <= 600;
+    const padX = isPhone ? 8 : 20;
+    const padY = isPhone ? 10 : 24;
     const visibleH = rect.height - inset;
     const contentW = Math.max(160, this._bounds.maxX - this._bounds.minX);
     const contentH = Math.max(160, this._bounds.maxY - this._bounds.minY);
@@ -460,34 +462,48 @@ export class BoardController {
         // Structures row (Hearth, Hillforts, Groves, Grove truce)
         const badges = [];
         if (t.hasHearth) {
-          badges.push({ bg: '#735619', stroke: '#f2ca74', text: '★Hth' });
+          badges.push({ bg: '#735619', stroke: '#f2ca74', icon: 'hearth', text: '', width: 22 });
         }
         if (t.hillforts > 0) {
-          badges.push({ bg: '#3e4756', stroke: '#d4dce8', text: `Fort:${t.hillforts}` });
+          badges.push({ bg: '#3e4756', stroke: '#d4dce8', icon: 'hillfort', text: `${t.hillforts}`, width: 29 });
         }
         if (t.groves > 0) {
-          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', text: `Grv:${t.groves}` });
+          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', icon: 'grove', text: `${t.groves}`, width: 29 });
         }
         if (t.hasJuhannus) {
-          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: 'Truce' });
+          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: 'Truce', width: 33 });
         }
         if (t.defId === 'territory.fells') {
-          badges.push({ bg: '#472a2a', stroke: '#e89999', text: '▲-1' });
+          badges.push({ bg: '#472a2a', stroke: '#e89999', text: '▲-1', width: 26 });
         }
         if (t.defId === 'territory.mire') {
-          badges.push({ bg: '#293933', stroke: '#88b3a2', text: 'NoFort' });
+          badges.push({ bg: '#293933', stroke: '#88b3a2', text: 'No forts', width: 42 });
         }
 
-        const badgeWidth = 36;
         const badgeGap = 3;
-        const shownBadges = badges.slice(0, 3);
-        const totalBadgeW = shownBadges.length * badgeWidth + Math.max(0, shownBadges.length - 1) * badgeGap;
+        const maxBadgeRowW = 118; // the hex is about 123 wide at this height
+        const shownBadges = [];
+        let totalBadgeW = 0;
+        for (const b of badges) {
+          const next = totalBadgeW + (shownBadges.length ? badgeGap : 0) + b.width;
+          if (next > maxBadgeRowW) break;
+          shownBadges.push(b);
+          totalBadgeW = next;
+        }
+        let badgeX = -totalBadgeW / 2;
         const badgesMarkup = shownBadges
-          .map((b, i) => {
-            const bx = -totalBadgeW / 2 + i * (badgeWidth + badgeGap);
+          .map((b) => {
+            const bx = badgeX;
+            badgeX += b.width + badgeGap;
+            const iconX = b.text ? 5 : (b.width - 11) / 2;
+            const iconMarkup = b.icon
+              ? `<g transform="translate(${iconX},2.5) scale(0.92)" color="${b.stroke}">${iconShape(b.icon)}</g>`
+              : '';
+            const textX = b.icon ? b.width - 8 : b.width / 2;
             return `<g transform="translate(${bx.toFixed(1)}, 10)">
-              <rect x="0" y="0" width="${badgeWidth}" height="16" rx="4" fill="${b.bg}" stroke="${b.stroke}" stroke-width="1"/>
-              <text x="${badgeWidth / 2}" y="11.5" text-anchor="middle" fill="#f7f2e7" font-size="9.5" font-weight="700">${escapeXml(b.text)}</text>
+              <rect x="0" y="0" width="${b.width}" height="16" rx="4" fill="${b.bg}" stroke="${b.stroke}" stroke-width="1"/>
+              ${iconMarkup}
+              ${b.text ? `<text x="${textX}" y="11.5" text-anchor="middle" fill="#f7f2e7" font-size="${b.icon ? 11 : 9.5}" font-weight="700">${escapeXml(b.text)}</text>` : ''}
             </g>`;
           })
           .join('');

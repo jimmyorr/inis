@@ -4,6 +4,7 @@
 
 import { COLOR_META } from '../engine/gameState.js';
 import { EMOTES } from '../mp/protocol.js';
+import { icon } from './icons.js';
 
 const PHASE_LABELS = {
   SETUP_HEARTH: 'First Hearth',
@@ -23,6 +24,21 @@ function esc(s) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+const GOAL_LABELS = { reach: 'Reach', rule: 'Rule', grove: 'Reverence' };
+
+/** One victory condition: icon, count, and a bar that fills up toward the goal. */
+function goalStat(name, value, met, progress) {
+  const { threshold, verses } = progress;
+  const isClose = !met && threshold - value - verses <= 1;
+  const state = met ? ' is-met' : isClose ? ' is-close' : '';
+  const label = `${GOAL_LABELS[name]} ${value} of ${threshold}${met ? ', met' : isClose ? ', one away' : ''}`;
+  const pct = met ? 100 : Math.min(100, Math.round((value / threshold) * 100));
+  return `<span class="goal-stat${state}" role="img" aria-label="${label}" title="${label}">
+    <span class="goal-count">${icon(name)}${value}</span>
+    <span class="goal-bar"><span style="width:${pct}%"></span></span>
+  </span>`;
 }
 
 export function renderHud(hudEl, view, uiState, callbacks) {
@@ -75,6 +91,7 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       if (isDisconnected) classes.push('is-offline');
 
       const icons = [];
+      if (pr.verses > 0) icons.push(`<span class="verse-tag" title="Verses (each adds 1 toward one goal)">★${pr.verses}</span>`);
       if (p.isElder) icons.push('<span title="Elder">♛</span>');
       if (p.hasSeeker) icons.push('<span title="Foxfire Seeker Token">⚜</span>');
       if (p.hasPassed && view.phase === 'SUMMER') icons.push('<span title="Passed">⏸</span>');
@@ -95,12 +112,9 @@ export function renderHud(hudEl, view, uiState, callbacks) {
           <span class="player-pill-icons">${icons.join('')}</span>
         </div>
         <div class="player-pill-stats">
-          <span class="tcs-group" title="Territories / Opposing Settlers / Sacred Groves (Goal: ${pr.threshold})">
-            <span class="${pr.reachMet ? 'tcs-met' : ''}">T:${pr.reach}</span>
-            <span class="${pr.ruleMet ? 'tcs-met' : ''}">S:${pr.rule}</span>
-            <span class="${pr.reverenceMet ? 'tcs-met' : ''}">G:${pr.reverence}</span>
-          </span>
-          ${pr.verses > 0 ? `<span class="verse-tag" title="Verses (goal ${pr.threshold})">★${pr.verses}</span>` : `<span style="opacity:0.6">/${pr.threshold}</span>`}
+          ${goalStat('reach', pr.reach, pr.reachMet, pr)}
+          ${goalStat('rule', pr.rule, pr.ruleMet, pr)}
+          ${goalStat('grove', pr.reverence, pr.reverenceMet, pr)}
         </div>
       </button>`;
     })
@@ -116,7 +130,7 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       </div>
       <div class="hud-actions">
         ${showSpeedBtn ? `<button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>` : ''}
-        <button class="icon-btn compact" type="button" data-action="table" data-help="table" title="Discards & Table">Tbl</button>
+        <button class="icon-btn compact" type="button" data-action="table" data-help="table" title="Discards & Table" aria-label="Discards and table">${icon('table', 16)}</button>
         <button class="icon-btn compact ${uiState.logOpen ? 'active' : ''}" type="button" data-action="log" data-help="log" title="Game Log">Log</button>
         <button class="icon-btn compact" type="button" data-action="rules" data-help="rules" title="Rules Reference">?</button>
         <button class="icon-btn compact" type="button" data-action="menu" data-help="menu" title="Game Menu">☰</button>

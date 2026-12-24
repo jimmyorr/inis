@@ -369,17 +369,48 @@ button {
   font-size: 11px;
   color: var(--parchment-dim);
 }
-.tcs-group {
-  display: inline-flex;
-  gap: 5px;
+.ui-icon {
+  flex-shrink: 0;
+  vertical-align: -1px;
+}
+.goal-stat {
+  flex: 1 1 0;
+  max-width: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-variant-numeric: tabular-nums;
 }
-.tcs-met {
+.goal-count {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  line-height: 1.2;
+}
+.goal-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(242, 234, 216, 0.16);
+  overflow: hidden;
+}
+.goal-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--parchment-dim);
+}
+.goal-stat.is-close {
+  color: #ffab6b;
+  font-weight: 700;
+}
+.goal-stat.is-met {
   color: var(--gold-bright);
   font-weight: 700;
 }
+.goal-stat.is-close .goal-bar > span,
+.goal-stat.is-met .goal-bar > span {
+  background: currentColor;
+}
 .verse-tag {
-  margin-left: auto;
   color: var(--teal);
   font-weight: 700;
 }
@@ -638,7 +669,9 @@ button {
   transform: scale(0.97);
 }
 .btn:disabled {
-  opacity: 0.45;
+  background: var(--bg-elevated);
+  border: 1px dashed rgba(183, 173, 153, 0.45);
+  color: var(--parchment-dim);
   cursor: not-allowed;
 }
 .btn-primary {
@@ -1515,11 +1548,62 @@ button {
     text-overflow: ellipsis;
   }
   .player-pill-stats {
-    font-size: 10px;
     gap: 3px;
   }
-  .tcs-group {
-    gap: 3px;
+  .goal-stat {
+    flex-basis: auto;
+  }
+  .goal-count {
+    gap: 2px;
+  }
+  .goal-count .ui-icon {
+    width: 10px;
+    height: 10px;
+  }
+  .player-pill-icons {
+    gap: 1px;
+  }
+}
+@media (max-width: 380px) {
+  .player-pill {
+    padding-inline: 4px;
+  }
+  .player-pill-stats {
+    font-size: 10.5px;
+  }
+}
+
+/* Phones: slim name-only cards so more of the hand is visible; tapping one shows the full text */
+@media (max-width: 600px) {
+  .card-chip {
+    flex: 1 0 94px;
+    max-width: 144px;
+    min-height: 64px;
+    padding: 6px;
+  }
+  .card-chip.is-selected {
+    transform: translateY(-1px); /* the strip clips anything raised higher */
+  }
+  .card-chip-top {
+    flex: 1;
+    flex-direction: column;
+  }
+  .card-chip-name {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .card-chip-snippet {
+    display: none;
+  }
+  .hand-strip {
+    gap: 6px;
+  }
+}
+/* Touch phones zoom by pinching, so only Fit is needed */
+@media (max-width: 600px) and (pointer: coarse) {
+  #btn-zoom-in,
+  #btn-zoom-out {
+    display: none;
   }
 }
 
