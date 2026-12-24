@@ -52,7 +52,8 @@ export function renderHud(hudEl, view, uiState, callbacks) {
   }
 
   const phaseLabel = PHASE_LABELS[view.phase] || view.phase;
-  const dirLabel = view.direction === 1 ? '↻CW' : '↺CCW';
+  const isClockwise = view.direction === 1;
+  const dirTitle = `Cranes turn order (${isClockwise ? 'Clockwise / North' : 'Counterclockwise / South'})`;
   const elder = view.players[view.elderIndex];
   const speedLabel = SPEED_LABELS[uiState.botSpeed] || '1x';
   const isFeud = view.phase === 'FEUD';
@@ -110,7 +111,7 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       <div class="hud-status-group">
         ${roomBadgeHtml}
         <span class="badge ${isFeud ? 'feud-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
-        <span class="badge" data-help="cranes" title="Cranes turn order (${view.direction === 1 ? 'Clockwise / North' : 'Counterclockwise / South'})">${dirLabel}</span>
+        <span class="badge dir-badge" data-help="cranes" role="img" aria-label="${dirTitle}" title="${dirTitle}">${isClockwise ? '↻' : '↺'}<span class="dir-text">${isClockwise ? 'CW' : 'CCW'}</span></span>
         ${elder ? `<span class="badge elder-badge" data-help="elder" title="Current Elder">♛ ${esc(elder.name)}</span>` : ''}
       </div>
       <div class="hud-actions">

@@ -202,6 +202,53 @@ button {
   }
 }
 
+/* Phones: chips wrap onto a second line instead of sliding under the buttons.
+   Two 21px lines plus the gap match the 44px buttons, so the bar stays the same height. */
+@media (max-width: 600px) {
+  .hud-status-group {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    overflow: visible;
+  }
+  .hud-status-group .badge {
+    min-height: 21px;
+    padding-block: 1px;
+  }
+  /* Keep the copy-invite tap area larger than the chip */
+  .room-badge {
+    position: relative;
+  }
+  .room-badge::after {
+    content: '';
+    position: absolute;
+    inset: -8px -2px 0 -8px;
+  }
+  /* Online: room code and direction share the first line, the round gets the second */
+  .room-badge ~ .phase-badge,
+  .room-badge ~ .feud-badge,
+  .room-badge ~ .elder-badge {
+    order: 1;
+  }
+}
+@media (max-width: 430px) {
+  .dir-badge {
+    font-size: 14px;
+    line-height: 1;
+  }
+  .dir-text {
+    display: none;
+  }
+}
+/* Very narrow screens: the chips get their own line above the buttons */
+@media (max-width: 350px) {
+  .hud-row {
+    flex-wrap: wrap;
+  }
+  .hud-status-group {
+    flex-basis: 100%;
+  }
+}
+
 .hud-actions {
   display: flex;
   align-items: center;
