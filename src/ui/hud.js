@@ -102,12 +102,17 @@ export function renderHud(hudEl, view, uiState, callbacks) {
         ? `<span class="emote-bubble" data-testid="emote-bubble" aria-label="${esc(p.name)} reacted ${esc(bubble.emote)}">${esc(bubble.emote)}</span>`
         : '';
 
+      const botTag =
+        p.isBot && !seat?.coveredByBot
+          ? `<span class="bot-tag" data-tip-icon="bot" data-tip-player="${esc(p.id)}" aria-label="AI bot"><span class="bot-paren">(</span>🤖<span class="bot-paren">)</span></span>`
+          : '';
+
       return `<button type="button" class="${classes.join(' ')}" data-inspect-player="${esc(p.id)}" aria-label="Inspect ${esc(p.name)}">
         ${bubbleHtml}
         <div class="player-pill-top">
           <span class="player-pill-name">
             <span class="color-dot" style="background:${meta.hex}"></span>
-            <span>${esc(p.name)}</span>
+            <span class="player-pill-label">${esc(p.name)}</span>${botTag}
           </span>
           <span class="player-pill-icons">${icons.join('')}</span>
         </div>
@@ -126,7 +131,7 @@ export function renderHud(hudEl, view, uiState, callbacks) {
         ${roomBadgeHtml}
         <span class="badge ${isFeud ? 'feud-badge' : 'phase-badge'}" data-help="phase">R${view.round}·${esc(phaseLabel)}</span>
         <span class="badge dir-badge" data-help="cranes" role="img" aria-label="${dirTitle}" title="${dirTitle}">${isClockwise ? '↻' : '↺'}<span class="dir-text">${isClockwise ? 'CW' : 'CCW'}</span></span>
-        ${elder ? `<span class="badge elder-badge" data-help="elder" title="Current Elder">♛ ${esc(elder.name)}</span>` : ''}
+        ${elder ? `<span class="badge elder-badge" data-help="elder" title="Current Elder">♛ ${esc(elder.name)}${elder.isBot ? ' (🤖)' : ''}</span>` : ''}
       </div>
       <div class="hud-actions">
         ${showSpeedBtn ? `<button class="icon-btn compact" type="button" data-action="speed" data-help="speed" title="Bot speed: ${speedLabel}">⚡${speedLabel}</button>` : ''}

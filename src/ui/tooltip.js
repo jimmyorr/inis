@@ -306,6 +306,12 @@ function buildPlayerIconTooltip(iconKey, playerId, view) {
         desc: `${player.name} is currently offline. The host can tap this player to let the AI play for them.`,
         accent: 'danger',
       };
+    case 'bot':
+      return {
+        title: `${player.name} (🤖)`,
+        tag: 'AI Bot',
+        desc: `${player.name} is an AI opponent.`,
+      };
     case 'bot_cover':
       return {
         title: 'AI Covering Seat',
@@ -332,7 +338,7 @@ function buildPlayerPillTooltip(playerId, view) {
   if (player.songCount > 0) handParts.push(`${player.songCount} Rune Song`);
 
   return {
-    title: player.name,
+    title: `${player.name}${player.isBot ? ' (🤖)' : ''}`,
     tag: tags.join(' · ') || undefined,
     desc: `Reach ${pr.reach}/${pr.threshold} · Rule ${pr.rule}/${pr.threshold} · Reverence ${pr.reverence}/${pr.threshold}`,
     meta: `Reserve: ${player.settlerReserve} settlers · Verses: ${player.verses} · Hand: ${handParts.length ? handParts.join(', ') : 'Empty'}`,

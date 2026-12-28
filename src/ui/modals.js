@@ -806,7 +806,7 @@ function renderPlayerModal(modalEl, view, playerId, callbacks, uiState = null) {
         <div class="modal-header">
           <h2 class="modal-title" style="display:flex;align-items:center;gap:8px">
             <span class="color-dot" style="width:14px;height:14px;background:${meta.hex}"></span>
-            ${esc(p.name)} ${p.isElder ? '♛ Elder' : ''} ${p.hasSeeker ? '⚜ Foxfire Seeker' : ''}
+            ${esc(p.name)}${p.isBot && !seat?.coveredByBot ? ' (🤖)' : ''} ${p.isElder ? '♛ Elder' : ''} ${p.hasSeeker ? '⚜ Foxfire Seeker' : ''}
           </h2>
           <button type="button" class="icon-btn compact" data-close-modal>&times;</button>
         </div>
@@ -992,7 +992,7 @@ function renderGameOverModal(modalEl, view, uiState, callbacks) {
       return `<div class="fighter-chip" style="width:100%;justify-content:space-between;padding:8px 10px">
         <span style="display:flex;align-items:center;gap:6px">
           <span class="color-dot" style="background:${COLOR_META[p.color].hex}"></span>
-          <strong>${esc(p.name)}</strong> ${p.id === view.winnerId ? '👑' : ''} ${p.isElder ? '(Elder)' : ''}
+          <strong>${esc(p.name)}${p.isBot ? ' (🤖)' : ''}</strong> ${p.id === view.winnerId ? '👑' : ''} ${p.isElder ? '(Elder)' : ''}
         </span>
         <span class="standing-stats">${icon('reach')} ${pr.reach} · ${icon('rule')} ${pr.rule} · ${icon('grove')} ${pr.reverence} · ★ ${pr.verses} (goal ${pr.threshold})</span>
       </div>`;
