@@ -23,6 +23,7 @@ import {
 } from './prompts.js';
 import { renderHelpOverlay, renderModalHost } from './modals.js';
 import { getCardHelpTopic, getHelpTopic, installGlobalLongPress } from './help.js';
+import { installHoverTooltips } from './tooltip.js';
 import {
   applyPendingUpdate,
   canPromptInstall,
@@ -42,6 +43,7 @@ const toastHostEl = document.getElementById('toast-host');
 const handDockEl = document.getElementById('hand-dock');
 const modalHostEl = document.getElementById('modal-host');
 const helpHostEl = document.getElementById('help-host');
+const tooltipHostEl = document.getElementById('tooltip-host');
 const logDrawerEl = document.getElementById('log-drawer');
 const logContentEl = document.getElementById('log-content');
 const netBannerEl = document.getElementById('net-banner');
@@ -50,6 +52,7 @@ const emoteHostEl = document.getElementById('emote-host');
 const boardStageEl = boardViewportEl?.closest('.board-stage') || null;
 
 let currentView = null;
+let hoverTooltips = null;
 
 const savedName = loadSavedPlayerName();
 
@@ -88,6 +91,7 @@ const uiState = {
 const EMOTE_SHOW_MS = 2600;
 
 function renderHelpOnly() {
+  if (uiState.helpOverlay) hoverTooltips?.hide();
   renderHelpOverlay(helpHostEl, currentView, uiState.helpOverlay, () => {
     uiState.helpOverlay = null;
     renderHelpOnly();
@@ -463,6 +467,12 @@ installGlobalLongPress({
     uiState.modal = { type: 'PLAYER', playerId };
     renderModalsOnly();
   },
+});
+
+hoverTooltips = installHoverTooltips(tooltipHostEl, {
+  getView: () => currentView,
+  getUiState: () => uiState,
+  isBlocked: () => Boolean(uiState.helpOverlay),
 });
 
 // Wire zoom buttons & log close
@@ -1068,6 +1078,7 @@ function renderAll() {
 
   renderModalsOnly();
   renderHelpOnly();
+  hoverTooltips?.sync();
 }
 
 // Prevent accidental browser image/SVG drag ghosting for native-app feel

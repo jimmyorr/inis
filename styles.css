@@ -1859,3 +1859,193 @@ button {
   color: var(--parchment-muted);
 }
 
+/* ==========================================================================
+   Desktop Hover & Focus Tooltips
+   ========================================================================== */
+
+.tooltip-host {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.13s ease-out, transform 0.13s ease-out;
+  will-change: opacity, transform;
+}
+.tooltip-host[data-placement='top'] {
+  transform: translateY(-4px);
+}
+.tooltip-host[data-placement='left'] {
+  transform: translateX(-4px);
+}
+.tooltip-host[data-placement='right'] {
+  transform: translateX(4px);
+}
+.tooltip-host.is-visible {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-host {
+    transition: none;
+    transform: none !important;
+  }
+}
+
+.tooltip-card {
+  --tip-border: rgba(212, 168, 83, 0.45);
+  position: relative;
+  width: max-content;
+  max-width: min(290px, calc(100vw - 20px));
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(20, 26, 36, 0.97);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--tip-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--parchment);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Subtle accent border tint by category */
+.tooltip-card.accent-gold {
+  --tip-border: rgba(242, 202, 116, 0.55);
+}
+.tooltip-card.accent-teal {
+  --tip-border: rgba(73, 197, 182, 0.55);
+}
+.tooltip-card.accent-danger {
+  --tip-border: rgba(232, 104, 93, 0.6);
+}
+.tooltip-card.accent-action {
+  --tip-border: rgba(74, 181, 132, 0.6);
+}
+.tooltip-card.accent-homestead {
+  --tip-border: rgba(224, 176, 75, 0.65);
+}
+.tooltip-card.accent-song {
+  --tip-border: rgba(222, 98, 112, 0.65);
+}
+
+/* Directional caret on top/bottom placements */
+.tooltip-host[data-placement='bottom'] .tooltip-card::before,
+.tooltip-host[data-placement='top'] .tooltip-card::before {
+  content: '';
+  position: absolute;
+  left: var(--arrow-x, 50%);
+  width: 8px;
+  height: 8px;
+  background: rgba(20, 26, 36, 0.97);
+  border-left: 1px solid var(--tip-border);
+  border-top: 1px solid var(--tip-border);
+  transform: translateX(-50%) rotate(45deg);
+}
+.tooltip-host[data-placement='bottom'] .tooltip-card::before {
+  top: -5px;
+}
+.tooltip-host[data-placement='top'] .tooltip-card::before {
+  bottom: -5px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.tooltip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tooltip-title {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+.tooltip-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(212, 168, 83, 0.25);
+  color: var(--parchment-dim);
+  white-space: nowrap;
+}
+.tooltip-desc {
+  margin: 0;
+  color: var(--parchment);
+  font-size: 12px;
+}
+.tooltip-meta,
+.tip-row {
+  font-size: 11.5px;
+  color: var(--parchment-dim);
+}
+.tip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 1px;
+}
+.tip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--parchment);
+}
+.tip-homestead {
+  margin-top: 2px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(224, 176, 75, 0.1);
+  border: 1px solid rgba(224, 176, 75, 0.28);
+  font-size: 11.5px;
+  color: var(--adv-text);
+  line-height: 1.35;
+}
+.tip-homestead strong {
+  color: var(--gold-bright);
+}
+.tooltip-foot {
+  margin-top: 1px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  color: var(--parchment-muted);
+}
+
+/* Subtle hover affordance on desktop for explainable HUD items */
+@media (hover: hover) and (pointer: fine) {
+  .badge[data-help] {
+    cursor: help;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .badge[data-help]:hover {
+    border-color: var(--border-strong);
+  }
+  .goal-stat {
+    border-radius: 4px;
+    padding: 1px 2px;
+    margin: -1px -2px;
+    transition: background 0.12s;
+  }
+  .goal-stat:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+
+

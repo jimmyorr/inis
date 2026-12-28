@@ -453,7 +453,7 @@ export class BoardController {
         let leaderMarkup = '';
         if (t.leaderColor) {
           const meta = COLOR_META[t.leaderColor];
-          leaderMarkup = `<g transform="translate(0,-54)">
+          leaderMarkup = `<g transform="translate(0,-54)" data-tip-leader="1">
             <circle cx="0" cy="0" r="10" fill="${meta.hex}" stroke="#f7e5b7" stroke-width="1.5"/>
             <path d="M-5,3 L-4,-4 L0,-1 L4,-4 L5,3 Z" fill="#18130a"/>
           </g>`;
@@ -462,22 +462,22 @@ export class BoardController {
         // Structures row (Hearth, Hillforts, Groves, Grove truce)
         const badges = [];
         if (t.hasHearth) {
-          badges.push({ bg: '#735619', stroke: '#f2ca74', icon: 'hearth', text: '', width: 22 });
+          badges.push({ tipKey: 'hearth', bg: '#735619', stroke: '#f2ca74', icon: 'hearth', text: '', width: 22 });
         }
         if (t.hillforts > 0) {
-          badges.push({ bg: '#3e4756', stroke: '#d4dce8', icon: 'hillfort', text: `${t.hillforts}`, width: 29 });
+          badges.push({ tipKey: 'hillfort', bg: '#3e4756', stroke: '#d4dce8', icon: 'hillfort', text: `${t.hillforts}`, width: 29 });
         }
         if (t.groves > 0) {
-          badges.push({ bg: '#1d4d4f', stroke: '#72dfd0', icon: 'grove', text: `${t.groves}`, width: 29 });
+          badges.push({ tipKey: 'grove', bg: '#1d4d4f', stroke: '#72dfd0', icon: 'grove', text: `${t.groves}`, width: 29 });
         }
         if (t.hasJuhannus) {
-          badges.push({ bg: '#692a1e', stroke: '#ff9d76', text: 'Truce', width: 33 });
+          badges.push({ tipKey: 'truce', bg: '#692a1e', stroke: '#ff9d76', text: 'Truce', width: 33 });
         }
         if (t.defId === 'territory.fells') {
-          badges.push({ bg: '#472a2a', stroke: '#e89999', text: '▲-1', width: 26 });
+          badges.push({ tipKey: 'fells', bg: '#472a2a', stroke: '#e89999', text: '▲-1', width: 26 });
         }
         if (t.defId === 'territory.mire') {
-          badges.push({ bg: '#293933', stroke: '#88b3a2', text: 'No forts', width: 42 });
+          badges.push({ tipKey: 'mire', bg: '#293933', stroke: '#88b3a2', text: 'No forts', width: 42 });
         }
 
         const badgeGap = 3;
@@ -500,7 +500,7 @@ export class BoardController {
               ? `<g transform="translate(${iconX},2.5) scale(0.92)" color="${b.stroke}">${iconShape(b.icon)}</g>`
               : '';
             const textX = b.icon ? b.width - 8 : b.width / 2;
-            return `<g transform="translate(${bx.toFixed(1)}, 10)">
+            return `<g transform="translate(${bx.toFixed(1)}, 10)" data-tip-badge="${b.tipKey}">
               <rect x="0" y="0" width="${b.width}" height="16" rx="4" fill="${b.bg}" stroke="${b.stroke}" stroke-width="1"/>
               ${iconMarkup}
               ${b.text ? `<text x="${textX}" y="11.5" text-anchor="middle" fill="#f7f2e7" font-size="${b.icon ? 11 : 9.5}" font-weight="700">${escapeXml(b.text)}</text>` : ''}
@@ -525,7 +525,7 @@ export class BoardController {
             const meta = COLOR_META[entry.player.color];
             const label =
               entry.sheltered > 0 ? `${entry.count - entry.sheltered}+${entry.sheltered}` : `${entry.count}`;
-            return `<g transform="translate(${cx.toFixed(1)}, 42)">
+            return `<g transform="translate(${cx.toFixed(1)}, 42)" data-tip-settler="${escapeXml(entry.player.id)}">
               <circle cx="0" cy="0" r="11.5" fill="${meta.hex}" stroke="#f2ead8" stroke-width="1.6"/>
               <text x="0" y="4" text-anchor="middle" fill="#0f1216" font-size="${entry.sheltered > 0 ? '9' : '11.5'}" font-weight="800">${escapeXml(label)}</text>
             </g>`;

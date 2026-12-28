@@ -29,13 +29,13 @@ function esc(s) {
 const GOAL_LABELS = { reach: 'Reach', rule: 'Rule', grove: 'Reverence' };
 
 /** One victory condition: icon, count, and a bar that fills up toward the goal. */
-function goalStat(name, value, met, progress) {
+function goalStat(name, value, met, progress, playerId) {
   const { threshold, verses } = progress;
   const isClose = !met && threshold - value - verses <= 1;
   const state = met ? ' is-met' : isClose ? ' is-close' : '';
   const label = `${GOAL_LABELS[name]} ${value} of ${threshold}${met ? ', met' : isClose ? ', one away' : ''}`;
   const pct = met ? 100 : Math.min(100, Math.round((value / threshold) * 100));
-  return `<span class="goal-stat${state}" role="img" aria-label="${label}" title="${label}">
+  return `<span class="goal-stat${state}" role="img" aria-label="${label}" data-tip-goal="${name}" data-tip-player="${esc(playerId)}">
     <span class="goal-count">${icon(name)}${value}</span>
     <span class="goal-bar"><span style="width:${pct}%"></span></span>
   </span>`;
@@ -48,7 +48,7 @@ export function renderHud(hudEl, view, uiState, callbacks) {
   const watchers = isOnline ? uiState.onlineRoom?.spectators || [] : [];
   const watchersTitle = watchers.length ? ` · watching: ${watchers.join(', ')}` : '';
   const roomBadgeHtml = isOnline
-    ? `<button type="button" class="badge room-badge is-${esc(connStatus)}" data-action="copy-room" title="Online room ${esc(roomCode)} (${esc(connStatus)})${esc(watchersTitle)} — tap to copy invite link"><span class="conn-dot"></span>${esc(roomCode)}${watchers.length ? ` <span class="watch-count" data-testid="watch-count">👁${watchers.length}</span>` : ''}</button>`
+    ? `<button type="button" class="badge room-badge is-${esc(connStatus)}" data-action="copy-room" aria-label="Online room ${esc(roomCode)} (${esc(connStatus)})${esc(watchersTitle)} — copy invite link"><span class="conn-dot"></span>${esc(roomCode)}${watchers.length ? ` <span class="watch-count" data-testid="watch-count">👁${watchers.length}</span>` : ''}</button>`
     : '';
 
   if (!view) {
@@ -59,8 +59,8 @@ export function renderHud(hudEl, view, uiState, callbacks) {
           ${roomBadgeHtml}
         </div>
         <div class="hud-actions">
-          <button class="icon-btn compact" type="button" data-action="rules">Rules</button>
-          <button class="icon-btn compact" type="button" data-action="menu">New</button>
+          <button class="icon-btn compact" type="button" data-action="rules" data-help="rules">Rules</button>
+          <button class="icon-btn compact" type="button" data-action="menu" data-help="menu">New</button>
         </div>
       </div>`;
     bindHudEvents(hudEl, callbacks);
@@ -91,12 +91,12 @@ export function renderHud(hudEl, view, uiState, callbacks) {
       if (isDisconnected) classes.push('is-offline');
 
       const icons = [];
-      if (pr.verses > 0) icons.push(`<span class="verse-tag" title="Verses (each adds 1 toward one goal)">★${pr.verses}</span>`);
-      if (p.isElder) icons.push('<span title="Elder">♛</span>');
-      if (p.hasSeeker) icons.push('<span title="Foxfire Seeker Token">⚜</span>');
-      if (p.hasPassed && view.phase === 'SUMMER') icons.push('<span title="Passed">⏸</span>');
-      if (isDisconnected) icons.push('<span class="offline-flag" title="Disconnected (host can tap to let the AI play)">○</span>');
-      if (isOnline && seat?.coveredByBot) icons.push('<span class="offline-flag" title="AI is playing until they reconnect">🤖</span>');
+      if (pr.verses > 0) icons.push(`<span class="verse-tag" data-tip-icon="verses" data-tip-player="${esc(p.id)}" aria-label="${pr.verses} Verses">★${pr.verses}</span>`);
+      if (p.isElder) icons.push(`<span data-tip-icon="elder" data-tip-player="${esc(p.id)}" aria-label="Elder">♛</span>`);
+      if (p.hasSeeker) icons.push(`<span data-tip-icon="seeker" data-tip-player="${esc(p.id)}" aria-label="Foxfire Seeker">⚜</span>`);
+      if (p.hasPassed && view.phase === 'SUMMER') icons.push(`<span data-tip-icon="passed" data-tip-player="${esc(p.id)}" aria-label="Passed">⏸</span>`);
+      if (isDisconnected) icons.push(`<span class="offline-flag" data-tip-icon="offline" data-tip-player="${esc(p.id)}" aria-label="Disconnected">○</span>`);
+      if (isOnline && seat?.coveredByBot) icons.push(`<span class="offline-flag" data-tip-icon="bot_cover" data-tip-player="${esc(p.id)}" aria-label="AI playing">🤖</span>`);
       const bubble = isOnline ? uiState.emoteBubbles?.[p.id] : null;
       const bubbleHtml = bubble
         ? `<span class="emote-bubble" data-testid="emote-bubble" aria-label="${esc(p.name)} reacted ${esc(bubble.emote)}">${esc(bubble.emote)}</span>`
@@ -112,9 +112,9 @@ export function renderHud(hudEl, view, uiState, callbacks) {
           <span class="player-pill-icons">${icons.join('')}</span>
         </div>
         <div class="player-pill-stats">
-          ${goalStat('reach', pr.reach, pr.reachMet, pr)}
-          ${goalStat('rule', pr.rule, pr.ruleMet, pr)}
-          ${goalStat('grove', pr.reverence, pr.reverenceMet, pr)}
+          ${goalStat('reach', pr.reach, pr.reachMet, pr, p.id)}
+          ${goalStat('rule', pr.rule, pr.ruleMet, pr, p.id)}
+          ${goalStat('grove', pr.reverence, pr.reverenceMet, pr, p.id)}
         </div>
       </button>`;
     })

@@ -298,6 +298,25 @@ def run_viewport_suite(browser, url, label, width, height):
     time.sleep(0.2)
     assert_no_overflow(page, f"{label}:started")
 
+    # On desktop, verify polished hover tooltips on goal icons & territory hexes (and dismiss on click)
+    if label == "desktop":
+        grove_goal = page.locator("[data-tip-goal='grove']").last
+        gbox = grove_goal.bounding_box()
+        assert gbox is not None
+        page.mouse.move(gbox["x"] + gbox["width"] / 2, gbox["y"] + gbox["height"] / 2)
+        time.sleep(0.4)
+        tip = page.locator("#tooltip-host.is-visible [data-testid='hover-tooltip']")
+        assert tip.count() == 1, f"[{label}] Hovering Reverence icon must display tooltip"
+        assert "Reverence" in (tip.text_content() or "")
+        # Move to a territory hex body -> shows Homestead preview & dismisses on pointerdown/click
+        hex_box = page.locator("g.hex-tile").first.bounding_box()
+        page.mouse.move(hex_box["x"] + hex_box["width"] * 0.25, hex_box["y"] + hex_box["height"] * 0.45)
+        time.sleep(0.4)
+        assert "Homestead" in (tip.text_content() or ""), f"[{label}] Territory tooltip must show Homestead preview"
+        page.mouse.move(10, 400)
+        time.sleep(0.06)
+        assert page.locator("#tooltip-host.is-visible").count() == 0, f"[{label}] Moving off target must hide tooltip"
+
     # Test long-press on HUD Cranes badge -> opens Cranes help sheet!
     cranes_badge = page.locator("[data-help='cranes']")
     assert cranes_badge.count() == 1

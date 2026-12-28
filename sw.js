@@ -14,7 +14,7 @@
 
 const CACHE_PREFIX = 'finnish-pwa-';
 const LEGACY_CACHE_PREFIX = 'inis-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 
 /** How long to wait for the network before using the saved copy. */
 const NETWORK_TIMEOUT_MS = 3000;
@@ -59,6 +59,7 @@ const PRECACHE_URLS = [
   './src/ui/modals.js',
   './src/ui/prompts.js',
   './src/ui/pwa.js',
+  './src/ui/tooltip.js',
 ];
 
 self.addEventListener('install', (event) => {

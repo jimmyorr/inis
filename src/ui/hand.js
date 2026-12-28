@@ -27,17 +27,17 @@ function esc(s) {
 function timingBadge(timing, compact = false) {
   if (timing === CARD_TIMING.SUMMER) {
     return compact
-      ? '<span class="timing-pill" title="Summer card" aria-label="Summer">☀</span>'
-      : '<span class="timing-pill">☀ Summer</span>';
+      ? '<span class="timing-pill" aria-label="Summer">☀</span>'
+      : `<span class="timing-pill" data-tip-timing="${esc(timing)}">☀ Summer</span>`;
   }
   if (timing === CARD_TIMING.KNOT) {
     return compact
-      ? '<span class="timing-pill knot" title="Knot reaction card" aria-label="Knot">⌘</span>'
-      : '<span class="timing-pill knot">⌘ Knot</span>';
+      ? '<span class="timing-pill knot" aria-label="Knot">⌘</span>'
+      : `<span class="timing-pill knot" data-tip-timing="${esc(timing)}">⌘ Knot</span>`;
   }
   return compact
-    ? '<span class="timing-pill" title="Summer or Knot card" aria-label="Summer or Knot">☀⌘</span>'
-    : '<span class="timing-pill">☀/⌘ Both</span>';
+    ? '<span class="timing-pill" aria-label="Summer or Knot">☀⌘</span>'
+    : `<span class="timing-pill" data-tip-timing="${esc(timing)}">☀/⌘ Both</span>`;
 }
 
 export function renderHandDock(dockEl, view, uiState, callbacks) {
